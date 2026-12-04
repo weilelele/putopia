@@ -66,11 +66,11 @@ function FeedSkeleton() {
 export default async function WorldsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; submitted?: string }>
+  searchParams: Promise<{ section?: string; submitted?: string; report?: string | string[] }>
 }) {
   const params = await searchParams
   const submittedName = params.submitted
-  if (params.section !== 'observe' && !submittedName) return <WorldsLivePage />
+  if (params.section !== 'observe' && !submittedName) return <WorldsLivePage searchParams={searchParams} />
 
   return (
     <main className="main pilot-archive-page archive-collection-page worlds-page">

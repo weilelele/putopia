@@ -56,6 +56,7 @@ export function WorldsLiveRoom({
   liveVideoRoomSlug,
   loggedIn,
   canUseArray,
+  reportSlug,
 }: {
   rooms: DreamcatcherRoom[]
   investigations: PublicInvestigation[]
@@ -63,6 +64,7 @@ export function WorldsLiveRoom({
   liveVideoRoomSlug: string
   loggedIn: boolean
   canUseArray: boolean
+  reportSlug?: string
 }) {
   const router = useRouter()
   const [selectedSlug, setSelectedSlug] = useSessionPreference('mc:view:worlds:room', rooms[0]?.slug ?? '')
@@ -71,7 +73,8 @@ export function WorldsLiveRoom({
   const activeTab = ['dispatch', 'observations'].includes(savedTab) ? savedTab : 'dispatch'
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
-  const [submitOpen, setSubmitOpen] = useState(false)
+  const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
+  const [targetSlug, setTargetSlug] = useState(reportSlug)
   const [detail, setDetail] = useState<Detail | null>(null)
   const [dream, setDream] = useState('')
   const [submissionKey, setSubmissionKey] = useState('')
@@ -80,7 +83,7 @@ export function WorldsLiveRoom({
   const [pendingChoice, setPendingChoice] = useState('')
   const [voteError, setVoteError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const selected = rooms.find((room) => room.slug === selectedSlug) ?? rooms[0]
+  const selected = rooms.find((room) => room.slug === (targetSlug ?? selectedSlug)) ?? rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
   const queueFull = !!selected && selected.queue.filter(j => j.status === 'queued' || j.status === 'returning').length >= selected.queueCapacity
   const orderedQueue = deviceQueueOrder(selected?.queue ?? [])
@@ -112,6 +115,7 @@ export function WorldsLiveRoom({
   )
 
   function chooseRoom(slug: string) {
+    setTargetSlug(undefined)
     setSelectedSlug(slug)
     setActiveTab('dispatch')
     setQueueExpanded(false)
@@ -122,11 +126,13 @@ export function WorldsLiveRoom({
     event.preventDefault()
     if (!canUseArray || !dream.trim() || queueFull || selected.status === 'offline' || isPending || submissionUnknown) return
     setStatusMessage('')
+    const key = submissionKey || crypto.randomUUID()
+    setSubmissionKey(key)
     startTransition(async () => {
       try {
       const result = await submitDreamcatcherWorld({
         dreamcatcherSlug: selected.slug,
-        submissionKey,
+        submissionKey: key,
         name: dream.trim().slice(0, 80),
         description: dream.trim(),
       })
