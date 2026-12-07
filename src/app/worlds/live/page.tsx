@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 }
 
 export default async function WorldsLivePage({ searchParams }: {
-  searchParams?: Promise<{ report?: string | string[] }>
+  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[] }>
 } = {}) {
   const [rooms, feed, viewer, liveVideoLibrary, params] = await Promise.all([
     listDreamcatcherRooms(),
-    getInvestigationFeed().catch(() => ({ investigations: [], role: null, loggedIn: false })),
+    getInvestigationFeed(true).catch(() => ({ investigations: [], role: null, loggedIn: false })),
     getRegisteredParallaxViewer(),
     getDreamcatcherLiveVideoLibrary().catch(() => {
       console.warn('[worlds/live] Console state video library unavailable')
@@ -29,9 +29,10 @@ export default async function WorldsLivePage({ searchParams }: {
   const reportSlug = viewer && activeWorld === null
     ? rooms.find(room => room.slug === params?.report && room.status !== 'offline')?.slug
     : undefined
+  const voteTaskId = typeof params?.vote === 'string' ? params.vote : undefined
   return (
     <WorldsLiveRoom
-      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}`}
+      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}`}
       reportSlug={reportSlug}
       investigations={feed.investigations}
       liveVideoLibrary={liveVideoLibrary}
@@ -40,6 +41,7 @@ export default async function WorldsLivePage({ searchParams }: {
       canUseArray={!!viewer}
       activeWorld={activeWorld}
       rooms={rooms}
+      voteTaskId={voteTaskId}
     />
   )
 }

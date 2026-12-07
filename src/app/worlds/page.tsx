@@ -1,5 +1,5 @@
 import { Suspense, cache } from 'react'
-import { getAllWorlds, getDiscovererAvatars } from '@/lib/actions/worlds'
+import { getAllWorlds, getDiscovererAvatars, getLatestWorldSignals } from '@/lib/actions/worlds'
 import { SectionTracker } from '@/components/section-tracker'
 import { WorldFeed } from '@/components/world-feed'
 import { getFirstObservers, getWorldReportStats } from '@/lib/actions/world-reports'
@@ -25,18 +25,21 @@ async function ObserveFeed() {
   const worlds = [...(await loadWorlds())].reverse()
   if (!worlds.length) return <div className="archive-empty-state">NO WORLDS TO OBSERVE YET</div>
   const ids = worlds.map((w) => w.id)
-  const [avatars, stats, observers] = await Promise.all([
+  const [avatars, stats, observers, signals] = await Promise.all([
     getDiscovererAvatars(worlds.map((w) => w.discoverer_id ?? '')).catch(() => ({} as Record<string, string>)),
     getWorldReportStats(ids).catch(() => ({} as Awaited<ReturnType<typeof getWorldReportStats>>)),
     getFirstObservers(ids).catch(() => ({} as Awaited<ReturnType<typeof getFirstObservers>>)),
+    getLatestWorldSignals(ids).catch(() => null),
   ])
-  const feed = worlds.map((w) => {
+  const feed = worlds.filter(w => !w.submitted_by || !signals || !!signals[w.id]).map((w) => {
     const observer = observers[w.id] ?? null
     const byline = worldByline(w, observer)
+    const signal = signals?.[w.id]
     return {
       id: w.id,
       name: w.name_en || w.name,
-      cover: w.image_path ?? observer?.image ?? null,
+      cover: signal?.poster_url ?? (signal?.media === 'image' ? signal.url : null) ?? w.image_path ?? observer?.image ?? null,
+      confirmedVideo: signal?.media === 'video' ? signal.url : undefined,
       byline,
       avatar: isOfficialWorld(w.id) ? observer?.avatar ?? null : byline.profileId ? avatars[byline.profileId] ?? null : null,
       tags: worldTags(w, isFuzzyWorld(w.id, observer)),
@@ -66,7 +69,7 @@ function FeedSkeleton() {
 export default async function WorldsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; submitted?: string; report?: string | string[] }>
+  searchParams: Promise<{ section?: string; submitted?: string; report?: string | string[]; vote?: string | string[] }>
 }) {
   const params = await searchParams
   const submittedName = params.submitted

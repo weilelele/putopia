@@ -846,6 +846,7 @@ export async function submitSignalResponse(
 export interface PublicInvestigation {
   dreamcatcherId?: string
   roundBased?: boolean
+  exploreRules?: number
   id: string                      // thread id
   worldId: string | null
   title: string                   // world name
@@ -1599,14 +1600,14 @@ function buildInvestigation(
 }
 
 /** Member-facing: all investigations with their published days, for the /signal page. */
-export async function getInvestigationFeed(): Promise<InvestigationFeedData> {
+export async function getInvestigationFeed(includeRoundHistory = false): Promise<InvestigationFeedData> {
   const admin = createAdminClient() as DB
   const me = await currentUser()
   const role = me?.role ?? null
   // Architects see the same member view here — future (not-yet-revealed) days are
   // hidden. The full authoring preview lives in /admin/signal-tasks.
 
-  const roundInvestigations = await getRoundInvestigations(await getRegisteredParallaxViewer())
+  const roundInvestigations = await getRoundInvestigations(await getRegisteredParallaxViewer(), undefined, includeRoundHistory)
   const now = new Date()
 
   const { data: threadData } = await admin

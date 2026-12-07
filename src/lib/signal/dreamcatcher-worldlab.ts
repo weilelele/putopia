@@ -70,10 +70,11 @@ export async function syncDreamcatcherWorldLab(token: string) {
   async function prepare(job: Work) {
     let prior = []
     if (job.input.roundNumber > 1) {
-      const { data, error } = await db.from('dreamcatcher_generation_requests')
+      let query = db.from('dreamcatcher_generation_requests')
         .select('result,dreamcatcher_rounds!inner(world_id,round_number)')
         .eq('dreamcatcher_rounds.world_id', job.input.worldId).eq('dreamcatcher_rounds.round_number', job.input.roundNumber - 1)
-        .maybeSingle()
+      if (job.input.exploreCycle !== undefined) query = query.eq('dreamcatcher_rounds.explore_cycle', job.input.exploreCycle)
+      const { data, error } = await query.maybeSingle()
       if (error) throw new Error('Could not read prior WorldLab round')
       prior = data?.result?.assets ?? []
     }
@@ -104,7 +105,7 @@ export async function syncDreamcatcherWorldLab(token: string) {
     } catch {
       throw new WorldLabToolError('INVALID_BATCH_RESPONSE')
     }
-    const plan = planWorldLabResult(batch, payload, !!job.state.retry?.sent)
+    const plan = planWorldLabResult(batch, payload, !!job.state.retry?.sent, job.input.exploreRules === 2)
     if (plan.status !== 'poll') job.state.receipt = batch
     if (plan.status === 'blocked') return await release(job, 'failed', plan.error, null) ? 'needs-attention' : 'superseded'
 

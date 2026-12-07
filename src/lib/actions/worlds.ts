@@ -29,6 +29,22 @@ export async function getAllWorlds() {
   return getAllWorldsCached()
 }
 
+/** Observe only needs the latest confirmed asset for each established world. */
+export async function getLatestWorldSignals(worldIds: string[]) {
+  const ids = [...new Set(worldIds)]
+  const found: Record<string, Pick<WorldFinalAsset, 'media' | 'url' | 'poster_url'>> = {}
+  const admin = createAdminClient()
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await admin.from('world_final_assets').select('world_id,media,url,poster_url,worlds!inner(lifecycle_state)')
+      .in('world_id', ids.slice(i, i + 100)).in('media', ['image', 'video'])
+      .eq('worlds.lifecycle_state', 'stable')
+      .order('created_at', { ascending: false }).order('sort_order').order('id')
+    if (error) throw new Error('Confirmed world signals are unavailable')
+    for (const row of data ?? []) if (!found[row.world_id] && row.url) found[row.world_id] = row
+  }
+  return found
+}
+
 /** Avatars for world discoverers. Like the member profile sheet, only Voyagers
  *  and Architects expose an avatar; everyone else falls back to initials. */
 export async function getDiscovererAvatars(ids: string[]): Promise<Record<string, string>> {
@@ -91,7 +107,8 @@ export async function submitDreamcatcherWorld(payload: {
   const user = await getRegisteredParallaxViewer()
   if (!user) return { error: 'Complete your registration to report a scene.', data: null }
 
-  if (!process.env.COSMO_MONGO_URI?.trim()) return { error: 'Observation submission is temporarily unavailable. Please try again later.', data: null }
+  if (process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab' || !process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()
+    || process.env.VERCEL_ENV === 'preview') return { error: 'Observation submission is temporarily unavailable. Please try again later.', data: null }
 
   const name = payload.name.trim()
   const description = payload.description.trim()
@@ -464,7 +481,7 @@ export async function getDreamcatcherProgress(worldId: string) {
   const admin = createAdminClient() as any
   const { data: round, error } = await admin.from('dreamcatcher_rounds')
     .select('id,round_number,status,dreamcatcher_generation_requests(status)')
-    .eq('world_id',worldId).order('round_number',{ascending:false}).limit(1).maybeSingle()
+    .eq('world_id',worldId).order('requested_at',{ascending:false}).order('round_number',{ascending:false}).limit(1).maybeSingle()
   if (error) throw new Error('Round progress unavailable')
   if (!round) return null
   const generation = round.dreamcatcher_generation_requests

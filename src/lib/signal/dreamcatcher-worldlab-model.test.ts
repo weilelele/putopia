@@ -24,6 +24,20 @@ function partialBatch(): WorldLabBatch {
 }
 
 describe('WorldLab rounds', () => {
+  it('sends only surviving candidates to the next Explore rounds', () => {
+    const first = buildWorldLabRequest('first', { ...observation, exploreRules: 2, exploreCycle: 2 })
+    const ids = first.targets.map((target, index) => ({ candidateId: target.candidateId, assetId: videoId(index) }))
+    const narrow = (roundNumber: number, indexes: number[]) => buildWorldLabRequest(`round-${roundNumber}`, {
+      ...observation, roundNumber, exploreRules: 2, exploreCycle: 2,
+      history: [{ roundNumber: roundNumber - 1, feedback: { survivingAssetIds: indexes.map(videoId) } }],
+    }, ids)
+    expect(first.targets).toHaveLength(4)
+    expect(narrow(2, [1, 3, 0]).targets.map(target => target.referenceVideoIds?.[0])).toEqual([videoId(1), videoId(3), videoId(0)])
+    expect(narrow(3, [0, 3])).toMatchObject({ worldDescriptionCount: 2, shotCount: 2 })
+    expect(() => narrow(3, [1])).toThrow('Explore survivors are incomplete')
+    expect(planWorldLabResult(partialBatch(), request, true, true)).toMatchObject({ status: 'blocked' })
+  })
+
   it('assigns four distinct candidates and keeps the request deterministic', () => {
     expect(buildWorldLabRequest('request-1', observation)).toEqual(request)
     expect(request.worldDescriptionCount).toBe(4)

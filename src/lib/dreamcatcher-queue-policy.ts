@@ -1,11 +1,11 @@
 /** Only device work belongs in the public queue; result polling does not. */
-export function isDeviceQueueEntry(job: { status: string; roundStatus?: string }): boolean {
-  if (job.roundStatus) return job.roundStatus === 'queued' || job.roundStatus === 'processing'
+export function isDeviceQueueEntry(job: { status: string; roundStatus?: string; sharedQueue?: boolean }): boolean {
+  if (job.roundStatus) return job.roundStatus === 'queued' || job.roundStatus === 'processing' || (job.sharedQueue === true && job.roundStatus === 'waiting_capacity')
   return ['queued', 'processing', 'returning'].includes(job.status)
 }
 
 /** Match the device scheduler: active work first, then oldest queued round/id. */
-export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string }>(jobs: readonly T[]): T[] {
+export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string; sharedQueue?: boolean }>(jobs: readonly T[]): T[] {
   const processing = (job: T) => job.roundStatus === 'processing' || (!job.roundStatus && job.status === 'processing')
   return jobs.filter(isDeviceQueueEntry).toSorted((a, b) => {
     const activeOrder = Number(processing(b)) - Number(processing(a))

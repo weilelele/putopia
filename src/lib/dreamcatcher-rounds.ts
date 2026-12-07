@@ -16,6 +16,8 @@ export interface RoundRecord {
   task_id: string | null
   opened_at: string | null
   closes_at: string | null
+  explore_cycle?: number
+  explore_rules?: number
 }
 type WorldRow = { id: string; name: string; description: string | null; discoverer_name: string; discoverer_id: string | null; vote_scope: 'self' | 'all' | 'voters'; lifecycle_state: string }
 type TaskRow = { id: string; thread_id: string; prompt: string | null }
@@ -47,17 +49,19 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
   const admin = db()
   const rounds = await readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
-      .select('id,world_id,dreamcatcher_id,initiator_id,round_number,status,task_id,opened_at,closes_at')
-      .not('opened_at', 'is', null).order('round_number').order('id').range(from, to)
+      .select('*').order('round_number').order('id').range(from, to)
     if (worldId) query = query.eq('world_id', worldId)
     return query
   })
   if (!rounds.length) return []
+  const latestCycle = new Map<string, number>()
+  for (const round of rounds) latestCycle.set(round.world_id, Math.max(latestCycle.get(round.world_id) ?? 1, round.explore_cycle ?? 1))
+  const publishedRounds = rounds.filter(round => round.task_id && round.opened_at && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
   const investigations = new Map<string, PublicInvestigation>()
   const now = Date.now()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
-  for (let offset = 0; offset < rounds.length; offset += 100) {
-    const batch = rounds.slice(offset, offset + 100)
+  for (let offset = 0; offset < publishedRounds.length; offset += 100) {
+    const batch = publishedRounds.slice(offset, offset + 100)
     const taskIds = batch.map(r => r.task_id).filter((id): id is string => !!id)
     const worldIds = [...new Set(batch.map(r => r.world_id))]
     const [worlds, tasks, assets, responses] = await Promise.all([
@@ -94,6 +98,7 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
           discovererAvatar: creatorMap.get(w.discoverer_id ?? '')?.avatar_url ?? null,
           type: 'visual_match', voteScope: w.vote_scope, canParticipate: false, lockReason: null,
           days: [], searching: null, dreamcatcherId: r.dreamcatcher_id, roundBased: true,
+          exploreRules: r.explore_rules,
         }
         investigations.set(w.id, inv)
       }

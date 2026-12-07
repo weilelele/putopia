@@ -27,8 +27,7 @@ export async function readDashboardDispatch(viewerInput: RoundViewer | Promise<R
     readRows<DispatchThread>((from, to) => db.from('signal_threads')
       .select('id,world_id,reveal_anchor_at,gap_hours').order('id').range(from, to)),
     readRows<DispatchRound>((from, to) => db.from('dreamcatcher_rounds')
-      .select('id,world_id,task_id,round_number,status,initiator_id,opened_at,closes_at')
-      .not('opened_at', 'is', null).order('round_number').order('id').range(from, to)),
+      .select('*').order('round_number').order('id').range(from, to)),
     Promise.resolve(viewerInput).then(async viewer => ({ viewer,
       responses: viewer ? await readRows<{ task_id: string }>((from, to) => db.from('signal_responses')
         .select('task_id').eq('user_id', viewer.id).order('id').range(from, to)) : [],

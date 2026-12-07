@@ -61,7 +61,7 @@ export function dashboardEventVotes(votes: Vote[], role: string, responses: { vo
   return (guest ? visibleEventVotes(votes, now) : availableVotes(votes, role, responses, now)).slice(0, 3)
 }
 
-export type OpenTuningWorld = { id: string; name: string; openedAt: string }
+export type OpenTuningWorld = { id: string; name: string; openedAt: string; taskId?: string; round?: number; endsAt?: string | null }
 export function dashboardTuningWorlds(worlds: OpenTuningWorld[], awaitingWorldIds: string[], guest: boolean) {
   const awaiting = new Set(awaitingWorldIds)
   return worlds

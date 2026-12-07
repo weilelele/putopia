@@ -284,4 +284,81 @@ assert.equal((await one('select complete_dreamcatcher_generation($1,$2) ok', [le
 assert.equal((await one('select * from claim_dreamcatcher_worldlab(1)')).id, legacyRecovery.id)
 assert.equal((await one("select has_function_privilege('authenticated','recover_dreamcatcher_with_worldlab(uuid)','execute') ok")).ok, false)
 console.log('PASS: registered admission and voting; cross-array lock; three WorldLab rounds; idempotency and lease fencing; final publication and slot release; opt-in legacy recovery')
+
+await db.exec('alter table worlds add column is_test boolean not null default false')
+await db.exec(await readFile('supabase/schema_v133.sql','utf8'))
+await db.exec(`update dreamcatcher_rounds set status='cancelled' where status not in ('settled','cancelled');
+  update dreamcatcher_jobs set status='withdrawn' where status<>'completed';
+  update dreamcatcher_generation_requests set available_at='infinity';
+  update dreamcatcher_notifications set status='cancelled' where status in ('sending','pending');`)
+const queueReplay = async worldId => (await one("select queue_explore_replay($1,now()+interval '1 minute') ok", [worldId])).ok
+assert.equal(await queueReplay(entryId), false, 'Confirmed archives cannot enter the replay')
+assert.equal(await queueReplay(legacyRecoveryWorld), true)
+assert.equal(await queueReplay(legacyRecoveryWorld), true)
+assert.equal(await queueReplay(ordinary), true, 'Legacy proposals without a queue job can start Explore')
+assert.equal((await one('select count(*)::int n from dreamcatcher_rounds where world_id=$1 and explore_cycle=2', [legacyRecoveryWorld])).n, 1)
+assert.equal(await one('select * from claim_dreamcatcher_worldlab(1)'), undefined, 'No WorldLab calls before search starts')
+
+let priorAssetIds = []
+for (let idx = 1; idx <= 3; idx++) {
+  await db.exec('select advance_dreamcatcher_rounds()')
+  const round = await one('select * from dreamcatcher_rounds where world_id=$1 and explore_cycle=2 and round_number=$2', [legacyRecoveryWorld, idx])
+  assert.equal(round.status, 'processing')
+  assert.ok(round.search_minutes >= 10 && round.search_minutes <= 30)
+  assert.equal(Date.parse(round.presentation_ready_at) - Date.parse(round.processing_started_at), round.search_minutes * 60000)
+  assert.equal((await one("select count(*)::int as n from dreamcatcher_rounds where status='processing'")).n, 1)
+  const claim = await one('select * from claim_dreamcatcher_worldlab(1)')
+  assert.equal(claim.input.exploreRules, 2)
+  assert.equal(claim.input.exploreCycle, 2)
+  assert.equal(claim.input.roundNumber, idx)
+  const count = 5 - idx
+  if (idx > 1) assert.deepEqual(claim.input.history.at(-1).feedback.survivingAssetIds, priorAssetIds)
+  const batchId = `bat_10000000000${idx}`
+  const requestId = `putopia-dreamcatcher-${claim.id}`
+  const targets = Array.from({ length: count }, (_, i) => ({ candidateId: `candidate-${i}` }))
+  const payload = { requestId, worldId: legacyRecoveryWorld, roundNumber: idx, targets }
+  await db.query('select prepare_dreamcatcher_worldlab($1,$2,$3)', [claim.id, claim.lease, payload])
+  await db.query('select save_dreamcatcher_worldlab($1,$2,$3,null,null,null)', [claim.id, claim.lease, { batchId }])
+  const assets = targets.map(({ candidateId }, order) => ({ assetId: `vid_1000000000${idx}${order}`, candidateId, media: 'video', order,
+    url: `https://example.com/${idx}-${order}.mp4`, processedUrl: `https://example.com/archive-${idx}-${order}.mp4`, posterUrl: 'https://example.com/cover.png' }))
+  const sessionId = `explore-r${idx}-${requestId}`
+  const state = { payload, batchId }
+  await assert.rejects(db.query('select complete_dreamcatcher_worldlab($1,$2,$3,$4)', [claim.id, claim.lease, state, { sessionId, assets: assets.slice(0,-1) }]), /distinct WorldLab candidates/)
+  await db.query('select complete_dreamcatcher_worldlab($1,$2,$3,$4)', [claim.id, claim.lease, state, { sessionId, assets }])
+  await db.exec('select advance_dreamcatcher_rounds()')
+  assert.equal((await one('select task_id from dreamcatcher_rounds where id=$1', [round.id])).task_id, null)
+  await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '1 minute' where id=$1", [round.id])
+  await db.exec('select advance_dreamcatcher_rounds()')
+  const published = await one('select * from dreamcatcher_rounds where id=$1', [round.id])
+  assert.equal(Date.parse(published.closes_at)-Date.parse(published.opened_at), 24 * 3600000)
+  const signal = await one('select id from signal_task_assets where task_id=$1 order by display_order limit 1', [published.task_id])
+  const readyNotice = (await one('select claim_dreamcatcher_notification() notice')).notice
+  assert.equal(readyNotice.kind, 'signals_ready')
+  assert.equal(readyNotice.taskId, published.task_id)
+  await db.query("select finish_dreamcatcher_notification($1,$2,'test-send',null)", [round.id, readyNotice.leaseToken])
+  if (idx !== 1) await db.query('select respond_registered_parallax_round($1,$2,$3)', [published.task_id, signal.id, registeredVoter])
+  await db.query("update dreamcatcher_rounds set closes_at=now()-interval '1 second' where id=$1", [round.id])
+  await db.exec('select advance_dreamcatcher_rounds();select advance_dreamcatcher_rounds()')
+  if (idx === 1) {
+    assert.equal((await one('select status from dreamcatcher_rounds where id=$1', [round.id])).status, 'awaiting_initiator_feedback')
+    assert.equal((await one('select count(*)::int n from dreamcatcher_rounds where world_id=$1 and explore_cycle=2', [legacyRecoveryWorld])).n, 1)
+    const pausedNotice = (await one('select claim_dreamcatcher_notification() notice')).notice
+    assert.equal(pausedNotice.kind, 'owner_reminder')
+    assert.equal((await one('select claim_dreamcatcher_notification() notice')).notice, null, 'Only one zero-vote reminder')
+    await assert.rejects(db.query('select respond_registered_parallax_round($1,$2,$3)', [published.task_id, signal.id, registeredVoter]), /original submitter/)
+    await db.query('select respond_registered_parallax_round($1,$2,$3)', [published.task_id, signal.id, applicant])
+    await db.query("update dreamcatcher_generation_requests q set available_at='infinity' from dreamcatcher_rounds r where q.round_id=r.id and r.world_id=$1", [ordinary])
+    await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '1 minute' where world_id=$1 and status='processing'", [ordinary])
+  }
+  if (idx < 3) {
+    const feedback = (await one('select feedback from dreamcatcher_rounds where id=$1', [round.id])).feedback
+    priorAssetIds = assets.slice(0,-1).map(asset => asset.assetId)
+    assert.deepEqual(feedback.survivingAssetIds, priorAssetIds)
+    assert.equal(feedback.eliminatedAssetId, assets.at(-1).assetId)
+  }
+}
+assert.equal((await one('select count(*)::int n from dreamcatcher_rounds where world_id=$1 and explore_cycle=2', [legacyRecoveryWorld])).n, 3)
+assert.equal((await one('select url from world_final_assets where world_id=$1', [legacyRecoveryWorld])).url, 'https://example.com/archive-3-0.mp4')
+assert.equal((await one('select lifecycle_state from worlds where id=$1', [legacyRecoveryWorld])).lifecycle_state, 'stable')
+console.log('PASS: Explore replay retains archive protection, shared search queue, 4 → 3 → 2 candidate sets, 24h voting, zero-vote pause and notification, original-author resume, and one confirmed winner')
 await db.close()
