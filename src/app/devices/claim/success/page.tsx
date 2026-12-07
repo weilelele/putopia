@@ -6,7 +6,6 @@ import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { ArchivePageHeader } from '@/components/archive-page-header'
 import { getMyDeviceOrderBySession } from '@/lib/actions/orders'
 import { formatStripeMinorUnits } from '@/lib/device-checkout'
-import { getPublicDeviceBatch } from '@/lib/device-batch-repository'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,9 +17,6 @@ export default async function DeviceClaimSuccessPage({ searchParams }: SuccessPa
   const query = await searchParams
   const sessionId = typeof query.session_id === 'string' ? query.session_id : ''
   const order = sessionId ? await getMyDeviceOrderBySession(sessionId) : null
-  const batch = order?.device_batch_slug
-    ? await getPublicDeviceBatch(order.device_batch_slug)
-    : undefined
   const confirmed = !!order && ['paid', 'preparing', 'shipped', 'delivered'].includes(order.status)
   const pending = order?.status === 'pending'
 
@@ -35,23 +31,19 @@ export default async function DeviceClaimSuccessPage({ searchParams }: SuccessPa
         <ArchiveCard className="join-success-card device-claim-success-card">
           <ArchivePageHeader
             accent={confirmed ? 'SECURED.' : pending ? 'PROCESSING.' : 'UNVERIFIED.'}
-            title="BATCH CLAIM"
+            title="CONSOLE ORDER"
           />
 
           <p className="join-success-copy">
             {confirmed
-              ? `${batch?.name ?? order?.device_batch_code ?? 'Your device'} is now attached to your Collective record.`
+              ? 'Your Console order is confirmed.'
               : pending
-                ? 'Stripe has returned your checkout. We are waiting for final payment confirmation before activating the claim.'
-                : 'We could not verify a device claim for this signed-in account. No access has been granted from this page.'}
+                ? 'Stripe has returned your checkout. We are waiting for final payment confirmation.'
+                : 'We could not verify a Console order for this account.'}
           </p>
 
           {order && (
             <dl className="join-success-records">
-              <div>
-                <dt>Batch</dt>
-                <dd>{order.device_batch_code ?? order.batch_label ?? '—'}</dd>
-              </div>
               <div>
                 <dt>Distribution</dt>
                 <dd>{order.pack_count} packs</dd>
@@ -76,21 +68,12 @@ export default async function DeviceClaimSuccessPage({ searchParams }: SuccessPa
           )}
 
           <div className="device-claim-success-actions">
-            {batch && (
-              <ArchiveLinkButton
-                fullWidth
-                href={`/devices/batches/${batch.slug}`}
-                variant={confirmed ? 'primary' : 'secondary'}
-              >
-                {confirmed ? 'OPEN BATCH RECORD →' : 'RETURN TO BATCH'}
-              </ArchiveLinkButton>
-            )}
             <ArchiveLinkButton
               fullWidth
-              href={order ? '/profile' : '/login?next=/devices'}
+              href={confirmed ? '/devices/my-consoles' : order ? '/profile' : '/devices'}
               variant="secondary"
             >
-              {order ? 'VIEW MY ORDERS' : 'LOG IN TO VERIFY'}
+              {confirmed ? 'VIEW MY CONSOLES' : order ? 'VIEW MY ORDERS' : 'EXPLORE THE CONSOLE'}
             </ArchiveLinkButton>
           </div>
         </ArchiveCard>

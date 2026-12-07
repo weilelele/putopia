@@ -22,7 +22,7 @@ import { INITIATION_FAQ_GROUPS, MEMBERSHIP_FAQ_GROUPS } from './faq'
 import { MembershipPurchase, type MembershipPreview } from './membership-purchase'
 import { membershipOffers, type MembershipTarget } from '@/lib/voyager-membership-offers'
 import { PACK_ONE_MEDIA } from './pack-one-media'
-import { consoleDevicePath, deviceSourcePath, initiationLoginPath } from './navigation'
+import { deviceSourcePath, initiationLoginPath } from './navigation'
 import { useInitiationEngagement } from './use-initiation-engagement'
 import { useInitiationAnalytics } from './use-initiation-analytics'
 import { initiationNextStep } from '@/lib/initiation-analytics'
@@ -149,7 +149,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
   const [signInOpen, setSignInOpen] = useState(false)
   const [signedInHere, setSignedInHere] = useState(false)
   const pendingBundle = useRef<MembershipTarget>(initialBundle)
-  const { availability, status, shipments, consoleClaim } = snapshot
+  const { availability, status, shipments } = snapshot
   const paymentMessage = paymentMessages[snapshot.paymentStatus]
   const initiated = status === 'initiated'
   const granted = status === 'granted'
@@ -309,13 +309,12 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
           {granted ? <>
             <p className={styles.memberStatus}>{availability.batch} · Membership registered</p>
             <p className={styles.paymentTerms}>You have joined the Collective through a granted membership. No Initiation payment is recorded.</p>
-            <p className={styles.paymentTerms}>This membership does not include paid Pack deliveries or a Console claim.</p>
+            <p className={styles.paymentTerms}>Paid Voyager Packs are separate from this membership.</p>
             <ArchiveLinkButton href="/console" fullWidth variant="primary">RETURN TO DASHBOARD <ArrowRight size={20} aria-hidden /></ArchiveLinkButton>
           </> : initiated ? <>
             <p className={styles.memberStatus}>{availability.batch} · Initiation confirmed</p>
             <p className={styles.paymentTerms}>Your lasting membership and personal dispatch records are shown below.</p>
-            <ArchiveLinkButton href={consoleDevicePath(source, consoleClaim.href)} fullWidth variant="primary">{consoleClaim.claimed ? 'VIEW YOUR DEVICE' : consoleClaim.eligible ? 'VIEW DEVICE & CLAIM' : 'VIEW DEVICE'} <ArrowRight size={20} aria-hidden /></ArchiveLinkButton>
-            <p className={styles.paymentTerms}>{consoleClaim.claimed ? 'Your Console has been claimed. Open Device to see its details.' : !consoleClaim.eligible ? 'Open Device to check current claim eligibility and availability.' : 'Claim your Console on Device when stock is available. If the batch is full, wait for availability; your entitlement is retained.'}</p>
+            <ArchiveLinkButton href="/devices" fullWidth variant="primary">EXPLORE THE CONSOLE <ArrowRight size={20} aria-hidden /></ArchiveLinkButton>
             <a className={styles.textLink} href="#packs-title">View your packs <ArrowRight size={20} aria-hidden /></a>
           </> : <>
           {!paymentAtBottom && seatSummary}
@@ -388,14 +387,12 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
           {packs.map((pack, index) => {
             const state = progress.packs[index]
             const shipment = state.shipment
-            const deviceHref = consoleClaim.batch ? `/devices/batches/${consoleClaim.batch.slug}` : consoleDevicePath(source, consoleClaim.href)
             return <li data-initiation-section={`pack_${index + 1}`} key={pack.title} className={`${styles.pack} ${index === 0 ? styles.initialPack : ''} ${index === 1 ? styles.antennaPack : ''} ${pack.featured ? styles.consolePack : ''} ${pack.planned ? styles.planned : ''} ${state.awaitingActivation ? styles.awaitingActivation : ''}`}>
               {!pack.featured && <div className={styles.packImage}><SmartImage src={pack.image} alt={pack.alt} sizes="(min-width: 1100px) 160px, (min-width: 768px) 120px, 72px" preload={index === 0} /></div>}
               <div className={styles.packCopy}>
                 <p className={styles.packageNumber}>Package {index + 1}{!state.awaitingActivation && <span> · {shipment?.scheduledMonth ? new Date(`${shipment.scheduledMonth}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : pack.dispatch}</span>}</p>
                 <PackHeading>{pack.title}</PackHeading>
                 {legacy && index < 2 && <p className={styles.packAccess}>Included in Initial Pack</p>}
-                {pack.featured && consoleClaim.claimed && <p className={styles.packAccess}>{consoleClaim.batch?.name ?? 'Batch details unavailable'}</p>}
                 <p className={index === 1 ? styles.antennaCopy : undefined}>{pack.description}</p>
                 {(memberView || shipment) && <p className={styles.shipmentStatus}><span className={styles.statusLabel}>Status</span>{state.label}</p>}
                 {shipment?.trackingNumber && <p className={styles.trackingNumber}><span className={styles.statusLabel}>Tracking</span>{shipment.trackingNumber}</p>}
@@ -404,7 +401,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
               </div>
               {pack.featured && <>
                 <ConsoleCarousel suspended={dialog !== null} />
-                <Link className={styles.consoleExplore} href={deviceHref}>{consoleClaim.claimed ? 'View your batch' : state.claimable ? 'View device & claim' : 'Explore the Console'} <ArrowRight size={22} aria-hidden /></Link>
+                <Link className={styles.consoleExplore} href="/devices">Explore the Console <ArrowRight size={22} aria-hidden /></Link>
               </>}
             </li>
           })}
@@ -450,7 +447,6 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
             <summary>{item.question}</summary>
             <p>
               {item.answer}
-              {'claimLink' in item && <><Link className="underline underline-offset-4" href={item.claimLink}>Devices</Link>{item.afterClaimLink}</>}
               {'detailsLink' in item && <> See <Link href={item.detailsLink}>Delivery &amp; aftercare</Link> for fulfillment and access rules.</>}
             </p>
             {'dispatches' in item && <ul>{item.dispatches.map(pack => <li key={pack.label}><strong>{pack.label}:</strong> {pack.month}</li>)}</ul>}

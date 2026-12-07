@@ -1,0 +1,438 @@
+.page {
+  color: var(--color-star);
+}
+
+.content {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-bottom: var(--s-7);
+}
+
+.hero {
+  padding-block: var(--s-5) var(--s-4);
+}
+
+.hero h1 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.03;
+}
+
+.introduction {
+  margin: 0;
+  color: var(--color-star-dim);
+  font-size: var(--fs-title);
+  line-height: 1.4;
+}
+
+.heroFilm {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-top: var(--s-5);
+  background: var(--color-void);
+}
+
+.demoNav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  padding-bottom: var(--s-5);
+}
+
+.demoNav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1);
+  min-height: 48px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--bd-faint);
+  color: var(--color-star);
+  font-size: var(--fs-compact);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.demoNav svg {
+  flex: none;
+  color: var(--color-nucleus);
+}
+
+.feature {
+  display: grid;
+  gap: var(--s-4);
+  padding-block: var(--s-6);
+  border-top: 1px solid var(--bd-faint);
+  scroll-margin-block-start: var(--s-4);
+}
+
+.featureCopy h2 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.featureCopy p {
+  max-width: 43ch;
+  margin: 0;
+  color: var(--color-star-dim);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.demo {
+  min-width: 0;
+  margin: 0;
+}
+
+.stage {
+  min-width: 0;
+}
+
+.demoMedia {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  background: var(--color-void);
+}
+
+.demoMedia video,
+.demoMedia img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.demoMedia .hiddenVideo {
+  display: none;
+}
+
+.demoCaption {
+  margin: var(--s-2) 0 0;
+  color: var(--color-star-dim);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+
+.bandStage {
+  display: grid;
+  grid-template-columns: minmax(5rem, 24%) minmax(0, 1fr);
+  gap: var(--s-2);
+  background: var(--color-void);
+}
+
+.bandStage .demoMedia {
+  aspect-ratio: 5 / 4;
+}
+
+.bandRail {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(44px, 1fr));
+  padding-left: var(--s-2);
+}
+
+.bandTrack {
+  position: absolute;
+  inset-block: calc(100% / 6);
+  left: var(--s-2);
+  width: 2px;
+  background: var(--bd-faint);
+  pointer-events: none;
+}
+
+.bandTrack::after {
+  display: block;
+  width: 100%;
+  height: calc(var(--band-index) * 50%);
+  background: var(--color-nucleus);
+  content: '';
+}
+
+.bandChoice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--s-1);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--s-1) 0 var(--s-1) var(--s-3);
+  color: var(--color-star-dim);
+  font-size: var(--fs-caption);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bandChoice::before {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-star-dim);
+  border-radius: 50%;
+  background: var(--color-void);
+  content: '';
+}
+
+.bandChoice[data-current='true'] {
+  color: var(--color-star);
+  font-weight: 700;
+}
+
+.bandChoice[data-current='true']::before {
+  border-color: var(--color-nucleus);
+  background: var(--color-nucleus);
+}
+
+.frequencyScene {
+  position: relative;
+  isolation: isolate;
+  min-height: 14rem;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--color-void);
+}
+
+.frequencyBackdrop {
+  z-index: -2;
+  object-fit: cover;
+}
+
+.frequencyScene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-deep) 26%, transparent);
+  content: '';
+}
+
+.frequencySignals {
+  --arc-radius-y: 45%;
+  --arc-center-y: 66%;
+  --scan-duration: 12s;
+
+  position: absolute;
+  inset: 0 var(--s-4);
+  pointer-events: none;
+}
+
+.frequencyArc {
+  position: absolute;
+  inset: calc(var(--arc-center-y) - var(--arc-radius-y)) 0 auto;
+  height: calc(2 * var(--arc-radius-y));
+  border: 1px solid var(--color-star-dim);
+  border-radius: 50%;
+  clip-path: inset(0 0 50%);
+}
+
+.frequencyOrb {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: grid;
+  place-items: center;
+  width: var(--s-5);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--color-star-dim);
+  border-radius: 50%;
+  background: var(--color-void);
+  color: var(--color-star);
+  font-size: var(--fs-body);
+  line-height: 1;
+  offset-path: ellipse(50% var(--arc-radius-y) at 50% var(--arc-center-y));
+  offset-distance: calc(50% + 50% * var(--signal-phase));
+  offset-rotate: 0deg;
+}
+
+.frequencyOrb[data-known='true'] {
+  width: var(--s-6);
+  border-color: var(--color-star);
+}
+
+.frequencyOrb img {
+  object-fit: cover;
+}
+
+@supports not (offset-path: ellipse(50% 45% at 50% 66%)) {
+  .frequencySignals {
+    display: none;
+  }
+}
+
+@keyframes scan-frequencies {
+  from {
+    offset-distance: 50%;
+    opacity: 0;
+  }
+
+  9%, 91% {
+    opacity: 1;
+  }
+
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.antennaImages {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: var(--color-void);
+}
+
+.antennaImages img {
+  object-fit: cover;
+  opacity: 0;
+}
+
+.antennaImages img[data-view='mounted'],
+.antennaImages img[data-current='true'] {
+  opacity: 1;
+}
+
+.antennaImages img[data-view='standalone'] {
+  object-position: center 23%;
+}
+
+.firmware {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-block: var(--s-4);
+  border-block: 1px solid var(--bd-faint);
+  color: var(--color-star-dim);
+  font-size: var(--fs-compact);
+}
+
+.firmwareRings {
+  width: 8rem;
+  height: auto;
+  color: var(--color-nucleus);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.firmwareRings circle {
+  opacity: 0.48;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes firmware-wave {
+  0%, 45%, 100% {
+    opacity: 0.48;
+    transform: scale(0.8);
+  }
+
+  17% {
+    opacity: 0.95;
+    transform: scale(1.25) rotateY(65deg);
+  }
+}
+
+.demoNav a:hover,
+.bandChoice:hover {
+  color: var(--color-nucleus-2);
+}
+
+.demoNav a:focus-visible,
+.bandChoice:focus-visible {
+  outline: 2px solid var(--color-nucleus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .firmwareRings circle {
+    animation: firmware-wave 2.7s ease-in-out infinite;
+  }
+
+  [data-motion='true'] .bandTrack::after {
+    transition: height 180ms ease-out;
+  }
+
+  .antennaImages img[data-view='standalone'] {
+    transition: opacity 700ms ease-in-out;
+  }
+
+  .frequencyOrb {
+    animation: scan-frequencies var(--scan-duration) linear infinite paused;
+    animation-delay: calc(-1 * var(--scan-duration) * var(--signal-phase));
+  }
+
+  .frequencyScene[data-scanning='true'] .frequencyOrb {
+    animation-play-state: running;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding-top: var(--s-6);
+  }
+
+  .demoNav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .demoNav a {
+    font-size: var(--fs-body);
+  }
+
+  .feature {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+    align-items: start;
+    gap: var(--s-5);
+    padding-block: var(--s-7);
+  }
+
+  .featureCopy h2 {
+    font-size: var(--fs-h2);
+  }
+}
+
+@media (min-width: 1100px) {
+  .feature {
+    gap: var(--s-7);
+  }
+
+  .bandStage {
+    grid-template-columns: minmax(7rem, 19%) minmax(0, 1fr);
+  }
+
+  .bandRail {
+    padding-left: var(--s-3);
+  }
+
+  .bandTrack {
+    left: var(--s-3);
+  }
+
+  .bandChoice {
+    padding-left: var(--s-4);
+    font-size: var(--fs-compact);
+  }
+
+  .frequencyOrb {
+    width: 44px;
+    height: 44px;
+  }
+
+  .frequencyOrb[data-known='true'] {
+    width: 52px;
+    height: 52px;
+  }
+}

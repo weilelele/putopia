@@ -113,7 +113,7 @@ export async function readInitiationSnapshot(session: ReturnType<typeof getReque
     }
     if (member?.active && member.source === 'granted') {
       snapshot.availability.checkoutOpen = false
-      snapshot.availability.reason = 'Your granted S26 membership is already registered. It is not a payment or a Console claim entitlement.'
+      snapshot.availability.reason = 'Your granted S26 membership is already registered. Paid Voyager Packs are separate from granted membership.'
     }
     if (snapshot.hasPackRefund && snapshot.membershipActive) {
       snapshot.availability.checkoutOpen = false

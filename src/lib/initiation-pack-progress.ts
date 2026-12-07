@@ -18,16 +18,16 @@ export function initiationPackProgress(snapshot: InitiationSnapshot) {
     const included = !canceled && (complete || (initial && position <= 2))
     const paymentPaused = !included && !!shipment && shipment.status !== 'delivered' && ['refunded', 'disputed', 'payment_review'].includes(snapshot.paymentStatus)
     const awaitingActivation = initial && position > 2 && !shipment
-    const claimable = complete && snapshot.consoleClaim.eligible && position === 3 && !snapshot.consoleClaim.claimed
+    const awaitingAllocation = complete && snapshot.consoleClaim.eligible && position === 3 && !snapshot.consoleClaim.claimed
       && (shipment?.status === 'planned' || shipment?.status === 'preparing')
     const label = canceled ? shipmentLabels.canceled
       : shipment?.status === 'delivered' ? shipmentLabels.delivered
       : paymentPaused ? 'Access paused'
       : awaitingActivation ? 'Awaiting activation'
       : !shipment ? 'Progress unavailable'
-      : claimable && shipment.status === 'planned' ? 'Awaiting Console claim'
+      : awaitingAllocation && shipment.status === 'planned' ? 'Awaiting Console allocation'
       : shipmentLabels[shipment.status]
-    return { position, shipment, included, awaitingActivation, claimable, label }
+    return { position, shipment, included, awaitingActivation, awaitingAllocation, label }
   })
   const included = packs.filter(pack => pack.included)
   const delivered = included.filter(pack => pack.shipment?.status === 'delivered').length

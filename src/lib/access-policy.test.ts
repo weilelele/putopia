@@ -40,10 +40,10 @@ describe('primary route access policy', () => {
   })
 
   it('allows public reading without opening submissions, personal records or administration', () => {
-    for (const route of ['/intel/example', '/worlds/example/', '/devices/batches/kyoto-one', '/devices/batches/kyoto-one/discussion']) {
+    for (const route of ['/intel/example', '/worlds/example/', '/devices/archive', '/devices/claim', '/activate', '/devices/batches/kyoto-one', '/devices/batches/kyoto-one/discussion']) {
       expect(allowsUnregisteredViewer(route)).toBe(true)
     }
-    for (const route of ['/worlds/submit', '/worlds/submit/', '/devices/claim', '/devices/claim/success', '/devices/my-consoles', '/profile', '/admin', '/studio', '/intel-other', '/devices/batches/one/edit']) {
+    for (const route of ['/worlds/submit', '/worlds/submit/', '/devices/claim/success', '/devices/my-consoles', '/profile', '/admin', '/studio', '/intel-other', '/devices/batches/one/edit']) {
       expect(allowsUnregisteredViewer(route)).toBe(false)
     }
   })
