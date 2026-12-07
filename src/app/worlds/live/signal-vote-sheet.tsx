@@ -93,7 +93,7 @@ export function SignalVoteSheet({
         <p className={styles.rules}>{VOTING_RULE}</p>
       </section>
 
-      {!canUseArray && !task.closed ? <p className={styles.hint}>Voyagers can respond to Parallax Array signals.</p> : null}
+      {!canUseArray && !task.closed ? <p className={styles.hint}>Log in with a registered account to vote.</p> : null}
       {canUseArray ? <div className={styles.footer}>
         {error ? <p role="alert" className={styles.error}>{error}</p> : <p className={styles.hint}>{cta.hint}</p>}
         {unknown

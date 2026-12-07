@@ -1,6 +1,8 @@
 /** Pure public presentation policy; database RPCs enforce the same rules. */
-import { hasVoyagerAccess } from './digital-access'
 export type RoundStatus = 'waiting_capacity' | 'queued' | 'processing' | 'awaiting_assets' | 'voting_open' | 'awaiting_initiator_feedback' | 'settled' | 'cancelled'
+export const PARALLAX_FINAL_ROUND = 3
+
+/** A viewer with a completed registration. */
 export type RoundViewer = { id: string; role: string } | null
 export function roundVoteAccess(input: {
   status: RoundStatus; openedAt: string | null; closesAt: string | null; participantCount: number
@@ -12,10 +14,10 @@ export function roundVoteAccess(input: {
   const publicOpen = active && opened && input.now < deadline
   const initiatorOnly = active && opened && input.now >= deadline && input.participantCount === 0
   const me = input.viewer
-  const member = !!me && hasVoyagerAccess(me.role)
-  const eligible = member && (me.role === 'architect' || input.voteScope === 'all' || input.voteScope === 'voters' ||
+  const eligible = !!me && (me.role === 'architect' || input.voteScope === 'all' ||
+    (input.voteScope === 'voters' && me.role === 'voyager') ||
     (input.voteScope === 'self' && me.id === input.discovererId))
-  return { canVote: publicOpen ? eligible : member && initiatorOnly && me.id === input.initiatorId, initiatorOnly, publicOpen }
+  return { canVote: publicOpen ? eligible : !!me && initiatorOnly && me.id === input.initiatorId, initiatorOnly, publicOpen }
 }
 export function roundLabel(status: string, roundNumber: number, generationStatus?: string): string {
   const labels: Record<string, string> = {

@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from './supabase/server'
-import { getMyDigitalAccessRole } from './actions/digital-access'
+import { getRegisteredParallaxViewer } from './parallax-access'
 import type { RoundViewer } from './dreamcatcher-round-model'
 import { dashboardDispatch, latestDispatchRounds, type DispatchTask, type DispatchThread, type DispatchWorld, type DispatchRound } from './dashboard-dispatch-model'
 
@@ -33,7 +33,7 @@ export async function readDashboardDispatch(viewerInput: RoundViewer | Promise<R
       responses: viewer ? await readRows<{ task_id: string }>((from, to) => db.from('signal_responses')
         .select('task_id').eq('user_id', viewer.id).order('id').range(from, to)) : [],
     })),
-    Promise.resolve(viewerInput).then(async viewer => viewer ? { id: viewer.id, role: await getMyDigitalAccessRole().catch(() => 'applicant') } : null),
+    getRegisteredParallaxViewer(),
   ])
   const worldIds = [...new Set([...threads.flatMap(thread => thread.world_id ? [thread.world_id] : []), ...rounds.map(round => round.world_id)])]
   const roundIds = latestDispatchRounds(rounds, tasks).filter(round => ['voting_open', 'awaiting_initiator_feedback'].includes(round.status)).flatMap(round => round.task_id ? [round.task_id] : [])

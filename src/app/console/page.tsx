@@ -3,6 +3,7 @@ import { getDashboardIdentity, getDashboardOverview, getDashboardUpdates, getDas
 import { getArchivedMissionPreview, getPublicMissionEdition } from '@/lib/mission-board'
 import { getMyDigitalAccessRole } from '@/lib/actions/digital-access'
 import { hasVoyagerAccess } from '@/lib/digital-access'
+import { getActiveParallaxWorld, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { MissionBoard } from '@/components/mission-board'
 import { readDashboardParallax } from '@/lib/dashboard-parallax'
 import { DashboardParallaxBoard } from '@/components/dashboard-parallax-board'
@@ -16,6 +17,7 @@ export default async function ConsolePage({ searchParams }: {
   const overview = getDashboardOverview()
   const updates = getDashboardUpdates()
   const events = getDashboardEvents()
+  const viewer = getRegisteredParallaxViewer()
   const parallax = readDashboardParallax().catch(error => {
     console.warn('[dashboard/parallax] Queue unavailable', error)
     return null
@@ -34,7 +36,7 @@ export default async function ConsolePage({ searchParams }: {
     <ConsoleClient key={`${initial.viewerId ?? 'guest'}:${initial.voyager?.role ?? 'guest'}`}
       initial={initial} overview={overview} updates={updates} events={events}>
       <Suspense fallback={null}>
-        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} canReport={canReadBriefings} />
+        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} viewer={viewer} />
       </Suspense>
       <MissionBoard key={`${edition.startsAt}:${initialMission ?? ''}`}
         edition={{ ...edition, missions: edition.missions.map(forViewer) }} signedIn={!!initial.viewerId}
@@ -43,16 +45,19 @@ export default async function ConsolePage({ searchParams }: {
   )
 }
 
-async function ParallaxSection({ snapshot, signedIn, canReport }: {
+async function ParallaxSection({ snapshot, signedIn, viewer }: {
   snapshot: ReturnType<typeof readDashboardParallax>
   signedIn: boolean
-  canReport: boolean
+  viewer: ReturnType<typeof getRegisteredParallaxViewer>
 }) {
-  const data = await snapshot
+  const [data, account] = await Promise.all([snapshot, viewer])
   if (!data) return null
   const destination = `/worlds?report=${encodeURIComponent(data.slug)}`
-  const reportHref = data.status === 'offline' ? undefined : canReport
-    ? destination
-    : !signedIn ? `/login?redirect=${encodeURIComponent(destination)}` : undefined
-  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref} />
+  const activeWorld = account ? await getActiveParallaxWorld(account.id).catch(() => null) : null
+  const reportHref = activeWorld ? `/worlds/${encodeURIComponent(activeWorld)}`
+    : data.status === 'offline' ? undefined
+    : account ? destination
+    : `/${signedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(destination)}`
+  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref}
+    reportLabel={activeWorld ? 'View My Observation' : undefined} />
 }

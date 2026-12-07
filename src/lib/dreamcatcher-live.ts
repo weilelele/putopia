@@ -2,7 +2,7 @@ import type { CosmoAsset } from '@/lib/cosmo'
 
 export type DreamcatcherLivePhase = 'resting' | 'starting' | 'working' | 'stopping'
 
-export type DreamcatcherLiveVideo = Pick<CosmoAsset, 'assetId' | 'url'>
+export type DreamcatcherLiveVideo = Pick<CosmoAsset, 'assetId' | 'url' | 'posterUrl'>
 
 export type DreamcatcherLiveVideoLibrary = Record<DreamcatcherLivePhase, DreamcatcherLiveVideo[]>
 
@@ -35,7 +35,8 @@ export function groupDreamcatcherLiveVideos(assets: CosmoAsset[]): DreamcatcherL
     if (asset.media !== 'video' || !/^https?:\/\//.test(asset.url)) continue
     for (const phase of Object.keys(PHASE_TAGS) as DreamcatcherLivePhase[]) {
       if (asset.tags?.some((tag) => PHASE_TAGS[phase].some((token) => tag.includes(token)))) {
-        grouped[phase].push({ assetId: asset.assetId, url: asset.url })
+        const posterUrl = asset.posterUrl && /^https?:\/\//.test(asset.posterUrl) ? asset.posterUrl : undefined
+        grouped[phase].push({ assetId: asset.assetId, url: asset.url, posterUrl })
         break
       }
     }

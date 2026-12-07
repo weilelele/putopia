@@ -6,7 +6,7 @@ import type { WorldInsert, WorldUpdate, WorldFinalAsset, WorldFinalMedia } from 
 import { rollScanUntil } from '@/lib/signal/scan'
 import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
-import { hasVoyagerAccess } from '@/lib/digital-access'
+import { getRegisteredParallaxViewer } from '@/lib/parallax-access'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -80,57 +80,6 @@ export async function getPipelineWorlds() {
   })
 }
 
-/** Submit a user-proposed world sighting. */
-export async function submitWorld(payload: {
-  name: string
-  name_en: string
-  description: string
-  gradient_from?: string
-  gradient_to?: string
-}) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: 'Not authenticated', data: null }
-
-  // Get profile info for discoverer_name
-  const admin = createAdminClient()
-  const { data: profile } = await admin
-    .from('voyager_profiles')
-    .select('id, display_name, role')
-    .eq('id', user.id)
-    .single()
-
-  if (!profile) return { error: 'Profile not found', data: null }
-
-  const discovererName = profile.display_name?.trim() || user.email?.split('@')[0] || 'Unknown Operative'
-  // Share the legacy World entry with the atomic Parallax Array submission RPC.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: worldId, error } = await (admin as any).rpc('create_observation_world', {
-    p_user: user.id, p_name: payload.name, p_name_en: payload.name_en || payload.name,
-    p_description: payload.description, p_discoverer_name: discovererName,
-    p_gradient_from: payload.gradient_from ?? '#1a1a2e',
-    p_gradient_to: payload.gradient_to ?? '#16213e',
-    p_scan_until: rollScanUntil(Date.now(), Math.random()), p_dreamcatcher: null,
-  })
-  if (error) return { error: error.message, data: null }
-  const { data, error: readError } = await admin.from('worlds').select('*').eq('id', worldId).single()
-  if (readError || !data) return { error: 'Observation accepted. Refresh to see its record.', data: null }
-
-  revalidatePath('/worlds')
-
-  logActivity({
-    actor_id:    user.id,
-    actor_name:  discovererName,
-    actor_role:  profile.role ?? 'applicant',
-    event_type:  'world_added',
-    target_id:   data.id,
-    target_title: payload.name_en || payload.name,
-    target_href: `/worlds/${encodeURIComponent(data.id)}`,
-  })
-
-  return { error: null, data }
-}
-
 /** Submit a world to one specific Parallax Array. The device queue, rather than
  * submission time, decides when Signal Scanning begins. */
 export async function submitDreamcatcherWorld(payload: {
@@ -139,13 +88,8 @@ export async function submitDreamcatcherWorld(payload: {
   name: string
   description: string
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user || user.is_anonymous) return { error: 'Log in as a Voyager to submit an observation.', data: null }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const access = await (supabase as any).rpc('effective_access_role')
-  if (access.error) return { error: 'Voyager access could not be verified. Please try again.', data: null }
-  if (!hasVoyagerAccess(access.data)) return { error: 'Only Voyagers can submit to a Parallax Array.', data: null }
+  const user = await getRegisteredParallaxViewer()
+  if (!user) return { error: 'Complete your registration to report a scene.', data: null }
 
   if (!process.env.COSMO_MONGO_URI?.trim()) return { error: 'Observation submission is temporarily unavailable. Please try again later.', data: null }
 
@@ -167,11 +111,14 @@ export async function submitDreamcatcherWorld(payload: {
   // One transaction creates the world, thread, first round and generation outbox.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = admin as any
-  const { data: worldId, error } = await db.rpc('submit_dreamcatcher_round_world', {
+  const { data: worldId, error } = await db.rpc('submit_registered_parallax_observation', {
     p_user: user.id, p_slug: payload.dreamcatcherSlug, p_name: name,
     p_description: description, p_key: payload.submissionKey,
   })
-  if (error) return { error: error.code === '23505' ? 'This submission is already recorded. Check My Observations before trying again.' : error.message, data: null }
+  if (error) {
+    if (error.code === 'PGRST202') return { error: 'Observation submission is temporarily unavailable.', data: null }
+    return { error: error.code === '23505' ? 'This submission is already recorded. Check My Observations before trying again.' : error.message, data: null }
+  }
   const { data: world } = await admin.from('worlds').select('*').eq('id', worldId).single()
   if (!world) return { error: 'Observation accepted. Refresh to see its progress.', data: null }
   const discovererName = profile.display_name?.trim() || 'Operative'
@@ -511,31 +458,16 @@ export async function deleteWorld(id: string) {
   return { error: null }
 }
 
-/** End an exploration without deleting its rounds or published history. */
-export async function stopDreamcatcherWorld(worldId: string) {
-  const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
-  if (!user) return { ok: false, error: 'Please log in first' }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (createAdminClient() as any).rpc('stop_dreamcatcher_world', { p_world: worldId, p_user: user.id })
-  revalidatePath('/worlds/live')
-  revalidatePath(`/worlds/${worldId}`)
-  return error ? { ok: false, error: error.message } : { ok: true }
-}
-
 /** Safe round status for world history. Never returns unpublished asset URLs. */
 export async function getDreamcatcherProgress(worldId: string) {
-  const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
   const { data: round, error } = await admin.from('dreamcatcher_rounds')
-    .select('id,round_number,status,initiator_id,dreamcatcher_generation_requests(status)')
+    .select('id,round_number,status,dreamcatcher_generation_requests(status)')
     .eq('world_id',worldId).order('round_number',{ascending:false}).limit(1).maybeSingle()
   if (error) throw new Error('Round progress unavailable')
   if (!round) return null
   const generation = round.dreamcatcher_generation_requests
   return { roundNumber: round.round_number as number, status: round.status as string,
-    generationStatus: (Array.isArray(generation) ? generation[0]?.status : generation?.status) as string | undefined,
-    canStop: user?.id === round.initiator_id && !['settled','cancelled'].includes(round.status) }
+    generationStatus: (Array.isArray(generation) ? generation[0]?.status : generation?.status) as string | undefined }
 }

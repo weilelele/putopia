@@ -1,3 +1,4 @@
+import { PARALLAX_FINAL_ROUND } from '@/lib/dreamcatcher-round-model'
 import { parallaxArrayName } from '@/lib/parallax-brand'
 
 /** One publication notification, addressed only to the original observer. */
@@ -9,7 +10,10 @@ export function buildDreamcatcherEmail(input: { worldName: string; worldId: stri
   const closes = new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
   const subject = `A new signal from your world — Round ${input.roundNumber}`
   const introduction = `The ${array} has received a new set of images linked to “${name}”.`
-  const guidance = 'Look through the images and choose the one that feels closest to what you experienced. Your response will guide the next observation.'
+  const choice = 'Look through the images and choose the one that feels closest to what you experienced.'
+  const guidance = input.roundNumber >= PARALLAX_FINAL_ROUND
+    ? `${choice} This vote decides the final result.`
+    : `${choice} Your response will guide the next observation.`
   const text = `Your observation has returned a signal.\n\n${introduction}\n\n${guidance}\n\nCommunity feedback is open until ${closes}.\n\nView the signals: ${url}\n\nMultiverse Collective`
   const site = escape(input.siteUrl.replace(/\/$/, ''))
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="dark"/></head>

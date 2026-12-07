@@ -7,7 +7,7 @@ import { emptyDreamcatcherLiveVideoLibrary, groupDreamcatcherLiveVideos } from '
 // The existing Console channel, not an OBS stream. Keep the editorial source
 // separate from the device's runtime status and submission ownership.
 export const DREAMCATCHER_LIVE_VIDEO_SOURCE = {
-  roomSlug: 'london-01',
+  roomSlugs: ['london-01', 'bay-area-01'] as readonly string[],
   channelId: '6a85654041b16262cb633ac7',
   bandId: '6a85655f41b16262cb633aef',
 } as const
