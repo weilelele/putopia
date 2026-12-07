@@ -11,14 +11,14 @@ describe('onboarding success experiment eligibility and continuity', () => {
     expect(onboardingSuccessIdentityAction('account', 'anonymous', undefined)).toBe('identify')
     expect(onboardingSuccessIdentityAction('account', 'account', 'account')).toBe('none')
   })
-  it('labels successful-submission exposure only for a real assigned variant', () => {
-    expect(onboardingSuccessExposureProperties('test')).toEqual({ onboarding_success_experiment: 'onboarding-initiation-success-v1',
-      onboarding_success_variant: 'test', '$feature/onboarding-initiation-success-v1': 'test' })
+  it('never re-enrolls a browser carrying a cached variant after retirement', () => {
+    expect(onboardingSuccessExposureProperties('test')).toEqual({})
+    expect(onboardingSuccessExposureProperties('control')).toEqual({})
     expect(onboardingSuccessExposureProperties(null)).toEqual({})
     expect(onboardingSuccessExposureProperties(false)).toEqual({})
   })
-  it('only enrolls production traffic with analytics consent', () => {
-    expect(onboardingExperimentEligible(production)).toBe(true)
+  it('disables new enrollment even for eligible production traffic', () => {
+    expect(onboardingExperimentEligible(production)).toBe(false)
     for (const override of [{ environment: 'preview' }, { environment: 'unknown' }, { qa: true }, { internal: true }, { optedOut: true }]) {
       expect(onboardingExperimentEligible({ ...production, ...override })).toBe(false)
     }

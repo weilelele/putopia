@@ -51,13 +51,14 @@
 .description { margin: 0; font-size: var(--fs-body); line-height: 1.35; }
 .actions { margin-top: auto; padding-top: 300px; }
 .primary button { min-height: 52px; }
+.primary a { min-height: 52px; }
 .emailRow { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
 .emailInfo { flex: 1; min-width: 0; }
 .emailInfo p { margin: 0; font-size: var(--fs-caption); line-height: 1.4; }
 .address { display: flex; align-items: center; flex-wrap: wrap; column-gap: 4px; }
 .address strong { font-size: var(--fs-caption); overflow-wrap: anywhere; max-width: 100%; }
 .address button { padding-inline: 4px; }
-.mailbox { flex-shrink: 0; padding: 8px 12px; }
+.mailbox { flex-shrink: 0; min-width: 122px; padding: 8px 12px; }
 .emailHint { max-width: 110px; font-size: var(--fs-caption); line-height: 1.4; }
 
 /* Functional scene reveal, requested by the user; no decorative glow or sound. */

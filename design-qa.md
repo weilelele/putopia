@@ -86,3 +86,12 @@ final result: passed
 Scoped isolated-main PR report: [Initiation bundle cards QA](docs/design/initiation-bundle-circles-20261107/design-qa.md). The selected card expands four/six original-image benefits; shared transaction copy is consolidated and inactive Initial retains only Packs 1–2 plus the $460 add-on note. Main checkout/FAQ/briefing contracts are preserved. Verified 390×844, 320×844, 200% text and 1440×1000; five repository gates pass, with 946 tests and no lint errors. No merge or production deployment.
 
 final result: passed
+
+## Email activation invitation - 2026-12-08
+
+Latest scoped report: [Email activation rollout QA](docs/design/onboarding-email-activation-20261208/design-qa.md).
+Original B photo, horizontal footer, responsive crop and silent badge reveal retained.
+Primary action opens the mailbox; compact secondary action explores Dashboard.
+Experiment enrollment retired; historical assignments remain readable.
+
+final result: passed

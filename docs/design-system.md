@@ -393,3 +393,13 @@ Feed 分享入口修订（用户确认）：右下浮动入口使用「＋ Share
 ### 留资完成 B 组邀请函 · 2026-11-20
 
 用户确认的局部入场动效：仅 B 组本次成功留资后使用邀请函照片；先黑屏，再从 badge 中心的一个亮点向外揭开照片，随后出现标题、START INITIATION 和紧凑邮箱入口。按最新反馈，展开、淡入及其间隔均放慢为初版的两倍，单次约 3.1 秒；起点随照片 cover 裁切保持对准 badge。静音，不增加光晕或装饰 HUD。减少动态时直接显示完整页面；图片失败或加载超时也须显示可用操作。标题为 “Your initiation starts here.”，邮箱说明保留 “Activation email sent to”。短屏以实色深蓝承载文案和操作以确保可读；移动竖屏为主要验收对象。返回访问继续使用原邮箱引导；分组、指标和购买路径不变。实现与验收见 [邀请函 QA](design/onboarding-invitation-20261120/design-qa.md)。
+
+### 邮箱留资完成邀请函统一 · 2026-12-08
+
+用户确认结束留资成功页 A/B 分流，新留资及回访用户统一走邮箱激活流程。本条取代上一条 B 组限定范围。
+保留原 B 组的照片、cover 裁切、布局、横排邮箱区及约 3.1 秒静音 badge 展开动效；不采用预览中另加的纵向邮箱区或桌面重新裁切。
+标题为 “Your invitation is waiting.”，说明为 “Open your email. Activate your access.”。
+原大按钮位置用于 Open Gmail / 对应邮箱，原右下小按钮位置用于 Explore，进入 Dashboard；保留 “Activation email sent to”、邮箱地址和 Change。
+未知邮箱服务仍手动打开邮箱应用，并保留浏览入口。成功页移除旧视频；问卷及邮箱表单不变，onboarding 继续静音，音乐仍仅在 briefing 内。
+旧实验停用，不再给新留资写入实验曝光或覆盖历史浏览器分组；历史价格、注册及实付归因保留。
+实现与验收见 [邮箱激活邀请函 QA](design/onboarding-email-activation-20261208/design-qa.md)。
