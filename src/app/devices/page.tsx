@@ -3,6 +3,7 @@ import { ArrowDown } from 'lucide-react'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { DeviceViewTracker } from '@/components/device-view-tracker'
 import { AntennaDemo, ConsoleDemo, ConsoleFilm, DeviceDemos, FrequencyDemo } from './_components/device-landing-interactions'
+import { OpeningBatch } from './_components/opening-batch'
 import styles from './device-landing.module.css'
 
 export const metadata: Metadata = {
@@ -63,6 +64,7 @@ export default function DevicesPage() {
           ))}
           <FirmwareMotion />
         </DeviceDemos>
+        <OpeningBatch />
       </div>
     </main>
   )
