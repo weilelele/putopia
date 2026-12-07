@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildWorldLabRequest, type RoundInput } from './dreamcatcher-worldlab-model'
+import { syncDreamcatcherWorldLab } from './dreamcatcher-worldlab'
+
+const mock = vi.hoisted(() => ({
+  rpc: vi.fn(), submit: vi.fn(), getBatch: vi.fn(), retryFailed: vi.fn(), close: vi.fn(), upload: vi.fn(),
+}))
+vi.mock('server-only', () => ({}))
+vi.mock('./worldlab-client', () => ({ connectWorldLab: async () => mock, WorldLabToolError: class extends Error {} }))
+vi.mock('@/lib/supabase/server', () => ({
+  createAdminClient: () => ({ rpc: mock.rpc, storage: { from: () => ({
+    upload: mock.upload,
+    getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.example.com/${path}` } }),
+  }) } }),
+}))
+
+const input: RoundInput = { worldId: 'PROP-TEST', roundNumber: 1, dream: { name: 'Station', description: 'A station on the cliffs.' }, history: [] }
+const payload = buildWorldLabRequest('observatory', input)
+const batchId = 'bat_123abc123abc'
+const sessionId = `explore-r1-${payload.requestId}`
+let state: Record<string, unknown>
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  state = {}
+  mock.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+    switch (name) {
+      case 'claim_dreamcatcher_worldlab': return { data: [{ id: 'observatory', lease: 'lease', input, state: structuredClone(state) }], error: null }
+      case 'prepare_dreamcatcher_worldlab': state.payload = args.p_payload; return { data: true, error: null }
+      case 'save_dreamcatcher_worldlab':
+      case 'complete_dreamcatcher_worldlab':
+        Object.assign(state, structuredClone(args.p_state))
+        return { data: true, error: null }
+      default: throw new Error(`Unexpected RPC ${name}`)
+    }
+  })
+})
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('Parallax WorldLab worker', () => {
+  it('resends the saved request after a lost submit response and keeps the received batch', async () => {
+    mock.submit.mockRejectedValueOnce(new Error('connection timed out')).mockResolvedValueOnce({ batchId, requestId: payload.requestId, worldId: input.worldId })
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'retry-sync' }])
+    expect(state.payload).toEqual(payload)
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'submitted' }])
+    expect(mock.submit.mock.calls).toEqual([[payload], [payload]])
+    expect(state.batchId).toBe(batchId)
+    expect(mock.rpc.mock.calls.filter(([name]) => name === 'prepare_dreamcatcher_worldlab')).toHaveLength(1)
+  })
+
+  it('replays a saved batch-stage retry and only archives validated candidate media', async () => {
+    state = { payload, batchId }
+    mock.getBatch.mockResolvedValueOnce({ batchId, sessionId, status: 'failed', requestId: payload.requestId,
+      worldId: input.worldId, roundNumber: 1, descriptions: [], videos: [], candidateIdByVideoId: {}, batchError: { retryable: true },
+    }).mockResolvedValueOnce({ batchId, sessionId, status: 'running', requestId: payload.requestId,
+      worldId: input.worldId, roundNumber: 1, descriptions: [], videos: [], candidateIdByVideoId: {}, batchError: null,
+    })
+    mock.retryFailed.mockRejectedValueOnce(new Error('connection timed out')).mockResolvedValueOnce({ accepted: ['batch'] })
+    await syncDreamcatcherWorldLab('test')
+    await syncDreamcatcherWorldLab('test')
+    const retryId = `${payload.requestId}-retry-1`
+    expect(mock.retryFailed.mock.calls).toEqual([[batchId, retryId, undefined], [batchId, retryId, undefined]])
+
+    const videos = payload.targets.slice(0, 2).map(({ candidateId }, index) => {
+      const videoId = `vid_12345678900${index}`
+      const folder = `https://cosmo-o1.oss-cn-hongkong.aliyuncs.com/putopia-explore/PROP-TEST/${videoId}/att_123456789000/`
+      return { candidateId, videoId, status: 'done', videoUrl: `${folder}video.mp4`, coverUrl: `${folder}frame.png` }
+    })
+    mock.getBatch.mockResolvedValueOnce({ batchId, sessionId, status: 'partial', requestId: payload.requestId,
+      worldId: input.worldId, roundNumber: 1, descriptions: [], videos,
+      candidateIdByVideoId: Object.fromEntries(videos.map(video => [video.videoId, video.candidateId])), batchError: null,
+    })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.endsWith('.mp4')
+      ? new Uint8Array([0, 0, 0, 12, 102, 116, 121, 112, 0, 0, 0, 0])
+      : new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]))))
+    mock.upload.mockResolvedValue({ error: null })
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'ready' }])
+    expect(mock.upload.mock.calls.map(([path]) => path).sort()).toEqual(videos.flatMap(({ videoId }) => [
+      `worldlab/${videoId}/frame.png`, `worldlab/${videoId}/video.mp4`,
+    ]).sort())
+    const saved = mock.rpc.mock.calls.find(([name]) => name === 'complete_dreamcatcher_worldlab')?.[1]
+    expect(saved).toMatchObject({ p_request: 'observatory', p_lease: 'lease', p_result: { sessionId, assets: videos.map((video, order) => ({
+      assetId: video.videoId, candidateId: video.candidateId, order,
+      processedUrl: `https://storage.example.com/worldlab/${video.videoId}/video.mp4`,
+      posterUrl: `https://storage.example.com/worldlab/${video.videoId}/frame.png`,
+    })) } })
+  })
+})
