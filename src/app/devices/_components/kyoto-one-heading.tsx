@@ -25,12 +25,10 @@ export function KyotoOneHeading() {
           </button>
         </span>
       </h2>
-      {storyOpen && (
-        <ArchiveSheet open title="The story of Kyoto One" onClose={() => setStoryOpen(false)}>
-          <p>Twenty years ago, Ryo Tanaka found these Consoles in a warehouse in Kyoto. He kept them in his family’s warehouse until he recently agreed to contribute them to the Collective.</p>
-          <p>The Consoles are nearly mint, with almost no signs of use.</p>
-        </ArchiveSheet>
-      )}
+      <ArchiveSheet open={storyOpen} title="The story of Kyoto One" onClose={() => setStoryOpen(false)}>
+        <p>Twenty years ago, Ryo Tanaka found these Consoles in a warehouse in Kyoto. He kept them in his family’s warehouse until he recently agreed to contribute them to the Collective.</p>
+        <p>The Consoles are nearly mint, with almost no signs of use.</p>
+      </ArchiveSheet>
     </>
   )
 }
