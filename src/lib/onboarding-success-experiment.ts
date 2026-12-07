@@ -1,5 +1,7 @@
 export const ONBOARDING_SUCCESS_FLAG = 'onboarding-initiation-success-v1'
 export const ONBOARDING_SUCCESS_STORAGE_KEY = 'mc:onboarding:success-experiment:v1'
+/** Retired 2026-12-08: keep historical browser attribution, never enroll new users. */
+export const ONBOARDING_SUCCESS_ENROLLMENT_ENABLED = false
 export type OnboardingSuccessVariant = 'control' | 'test'
 export type OnboardingSuccessAssignment = { variant: OnboardingSuccessVariant; deviceId: string }
 
@@ -8,13 +10,14 @@ export function onboardingSuccessVariant(value: unknown): OnboardingSuccessVaria
 }
 
 export function onboardingSuccessExposureProperties(value: unknown) {
+  if (!ONBOARDING_SUCCESS_ENROLLMENT_ENABLED) return {}
   const variant = onboardingSuccessVariant(value)
   return variant ? { onboarding_success_experiment: ONBOARDING_SUCCESS_FLAG,
     onboarding_success_variant: variant, [`$feature/${ONBOARDING_SUCCESS_FLAG}`]: variant } : {}
 }
 
 export function onboardingExperimentEligible(input: { environment: string; qa: boolean; internal: boolean; optedOut: boolean }) {
-  return input.environment === 'production' && !input.qa && !input.internal && !input.optedOut
+  return ONBOARDING_SUCCESS_ENROLLMENT_ENABLED && input.environment === 'production' && !input.qa && !input.internal && !input.optedOut
 }
 
 export function onboardingSuccessIdentityAction(userId: string | undefined, distinctId: unknown, identifiedId: unknown) {
