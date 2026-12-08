@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { paintSignalStill } from '@/lib/signal-still-canvas'
+import { paintSignalVideo } from '@/lib/signal-still-canvas'
 import { ExploreSignalStill } from './explore-signal-still'
 import styles from './explore-signal-video.module.css'
 
@@ -28,7 +28,7 @@ function SignalVideo({ src, poster, label }: Props) {
     const draw = (time: number) => {
       if (disposed || media.paused || document.hidden || !inView) return
       if (media.readyState >= 2 && time - last >= 1000 / 12) {
-        paintSignalStill(output, media, 'vote'); last = time
+        paintSignalVideo(output, media); last = time
         if (!painted) { painted = true; setHasFrame(true) }
       }
       raf = requestAnimationFrame(draw)

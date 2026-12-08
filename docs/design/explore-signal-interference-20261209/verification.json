@@ -1,0 +1,8 @@
+{
+  "input": "/tmp/signal-temporal-source.mp4",
+  "oldUniqueFrames": 1,
+  "newUniqueFrames": 18,
+  "thumbnailUniqueFrames": 1,
+  "pauseFreezes": true,
+  "errors": []
+}
