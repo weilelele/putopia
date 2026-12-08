@@ -5,6 +5,7 @@ import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { ArchiveButton } from '@/components/archive-button'
 import { EventRail, UpdateTimeline } from '@/components/dashboard-content'
 import { WorldFeed } from '@/components/world-feed'
+import type { SignalVoteReceipt } from '@/lib/signal-vote'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import styles from './preview.module.css'
 
@@ -26,19 +27,40 @@ const investigation: PublicInvestigation = {
 }
 
 export function ExploreSignalFixture() {
-  const [open, setOpen] = useState(false), [round, setRound] = useState(0), [choice, setChoice] = useState(''), [message, setMessage] = useState('')
+  const [open, setOpen] = useState(false), [round, setRound] = useState(0), [choice, setChoice] = useState('')
+  const [localInvestigation, setLocalInvestigation] = useState(investigation)
+  const [receipts, setReceipts] = useState<Record<string, SignalVoteReceipt>>({})
+  const [votePending, setVotePending] = useState(false)
+  const [writes, setWrites] = useState(0)
+  const current = localInvestigation.days[round]
+  const showResults = (receipt: SignalVoteReceipt) => {
+    setLocalInvestigation(previous => ({ ...previous, days: previous.days.map(day => day.task.id !== receipt.taskId ? day : {
+      ...day, task: { ...day.task, mySelection: receipt.assetId, canRespond: false, participantCount: 13,
+        distribution: Object.fromEntries(day.task.assets.map((asset, i) => [asset.id, [8, 3, 0, 1][i] + Number(asset.id === receipt.assetId)])) },
+    }) }))
+  }
+  const confirm = async () => {
+    if (!choice || votePending || current.task.mySelection || receipts[current.task.id]) return
+    const receipt = { taskId: current.task.id, assetId: choice }
+    setVotePending(true)
+    await new Promise(resolve => setTimeout(resolve, 150))
+    setWrites(value => value + 1)
+    setReceipts(previous => ({ ...previous, [receipt.taskId]: receipt }))
+    await new Promise(resolve => setTimeout(resolve, 650))
+    if (new URLSearchParams(location.search).get('counts') !== 'error') showResults(receipt)
+    setVotePending(false)
+  }
   return <main className={styles.page}>
     <h1>Explore signals · local verification</h1>
-    <p>Product components with local fixtures. Votes are kept in memory.</p>
+    <p data-local-votes={writes}>Product components with local fixtures. Votes are kept in memory.</p>
     <ArchiveButton variant="primary" onClick={() => setOpen(true)}>Open signal vote</ArchiveButton>
-    {message && <p role="status">{message}</p>}
     <section aria-label="Signal mosaic"><h2>Explore / Observation thumbnails</h2><div className={styles.mosaic}>{ids.map(id => <div key={id} className={styles.thumb}><ExploreSignalStill src={cover(id)} sizes="96px" /></div>)}</div></section>
     <section aria-label="Wide signal slots"><h2>Wide containers keep circular apertures</h2><div className={styles.slots}>{ids.slice(0, 2).map(id => <div key={id} className={styles.slot}><ExploreSignalStill src={cover(id)} sizes="280px" /></div>)}</div></section>
     <section aria-label="Dashboard events"><h2>Dashboard</h2><EventRail events={[{id:'fixture',kind:'Explore vote',title:'The changing forest',description:'Local fixture',href:'#',action:'Open vote',image:cover(ids[0])}]} /></section>
     <section aria-label="Established world update"><h2>Established world update</h2><UpdateTimeline updates={[{id:'fixture',occurredAt:'2026-12-09T00:00:00Z',category:'Established world',title:'The changing forest',href:'#',image:cover(ids[0])}]} /></section>
     <section aria-label="World Archive"><h2>World Archive</h2><WorldFeed worlds={[{id:'fixture-world',name:'The changing forest',cover:cover(ids[0]),byline:{name:'Local fixture',profileId:null,pending:false},avatar:null,tags:[],seen:0,anomalies:0}]} /></section>
-    {open && <SignalVoteSheet investigation={investigation} day={investigation.days[round]} canUseArray pendingChoice={choice}
+    {open && <SignalVoteSheet investigation={localInvestigation} day={current} canUseArray pendingChoice={choice}
       onChoose={setChoice} onRound={task => { setRound(investigation.days.findIndex(day => day.task.id === task)); setChoice('') }}
-      onConfirm={() => setMessage('Local vote only — no request was sent.')} onClose={() => setOpen(false)} busy={false} error="" unknown={false} />}
+      onConfirm={confirm} receipt={receipts[current.task.id]} onRefreshResults={() => { const receipt = receipts[current.task.id]; if (receipt) showResults(receipt) }} onClose={() => setOpen(false)} busy={votePending} error="" unknown={false} />}
   </main>
 }

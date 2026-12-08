@@ -10,7 +10,7 @@ import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { SIGNAL_DESCRIPTION_QUESTION } from '@/components/signal-description'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { stillImage } from '@/lib/dashboard-media'
-import { formatTimeLeft } from '@/lib/signal-vote'
+import { formatTimeLeft, signalVoteReceiptState, type SignalVoteReceipt } from '@/lib/signal-vote'
 import { ExploreSubmitterByline } from './explore-observation'
 import styles from './signal-vote-sheet.module.css'
 
@@ -18,7 +18,7 @@ type Day = PublicInvestigation['days'][number]
 const still = (asset?: Day['task']['assets'][number]) => asset && stillImage(asset.media, asset.processed_url, asset.display_url)
 
 export function SignalVoteSheet({
-  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown,
+  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown, receipt, onRefreshResults,
 }: {
   investigation: PublicInvestigation
   day: Day | undefined
@@ -32,6 +32,8 @@ export function SignalVoteSheet({
   busy: boolean
   error: string
   unknown: boolean
+  receipt?: SignalVoteReceipt
+  onRefreshResults?: () => void
 }) {
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -43,6 +45,7 @@ export function SignalVoteSheet({
 
   if (!day) return <ArchiveSheet open onClose={onClose} title="Explore vote"><p>This round is waiting for signals.</p></ArchiveSheet>
   const task = day.task
+  const result = signalVoteReceiptState(task, receipt)
   const options = task.assets.filter(asset => asset.asset_role === 'option')
   const round = task.roundNumber ?? day.dayIndex + 1
   const selected = options.find(asset => asset.id === (pendingChoice || task.mySelection))
@@ -50,17 +53,22 @@ export function SignalVoteSheet({
   const previewImage = still(preview)
   const previewVideo = signalPlaybackRequest(preview)
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
-  const editable = canUseArray && task.canRespond && !task.mySelection && !task.closed
+  const editable = canUseArray && task.canRespond && !result.received && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
   const firstRound = investigation.days.find(item => (item.task.roundNumber ?? item.dayIndex + 1) === 1)
   const firstRoundOptions = firstRound?.task.assets.filter(asset => asset.asset_role === 'option').length ?? 4
   const rounds = investigation.exploreRules === 2 ? [1, 2, 3].slice(0, firstRoundOptions - 1)
     : [...new Set(investigation.days.map(item => item.task.roundNumber ?? item.dayIndex + 1))].slice(-3)
-  const footer = error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
+  const footer = result.received || error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
+    {result.received && <p className={styles.receipt} role="status">投票已接收</p>}
+    {result.received && result.distribution === null && <div className={styles.resultStatus}>
+      <p>{busy ? '正在更新票数…' : '票数暂时无法加载。'}</p>
+      {!busy && onRefreshResults && <ArchiveButton variant="ghost" size="compact" onClick={onRefreshResults}>刷新票数</ArchiveButton>}
+    </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {unknown ? <ArchiveButton variant="primary" fullWidth onClick={() => window.location.reload()}>Reload and check vote</ArchiveButton>
       : editable ? <ArchiveButton variant="primary" fullWidth loading={busy} disabled={!pendingChoice} onClick={onConfirm}>Confirm vote</ArchiveButton>
-      : !canUseArray && publicOpen ? <ArchiveLinkButton href={`/login?redirect=${encodeURIComponent(`/worlds?vote=${task.id}`)}`} variant="primary" fullWidth>Log in to vote</ArchiveLinkButton> : null}
+      : !result.received && !canUseArray && publicOpen ? <ArchiveLinkButton href={`/login?redirect=${encodeURIComponent(`/worlds?vote=${task.id}`)}`} variant="primary" fullWidth>Log in to vote</ArchiveLinkButton> : null}
   </div> : undefined
 
   return <ArchiveSheet open onClose={onClose} title={investigation.title} busy={busy} footer={footer}>
@@ -85,11 +93,14 @@ export function SignalVoteSheet({
       <div className={styles.grid} aria-label="Signal options">
         {options.map((asset, index) => {
           const image = still(asset)
-          return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
+          const count = result.distribution === null ? null : result.distribution[asset.id] ?? 0
+          const displayCount = count !== null && count >= 1000 ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count) : count
+          return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}${count !== null ? `, ${count} votes` : ''}`}
             aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
             {image && <ExploreSignalStill src={image} sizes="96px" />}
-            <span className={styles.tileLabel}>{index + 1}</span>
-            {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
+            {count === null && <span className={styles.tileLabel}>{index + 1}</span>}
+            {count !== null && <span className={styles.tileCount} title={`${count} 票`}>{displayCount} 票</span>}
+            {result.selectedAssetId === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
           </button>
         })}
       </div>

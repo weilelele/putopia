@@ -20,3 +20,8 @@
 .actions { display: grid; gap: 6px; width: 100%; }
 .error { margin: 0; font-size: var(--fs-label); color: var(--color-nucleus); }
 @media (min-width: 768px) { .preview { width: 280px; } }
+
+.receipt { margin: 0; color: var(--color-star); font-size: var(--fs-body); text-align: center; }
+.resultStatus { color: var(--color-star-dim); font-size: var(--fs-caption); text-align: center; }
+.resultStatus p { margin: 0; }
+.tileCount { position: absolute; top: 65%; left: 50%; transform: translate(-50%, -50%); padding: 2px 4px; background: var(--color-deep); color: var(--color-star); font-size: var(--fs-caption); font-weight: 700; line-height: 1.2; white-space: nowrap; }
