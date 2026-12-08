@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { VoyagerFeed } from '@/app/voyagers/voyager-feed'
 import type * as LiveFeed from '@/lib/actions/voyager-feed'
-import { canReadVoyagerFeed, canPublishVoyagerFeed, type FeedEntry, type FeedViewer } from '@/lib/voyager-feed'
+import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, type FeedEntry, type FeedViewer } from '@/lib/voyager-feed'
 const viewers: Record<string, FeedViewer | null> = {
   architect: {id:'10000000-0000-4000-8000-000000000005',role:'architect',account_kind:'human',registered_at:'2026-10-13',display_name:'Architect',avatar_url:null},
   voyager: {id:'10000000-0000-4000-8000-000000000001',role:'voyager',registered_at:'2026-10-13',display_name:'You',avatar_url:null},
@@ -28,12 +28,12 @@ function createServices(role: string): typeof LiveFeed {
   async getVoyagerFeed(postId) {
     if (!hydrated) { hydrated=true; try { const saved=JSON.parse(sessionStorage.getItem('feed-qa-entries')??'null'); if(saved) { entries=saved.entries; for(const [id,actor] of saved.creators)creators.set(id,actor) } } catch {} }
     if (fault === 'read-error') throw new Error('Simulated network read failure')
-    const viewer = current(); const locked = !canReadVoyagerFeed(viewer)
-    return { viewer, locked, entries:locked ? [] : entries.filter(e=>e.parent_id === (postId ?? null)).map(e=>({...e,can_manage:(creators.get(e.id) ?? e.author_id)===viewer!.id,liked:likeSets.get(e.id)?.has(viewer!.id) ?? false,downvoted:downSets.get(e.id)?.has(viewer!.id) ?? false})),next:null,post:locked ? null : (()=>{const p=entries.find(e=>e.id===postId); return p ? {...p,liked:likeSets.get(p.id)?.has(viewer!.id) ?? false,downvoted:downSets.get(p.id)?.has(viewer!.id) ?? false,can_manage:(creators.get(p.id)??p.author_id)===viewer!.id}:null})() }
+    const viewer = current(); const locked = false
+    return { viewer, locked, entries:locked ? [] : entries.filter(e=>e.parent_id === (postId ?? null)).map(e=>({...e,can_manage:(creators.get(e.id) ?? e.author_id)===viewer?.id,liked:likeSets.get(e.id)?.has(viewer?.id ?? '') ?? false,downvoted:downSets.get(e.id)?.has(viewer?.id ?? '') ?? false})),next:null,post:locked ? null : (()=>{const p=entries.find(e=>e.id===postId); return p ? {...p,liked:likeSets.get(p.id)?.has(viewer?.id ?? '') ?? false,downvoted:downSets.get(p.id)?.has(viewer?.id ?? '') ?? false,can_manage:(creators.get(p.id)??p.author_id)===viewer?.id}:null})() }
   },
   async createVoyagerPost(form) {
     const viewer = current(), parent = form.get('parentId') as string | null, id = form.get('id') as string
-    if (!canReadVoyagerFeed(viewer) || (!parent && !canPublishVoyagerFeed(viewer))) return {error:'Access denied.'}
+    if (!canInteractWithVoyagerFeed(viewer) || (!parent && !canPublishVoyagerFeed(viewer))) return {error:'Access denied.'}
     if (fault==='reject') return {error:'This test submission was rejected. Edit your text and retry.',outcome:'rejected' as const}
     if (fault==='timeout-before') return new Promise<Awaited<ReturnType<typeof LiveFeed.createVoyagerPost>>>(()=>{})
     if (entries.some(e=>e.id===id)) return {error:null,id}

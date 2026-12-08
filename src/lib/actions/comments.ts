@@ -3,8 +3,8 @@
 import { isRetiredChatSubject } from '@/lib/retired-chat'
 import { revalidatePath } from 'next/cache'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { sendEmail } from '@/lib/email'
-import { sendPushToUser } from '@/lib/push/apns'
+import { after } from 'next/server'
+import { notifyArchitectReply } from '@/lib/architect-reply-notifications'
 import type { Comment, CommentSubjectType, ImpersonatableProfile } from '@/types/database'
 import { withoutHiddenComments } from '@/lib/moderation'
 import { getAllNpcIdentities, requireNpcArchitect } from '@/lib/npc-repository'
@@ -17,16 +17,6 @@ function subjectPath(type: CommentSubjectType, id: string): string | null {
   if (type === 'intel')  return `/intel/${id}`
   if (type === 'world')  return `/worlds/${id}`
   return null
-}
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org'
-
-const SUBJECT_LABEL: Record<CommentSubjectType, string> = {
-  device: 'device',
-  device_batch: 'Device Batch',
-  intel:  'intel report',
-  world:  'world',
-  dreamcatcher: 'Parallax Array',
 }
 
 // ─── Read ─────────────────────────────────────────────────────────────────────
@@ -205,88 +195,12 @@ export async function postComment(
   // (regardless of which identity they're posting as via impersonation).
   // Regular members (applicant / voyager) replying does NOT trigger an email.
   if (parentId && caller?.role === 'architect') {
-    await notifyReply({ parentId, replierName: authorName, replyBody: text, effectiveAuthorId: authorId, subjectType, subjectId, subjectTitle: opts?.subjectTitle })
+    after(() => notifyArchitectReply({ kind: 'comment', id: (data as Comment).id }))
   }
 
   const path = subjectPath(subjectType, subjectId)
   if (path) revalidatePath(path)
   return { error: null, data: data as Comment }
-}
-
-// ─── Reply notification email ─────────────────────────────────────────────────
-
-async function notifyReply(args: {
-  parentId: string
-  replierName: string
-  replyBody: string
-  effectiveAuthorId: string
-  subjectType: CommentSubjectType
-  subjectId: string
-  subjectTitle?: string
-}) {
-  try {
-    const admin = createAdminClient()
-    const { data: parent } = await (admin.from('comments' as never) as ReturnType<typeof admin.from>)
-      .select('author_id')
-      .eq('id', args.parentId)
-      .single()
-    const parentAuthorId = (parent as { author_id: string | null } | null)?.author_id
-    if (!parentAuthorId) return
-    // Don't email someone for replying to their own comment.
-    if (parentAuthorId === args.effectiveAuthorId) return
-
-    // `email` exists in the DB (schema.sql) but isn't in the generated types,
-    // so query through an untyped client and shape the result ourselves.
-    const { data: recipientRaw } = await (admin.from('voyager_profiles' as never) as ReturnType<typeof admin.from>)
-      .select('email, display_name')
-      .eq('id', parentAuthorId)
-      .single()
-    const recipient = recipientRaw as { email: string | null; display_name: string | null } | null
-    const path = subjectPath(args.subjectType, args.subjectId) ?? '/'
-    const link = `${SITE_URL}${path}`
-    const where = args.subjectTitle
-      ? `${args.subjectTitle} (${SUBJECT_LABEL[args.subjectType]})`
-      : `a ${SUBJECT_LABEL[args.subjectType]}`
-    const snippet = args.replyBody.length > 280 ? `${args.replyBody.slice(0, 280)}…` : args.replyBody
-    const greetName = recipient?.display_name ?? 'Voyager'
-
-    const push = await sendPushToUser(parentAuthorId, {
-      eventType: 'comment_reply',
-      title: `${args.replierName} replied`,
-      body: `New reply on ${where}: ${snippet}`,
-      route: path,
-      collapseId: `reply-${args.subjectType}-${args.subjectId}`,
-    })
-    // Push is preferred for signed-in iOS members. Email remains a fallback
-    // when no registered device received the alert.
-    if (push.delivered > 0) return
-
-    const to = recipient?.email
-    if (!to) return
-
-    const html = `
-      <div style="font-family:'Courier New',monospace;background:#0A0E27;color:#F5F5F5;padding:32px;">
-        <p style="letter-spacing:0.2em;color:#FF6B35;font-size:12px;margin:0 0 16px;">MULTIVERSE COLLECTIVE — TRANSMISSION</p>
-        <p style="margin:0 0 12px;">${escapeHtml(greetName)},</p>
-        <p style="margin:0 0 12px;color:#cfd2e0;">${escapeHtml(args.replierName)} replied to your transmission on ${escapeHtml(where)}:</p>
-        <blockquote style="border-left:2px solid #E85D04;margin:0 0 20px;padding:8px 16px;color:#cfd2e0;white-space:pre-wrap;">${escapeHtml(snippet)}</blockquote>
-        <a href="${link}" style="display:inline-block;background:#FF6B35;color:#0A0E27;text-decoration:none;padding:10px 20px;font-weight:700;letter-spacing:0.1em;font-size:13px;">VIEW THE THREAD</a>
-        <p style="margin:24px 0 0;color:#6b7088;font-size:11px;">— EXPLORING PARALLEL WORLDS, TOGETHER</p>
-      </div>`
-    const plain = `${greetName},\n\n${args.replierName} replied to your transmission on ${where}:\n\n"${snippet}"\n\nView the thread: ${link}\n\n— Multiverse Collective`
-
-    await sendEmail({ to, subject: `${args.replierName} replied to your transmission`, html, text: plain })
-  } catch (e) {
-    console.error('[comments] notifyReply failed', e)
-  }
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 }
 
 // ─── Moderation: author or architect may remove ───────────────────────────────

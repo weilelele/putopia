@@ -13,7 +13,7 @@
 ## 部署顺序
 
 1. 确认分支预览和真实 WorldLab 测试批次通过。检查候选 ID、视频和封面、公开素材地址可读取，以及一次完整的兼容发布流程。预览 cron 明确关闭，避免写入共用的生产数据。
-2. 按仓库的迁移发布流程应用 `schema_v131.sql` 与 `schema_v132.sql`。将 `PARALLAX_GENERATION_PROVIDER=worldlab` 和 `DREAMCATCHER_WORLDLAB_TOKEN` 配为 Vercel **Production** 的服务端环境变量，然后发布同一版本。Mongo 配置仍用于已有直播和旧请求回传。
+2. 按 [Explore 上线流程](explore-to-observe.md) 依次应用 `schema_v136.sql` 至 `schema_v139.sql`。将 `PARALLAX_GENERATION_PROVIDER=worldlab` 和 `DREAMCATCHER_WORLDLAB_TOKEN` 配为 Vercel **Production** 的服务端环境变量。测试批次合格后设置 `PARALLAX_GENERATION_ENABLED=true` 并重新部署。Mongo 配置仍用于已有直播和旧请求回传。
 3. 从 cron 和 `/admin/dreamcatchers/rounds` 确认新请求已进入 WorldLab、能归档并进入 `ready`。查看一个已跑完设备计时的轮次，确认 Observe 可投、邮件进入队列、第三轮发布最终结果。
 
 ## 旧队列

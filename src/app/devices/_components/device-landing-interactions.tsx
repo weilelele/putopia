@@ -265,42 +265,56 @@ export function FrequencyDemo() {
   )
 }
 
-const antennaViews = [
-  { id: 'mounted', alt: 'The warm gray X / HELIX Antenna mounted on the Multiverse Console' },
-  { id: 'standalone', alt: 'The X / HELIX Antenna on its own, showing its recessed spiral' },
-] as const
+const mountedAntennas = [
+  { name: 'Sector', src: `${assets}/antennas/sector-world-v3.webp`, scene: 'a valve and a salt-covered floor grate' },
+  { name: 'Quadrant', src: `${assets}/antennas/quadrant-world-v3.webp`, scene: 'someone carrying an umbrella across a wet dock' },
+  { name: 'Gate', src: `${assets}/antennas/gate-world-v3.webp`, scene: 'wet stone steps leading to a half-open door' },
+  { name: 'Paradox', src: `${assets}/antennas/paradox-world-v3.webp`, scene: 'a bundled person holding a frost-covered handrail' },
+]
 
 export function AntennaDemo() {
   const motion = useContext(DemoMotion)
   const stageRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [active, setActive] = useState(0)
+  const [playlist, setPlaylist] = useState<typeof mountedAntennas | null>(null)
   useVisibleDemo(stageRef, motion, setVisible)
 
   useEffect(() => {
-    if (!motion || !visible) return
-    const interval = window.setInterval(() => setActive(index => (index + 1) % antennaViews.length), 5200)
-    return () => window.clearInterval(interval)
-  }, [motion, visible])
+    if (!motion || !visible || playlist) return
+    let stopped = false
 
-  const shown = motion ? active : 0
+    // Decode the small local frames ahead of time so each cut shows the mounted Console immediately.
+    void Promise.all(mountedAntennas.map(frame => {
+      const image = new window.Image()
+      image.src = frame.src
+      return image.decode().then(() => frame, () => null)
+    })).then(frames => {
+      if (!stopped) setPlaylist(frames.filter(frame => frame !== null))
+    })
+
+    return () => { stopped = true }
+  }, [motion, visible, playlist])
+
+  useEffect(() => {
+    if (!motion || !visible || !playlist || playlist.length < 2) return
+    const timer = window.setTimeout(() => setActive((active + 1) % playlist.length), 1800)
+    return () => window.clearTimeout(timer)
+  }, [active, motion, visible, playlist])
+
+  const shown = motion ? playlist?.[active] ?? mountedAntennas[0] : mountedAntennas[0]
 
   return (
     <figure className={styles.demo}>
       <div ref={stageRef} className={styles.antennaImages}>
-        {antennaViews.map((view, index) => (
-          <Image
-            key={view.id}
-            src={`${assets}/antenna-helix-${view.id}.jpg`}
-            alt={view.alt}
-            aria-hidden={shown !== index}
-            data-current={shown === index}
-            data-view={view.id}
-            fill
-            sizes="(min-width: 1100px) 690px, calc(100vw - 32px)"
-          />
-        ))}
+        <Image
+          src={shown.src}
+          alt={`${shown.name} Antenna mounted on the Multiverse Console, with a grainy surveillance view of ${shown.scene} on the main screen`}
+          fill
+          unoptimized
+        />
       </div>
+      <figcaption className={styles.antennaCaption}>{shown.name} on Console</figcaption>
     </figure>
   )
 }

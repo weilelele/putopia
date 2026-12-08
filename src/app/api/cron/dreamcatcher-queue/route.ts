@@ -13,15 +13,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   if (process.env.VERCEL_ENV === 'preview') return NextResponse.json({ ok: true, reason: 'Preview queue disabled' })
+  if (process.env.PARALLAX_GENERATION_ENABLED !== 'true') return NextResponse.json({ ok: true, reason: 'Parallax generation paused' })
+  const token = process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()
+  if (process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab' || !token) {
+    return NextResponse.json({ ok: false, reason: 'WorldLab configuration incomplete' }, { status: 503 })
+  }
 
   await advanceDreamcatcherRounds()
-  const worldlab = process.env.PARALLAX_GENERATION_PROVIDER === 'worldlab'
-  const token = process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()
   const [cosmo, generation] = await Promise.all([
-    syncDreamcatcherCosmo(worldlab),
-    worldlab && token ? syncDreamcatcherWorldLab(token) : null,
+    syncDreamcatcherCosmo(true),
+    syncDreamcatcherWorldLab(token),
   ])
   await advanceDreamcatcherRounds()
-  if (worldlab && !token) return NextResponse.json({ ok: false, reason: 'WorldLab token is missing', cosmo }, { status: 503 })
   return NextResponse.json({ ok: true, cosmo, worldlab: generation })
 }

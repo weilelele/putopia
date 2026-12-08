@@ -15,26 +15,8 @@ const features = [
   { id: 'frequency', label: 'Tune in', description: 'Turn the left dial to find a signal from a parallel world.', Demo: FrequencyDemo },
   { id: 'band', label: 'Change the view', description: 'Turn the right dial to switch camera angles within the same world.' },
   { id: 'energy', label: 'Send Quantum Energy', description: 'Hold the top button for three seconds to send Quantum Energy and see what happens.' },
-  { id: 'antenna', label: 'Attach an Antenna', description: 'Place an Antenna on top of the Console to receive a different kind of signal.', Demo: AntennaDemo },
+  { id: 'antenna', label: 'Attach an Antenna', description: 'Swap the Antenna on top of the Console to discover different parallel worlds.', Demo: AntennaDemo },
 ] as const
-
-function FirmwareMotion() {
-  return (
-    <div className={styles.firmware}>
-      <span>Firmware updating</span>
-      <svg className={styles.firmwareRings} viewBox="0 0 170 20" aria-hidden="true">
-        <defs>
-          <filter id="firmware-ring-softness" x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="0.5" />
-          </filter>
-        </defs>
-        {Array.from({ length: 9 }, (_, index) => (
-          <circle key={index} cx={8 + index * 19} cy="10" r="5.5" filter="url(#firmware-ring-softness)" style={{ animationDelay: `${index * 170}ms` }} />
-        ))}
-      </svg>
-    </div>
-  )
-}
 
 export default function DevicesPage() {
   return (
@@ -62,7 +44,6 @@ export default function DevicesPage() {
               {'Demo' in feature ? <feature.Demo /> : <ConsoleDemo kind={feature.id} />}
             </section>
           ))}
-          <FirmwareMotion />
         </DeviceDemos>
         <OpeningBatch />
       </div>

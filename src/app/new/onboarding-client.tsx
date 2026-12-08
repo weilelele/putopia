@@ -16,6 +16,7 @@ import { trackRedditPixelEvent } from '@/lib/reddit-pixel'
 import { DEVICE_REEL } from '@/lib/device-reel'
 import { ONBOARDING_REEL } from '@/lib/onboarding-video'
 import { rememberPostRegisterRedirect } from '@/lib/post-register-redirect'
+import { INVALID_EMAIL_MESSAGE, SEND_ACTIVATION_LINK_LABEL, isValidEmail, normalizeEmail } from '@/lib/email-validation'
 import { OnboardingSuccessScreen } from '@/components/onboarding-success-screen'
 import { useAuth } from '@/lib/auth-context'
 
@@ -49,6 +50,7 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
   const [email, setEmail]                 = useState('')
   const [submitting, setSubmitting]       = useState(false)
   const [submitError, setSubmitError]     = useState('')
+  const [emailError, setEmailError]       = useState('')
   const [showTransition, setShowTransition] = useState(false)
   const [pendingEmail, setPendingEmail]   = useState<string | null>(null)
 
@@ -136,36 +138,46 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email) return
+    if (submitting) return
+    const normalizedEmail = normalizeEmail(email)
+    if (!isValidEmail(normalizedEmail)) {
+      setEmailError(INVALID_EMAIL_MESSAGE)
+      setSubmitError('')
+      e.currentTarget.querySelector<HTMLInputElement>('#join-email')?.focus()
+      return
+    }
     setSubmitting(true)
+    setEmailError('')
     setSubmitError('')
     // Submit to the shared applications table
     const worldText = WORLD_OPTIONS.find(w => w.id === emotion)?.text ?? emotion
     const utm = getFirstTouch()
     const sp  = new URLSearchParams(window.location.search)
-    const normalizedEmail = email.trim().toLowerCase()
-    const result = await submitApplication({
-      email:                normalizedEmail,
-      // REQUEST ACCESS buttons open ?step=cta directly, so the questions may be
-      // unanswered — store nulls rather than a fake "urgency 0" reading.
-      reason:               urgencyTouched ? urgencyToReason(urgency) : 'Request access (questions skipped)',
-      location:             worldText || null,
-      console_interest:     consoleInterest || null,
-      join_urgency:         urgencyTouched ? urgency : null,
-      utm_source:           utm.utm_source,
-      utm_medium:           utm.utm_medium,
-      utm_campaign:         utm.utm_campaign,
-      utm_content:          utm.utm_content,
-      fbclid:               utm.fbclid,
-      landing_page_variant: v.key !== 'default' ? v.key : (sp.get('variant') ?? null),
-    }, { redditClickId: utm.rdt_cid })
-    if (result.error && !result.applicationSaved) {
-      setSubmitError(result.error)
+    let result
+    try {
+      result = await submitApplication({
+        email:                normalizedEmail,
+        // REQUEST ACCESS buttons open ?step=cta directly, so the questions may be
+        // unanswered — store nulls rather than a fake "urgency 0" reading.
+        reason:               urgencyTouched ? urgencyToReason(urgency) : 'Request access (questions skipped)',
+        location:             worldText || null,
+        console_interest:     consoleInterest || null,
+        join_urgency:         urgencyTouched ? urgency : null,
+        utm_source:           utm.utm_source,
+        utm_medium:           utm.utm_medium,
+        utm_campaign:         utm.utm_campaign,
+        utm_content:          utm.utm_content,
+        fbclid:               utm.fbclid,
+        landing_page_variant: v.key !== 'default' ? v.key : (sp.get('variant') ?? null),
+      }, { redditClickId: utm.rdt_cid })
+    } catch {
+      setSubmitError('We could not confirm whether the activation link was sent. Please try again in a moment.')
       setSubmitting(false)
       return
     }
     if (result.error) {
-      setSubmitError(result.error)
+      if (result.errorCode === 'invalid_email') setEmailError(INVALID_EMAIL_MESSAGE)
+      else setSubmitError(result.error)
       setSubmitting(false)
       return
     }
@@ -287,13 +299,13 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
               {step === 'cta' && (
                 <CtaCard
                   email={email}
-                  setEmail={setEmail}
+                  setEmail={(value) => { setEmail(value); setEmailError(''); setSubmitError('') }}
                   submitting={submitting}
                   onSubmit={handleSubmit}
                   affirmLine1={initStep === 'cta' ? DIRECT_AFFIRM_LINE1 : v.affirmLine1}
                   affirmLine2={initStep === 'cta' ? '' : v.affirmLine2}
                   invitation={initStep === 'cta' ? DIRECT_INVITATION : v.ctaInvitation}
-                  ctaLabel={v.ctaLabel}
+                  emailError={emailError}
                   submitError={submitError}
                 />
               )}
@@ -510,10 +522,10 @@ function WorldCard({ headline, selected, onSelect }: { headline: string; selecte
 /* ─────────────────────────────────────────────────────
    CTA CARD — affirmation first, then form staggered in
 ───────────────────────────────────────────────────── */
-function CtaCard({ email, setEmail, submitting, onSubmit, affirmLine1, affirmLine2, invitation, ctaLabel, submitError }: {
+function CtaCard({ email, setEmail, submitting, onSubmit, affirmLine1, affirmLine2, invitation, emailError, submitError }: {
   email: string; setEmail: (v: string) => void
   submitting: boolean; onSubmit: (e: React.FormEvent) => void
-  affirmLine1: string; affirmLine2: string; invitation: string; ctaLabel: string
+  affirmLine1: string; affirmLine2: string; invitation: string; emailError: string
   submitError: string
 }) {
   const [showSecondLine, setShowSecondLine] = useState(false)
@@ -574,14 +586,18 @@ function CtaCard({ email, setEmail, submitting, onSubmit, affirmLine1, affirmLin
         </p>
 
         {/* Form */}
-        <form className="onboarding-email-form" onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <form className="onboarding-email-form" noValidate onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <ArchiveField htmlFor="join-email" label="YOUR EMAIL">
+            <ArchiveField htmlFor="join-email" label="YOUR EMAIL" error={emailError}>
               <ArchiveInput
                 ref={inputRef}
                 type="email"
                 required
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={submitting}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="operative@domain.void"
@@ -592,7 +608,7 @@ function CtaCard({ email, setEmail, submitting, onSubmit, affirmLine1, affirmLin
           </div>
 
           {submitError && (
-            <div style={{
+            <div role="alert" style={{
               fontFamily: 'var(--font-mono)',
               fontSize: 'var(--fs-caption)',
               color: 'var(--color-fault)',
@@ -608,10 +624,10 @@ function CtaCard({ email, setEmail, submitting, onSubmit, affirmLine1, affirmLin
           {/* CTA button */}
           <ArchiveButton
             type="submit"
-            disabled={!email || submitting}
+            disabled={!email.trim() || submitting}
             fullWidth
           >
-            {submitting ? '> TRANSMITTING...' : ctaLabel}
+            {submitting ? 'SENDING ACTIVATION LINK...' : SEND_ACTIVATION_LINK_LABEL}
           </ArchiveButton>
 
         </form>

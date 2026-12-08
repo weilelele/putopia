@@ -13,15 +13,17 @@ import {
   sendRedditConversion,
 } from '@/lib/reddit-capi'
 import { isIOSNativeRequest } from '@/lib/app-platform-server'
+import { ACTIVATION_SEND_FAILED_MESSAGE, INVALID_EMAIL_MESSAGE, isInvalidEmailError, isValidEmail, normalizeEmail } from '@/lib/email-validation'
 
 export async function submitApplication(
   application: ApplicationInsert,
   tracking?: { redditClickId?: string | null },
 ) {
+  const normalizedEmail = normalizeEmail(application.email)
+  if (!isValidEmail(normalizedEmail)) {
+    return { error: INVALID_EMAIL_MESSAGE, errorCode: 'invalid_email' as const, inviteEmailSent: false, applicationSaved: false }
+  }
   const supabase = await createClient()
-
-  const normalizedEmail = (application.email ?? '').trim().toLowerCase()
-  if (!normalizedEmail) return { error: 'Email required', inviteEmailSent: false }
 
   // Check for existing row to increment submission_count rather than duplicating
   const { data: existing } = await supabase
@@ -53,12 +55,14 @@ export async function submitApplication(
   // An activated account gets a sign-in access link instead.
   let inviteEmailSent = false
   let inviteErrorMessage: string | null = null
+  let invalidEmail = false
   try {
     const account = await findOrCreateAccount(normalizedEmail, 'request_access')
     if (account.activated) {
       const resend = await resendAccessLink(normalizedEmail)
       inviteEmailSent = resend.ok
       if (!resend.ok) {
+        invalidEmail = resend.errorCode === 'invalid_email'
         inviteErrorMessage = resend.error ?? 'Could not send access link'
         console.error('[submitApplication] resendAccessLink failed:', resend.error)
       }
@@ -66,13 +70,19 @@ export async function submitApplication(
       const sent = await sendActivationEmail({ userId: account.id, email: normalizedEmail, purpose: 'signup' })
       inviteEmailSent = !sent.error
       if (sent.error) {
+        invalidEmail = sent.errorCode === 'invalid_email'
         inviteErrorMessage = sent.error
         console.error('[submitApplication] activation email failed:', sent.error)
       }
     }
   } catch (err) {
+    invalidEmail = isInvalidEmailError(err)
     inviteErrorMessage = err instanceof Error ? err.message : 'Could not send access link'
     console.error('[submitApplication] activation email threw:', err)
+  }
+
+  if (invalidEmail) {
+    return { error: INVALID_EMAIL_MESSAGE, errorCode: 'invalid_email' as const, inviteEmailSent: false, applicationSaved: true }
   }
 
   // Sync to Loops (newsletter & marketing)
@@ -109,7 +119,8 @@ export async function submitApplication(
 
   if (!inviteEmailSent) {
     return {
-      error: 'We saved your email. Please try sending the access link again in a moment.',
+      error: ACTIVATION_SEND_FAILED_MESSAGE,
+      errorCode: 'send_failed' as const,
       inviteEmailSent: false,
       applicationSaved: true,
       detail: inviteErrorMessage,

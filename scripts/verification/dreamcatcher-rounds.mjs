@@ -189,8 +189,8 @@ await db.exec('alter table voyager_profiles add column registered_at timestamptz
 await db.exec('update voyager_profiles set registered_at=now()')
 await db.exec(await readFile('supabase/schema_v53.sql','utf8'))
 await db.exec(await readFile('supabase/schema_v86.sql','utf8'))
-await db.exec(await readFile('supabase/schema_v131.sql','utf8'))
-await db.exec(await readFile('supabase/schema_v132.sql','utf8'))
+await db.exec(await readFile('supabase/schema_v136.sql','utf8'))
+await db.exec(await readFile('supabase/schema_v137.sql','utf8'))
 await db.exec("update dreamcatcher_generation_requests set available_at='infinity'")
 const applicant = '00000000-0000-4000-8000-000000000004'
 const unregistered = '00000000-0000-4000-8000-000000000005'
@@ -286,7 +286,7 @@ assert.equal((await one("select has_function_privilege('authenticated','recover_
 console.log('PASS: registered admission and voting; cross-array lock; three WorldLab rounds; idempotency and lease fencing; final publication and slot release; opt-in legacy recovery')
 
 await db.exec('alter table worlds add column is_test boolean not null default false')
-await db.exec(await readFile('supabase/schema_v133.sql','utf8'))
+await db.exec(await readFile('supabase/schema_v138.sql','utf8'))
 await db.exec(`update dreamcatcher_rounds set status='cancelled' where status not in ('settled','cancelled');
   update dreamcatcher_jobs set status='withdrawn' where status<>'completed';
   update dreamcatcher_generation_requests set available_at='infinity';
@@ -380,7 +380,21 @@ assert.equal((await one('select stage_explore_replay_queue(now()) n')).n, 2)
 assert.equal((await one('select stage_explore_replay_queue(now()) n')).n, 0)
 assert.deepEqual((await db.query('select world_id from explore_replay_queue order by submitted_at')).rows.map(r=>r.world_id), [oldest,nextOld])
 assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [oldest]), undefined, 'Pre-staging does not admit or generate')
-await db.exec(await readFile('supabase/schema_v135.sql','utf8'))
+await db.exec(await readFile('supabase/schema_v140.sql','utf8'))
+const newReporter = '00000000-0000-4000-8000-000000000007'
+const submissionKey = '10000000-0000-4000-8000-000000000017'
+await db.query("insert into voyager_profiles(id,display_name,role,registered_at) values($1,'New operative','applicant',now())", [newReporter])
+const hold = async (user, key) => (await one("select stage_registered_parallax_observation($1,'New signal','A signal passed slowly across the dark water',$2) id", [user,key])).id
+const held = await hold(newReporter, submissionKey)
+assert.equal(await hold(newReporter, submissionKey), held, 'Retry reuses its pre-staged report')
+await assert.rejects(hold(newReporter, '10000000-0000-4000-8000-000000000018'), /Finish your current observation/)
+await assert.rejects(hold(applicant, '10000000-0000-4000-8000-000000000019'), /Finish your current observation/)
+await assert.rejects(hold(unregistered, '10000000-0000-4000-8000-000000000020'), /Complete your registration/)
+assert.equal(await one('select id from dreamcatcher_jobs where world_id=$1', [held]), undefined)
+assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [held]), undefined)
+assert.deepEqual((await db.query('select world_id from explore_replay_queue order by submitted_at')).rows.map(r=>r.world_id), [oldest,nextOld,held])
+assert.equal((await one("select has_function_privilege('authenticated','stage_registered_parallax_observation(uuid,text,text,uuid)','execute') allowed")).allowed,false)
+await db.exec(await readFile('supabase/schema_v139.sql','utf8'))
 assert.equal((await one("select is_public from dreamcatchers where slug='london-01'")).is_public, false)
 await db.exec('select advance_dreamcatcher_rounds()')
 const head = await one('select r.*,d.slug from dreamcatcher_rounds r join dreamcatchers d on d.id=r.dreamcatcher_id where r.world_id=$1', [oldest])

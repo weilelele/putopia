@@ -135,7 +135,6 @@ export function WorldsLiveRoom({
     startTransition(async () => {
       try {
       const result = await submitDreamcatcherWorld({
-        dreamcatcherSlug: selected.slug,
         submissionKey: key,
         name: dream.trim().slice(0, 80),
         description: dream.trim(),

@@ -98,10 +98,8 @@ export async function getPipelineWorlds() {
   })
 }
 
-/** Submit a world to one specific Parallax Array. The device queue, rather than
- * submission time, decides when Signal Scanning begins. */
+/** Add the report to the device queue. Admission owns all generation work. */
 export async function submitDreamcatcherWorld(payload: {
-  dreamcatcherSlug: string
   submissionKey: string
   name: string
   description: string
@@ -109,8 +107,7 @@ export async function submitDreamcatcherWorld(payload: {
   const user = await getRegisteredParallaxViewer()
   if (!user) return { error: 'Complete your registration to report a scene.', data: null }
 
-  if (process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab' || !process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()
-    || process.env.VERCEL_ENV === 'preview') return { error: 'Observation submission is temporarily unavailable. Please try again later.', data: null }
+  if (process.env.VERCEL_ENV === 'preview') return { error: 'Observation submission is temporarily unavailable. Please try again later.', data: null }
 
   const name = payload.name.trim()
   const description = payload.description.trim()
@@ -127,11 +124,11 @@ export async function submitDreamcatcherWorld(payload: {
   if (!profile) return { error: 'Your Voyager profile could not be loaded.', data: null }
 
   if (!/^[0-9a-f-]{36}$/i.test(payload.submissionKey)) return { error: 'Invalid submission key', data: null }
-  // One transaction creates the world, thread, first round and generation outbox.
+  // Record the report without creating a generation request before device admission.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = admin as any
-  const { data: worldId, error } = await db.rpc('submit_registered_parallax_observation', {
-    p_user: user.id, p_slug: payload.dreamcatcherSlug, p_name: name,
+  const { data: worldId, error } = await db.rpc('stage_registered_parallax_observation', {
+    p_user: user.id, p_name: name,
     p_description: description, p_key: payload.submissionKey,
   })
   if (error) {
