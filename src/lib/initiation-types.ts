@@ -4,6 +4,7 @@ export { INITIATION_AMOUNT, INITIATION_UPGRADE_AMOUNT, INITIAL_PACK_AMOUNT, type
 export type InitiationStatus = 'guest' | 'unpaid' | 'membership' | 'legacy_pack' | 'initiated' | 'granted' | 'unknown'
 export type InitiationPaymentStatus = 'none' | 'pending' | 'paid' | 'payment_failed' | 'canceled' | 'refunded' | 'disputed' | 'payment_review' | 'unknown'
 export interface InitiationShipment {
+  notificationRevision?: string | null
   position: number
   id: string
   title: string
@@ -15,6 +16,7 @@ export interface InitiationShipment {
   source: 'initiation' | 'legacy_pack'
 }
 export interface InitiationSnapshot {
+  notificationRevisions?: string[]
   userId: string | null
   role: string
   calibrated: boolean

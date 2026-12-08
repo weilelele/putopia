@@ -74,6 +74,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: '/admin/voyagers',    label: 'VOYAGERS' },
         { href: '/admin/npcs',        label: 'NPCS' },
         { href: '/admin/orders',      label: 'ORDERS'   },
+        { href: '/admin/initiation-updates', label: 'INITIATION UPDATES' },
         { href: '/admin/mc-config',   label: 'MC CONFIG' },
         { href: '/admin/reports',     label: 'REPORTS'  },
         { href: '/admin/votes',       label: 'VOTES'    },

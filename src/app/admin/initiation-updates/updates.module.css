@@ -1,0 +1,11 @@
+.page { display: grid; gap: 24px; max-width: 720px; }
+.page h1 { font-size: var(--fs-h3); }
+.page h2 { font-size: var(--fs-title); }
+.page p { font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.editor { display: grid; gap: 12px; }
+.editor label { font-size: var(--fs-body); }
+.editor p { color: var(--color-star-dim); font-size: var(--fs-label); }
+.history { list-style: none; padding: 0; margin: 16px 0 0; }
+.history li { display: grid; gap: 8px; padding-block: 16px; border-top: 1px solid var(--bd-faint); }
+.history strong { font-size: var(--fs-body); }
+.history small { color: var(--color-star-dim); font-size: var(--fs-caption); overflow-wrap: anywhere; }

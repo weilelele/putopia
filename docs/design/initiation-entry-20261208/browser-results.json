@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "original arrow cue twice",
+    "reduced motion",
+    "visible source hides floating",
+    "scroll down reveals floating",
+    "scroll back hides floating",
+    "client navigation persists",
+    "feed actions separated",
+    "modal hides floating",
+    "keyboard hides floating",
+    "320px phone",
+    "1440px desktop",
+    "landscape safety",
+    "initiation destination hides floating"
+  ],
+  "errors": []
+}
