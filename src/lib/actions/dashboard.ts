@@ -60,8 +60,13 @@ export async function getDashboardEvents() {
   ])
   if (dispatch?.openWorlds.length && covers.failed) errors.push('Event images')
   const events: DashboardEvent[] = []
-  for (const vote of dashboardEventVotes(votes ?? [], role, responses ?? [], Date.now(), !user)) events.push({ id:`vote-${vote.id}`, kind:'Vote Open', title:vote.title, description:vote.description ?? 'Community choice open.', href:'/vote', action:'View and vote', endsAt:vote.ends_at })
-  for (const world of dashboardTuningWorlds(dispatch?.openWorlds ?? [], dispatch?.awaitingWorldIds ?? [], !user)) events.push({ id:`tuning-${world.id}`, kind:'Signal Tuning', title:world.name, description:'A signal is open for tuning.', href:`/worlds/${encodeURIComponent(world.id)}`, action:'Tune signal', image:covers.data?.[world.id] })
+  for (const vote of dashboardEventVotes(votes ?? [], role, responses ?? [], Date.now(), !user)) events.push({ id:`vote-${vote.id}`, kind:'Vote Open', title:vote.title, description:vote.description ?? 'Community choice open.', href:'/vote', action:'View and vote', endsAt:vote.ends_at, openedAt:vote.created_at })
+  for (const world of dashboardTuningWorlds(dispatch?.openWorlds ?? [], dispatch?.awaitingWorldIds ?? [], !user)) {
+    events.push({ id: `tuning-${world.id}`, kind: world.taskId ? 'Explore vote' : 'Signal Tuning', title: world.name,
+      description: world.round ? `Round ${world.round} of 3` : 'A signal is open for tuning.',
+      href: world.taskId ? `/worlds?vote=${encodeURIComponent(world.taskId)}` : `/worlds/${encodeURIComponent(world.id)}`,
+      action: 'View and vote', image: covers.data?.[world.id], endsAt: world.endsAt, openedAt: world.openedAt })
+  }
   return { events: orderDashboardEvents(events), awaitingYou: dispatch?.awaitingYou ?? null, errors }
 }
 

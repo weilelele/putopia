@@ -2,27 +2,38 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/lib/supabase/server', () => ({ createAdminClient: () => state.client }))
+vi.mock('@/lib/supabase/server', () => ({ createAdminClient: () => state.client, createClient: async () => state.client }))
 import { getRoundInvestigations } from './dreamcatcher-rounds'
 
 const opened = '2020-01-01T00:00:00Z'
 const closed = '2020-01-02T00:00:00Z'
 const records = {
-  dreamcatcher_rounds: [{id:'round',world_id:'world',dreamcatcher_id:'room',initiator_id:'owner',round_number:2,status:'voting_open',task_id:'task',opened_at:opened,closes_at:closed}],
-  worlds: [{id:'world',name:'Dream',description:'A long original dream description, preserved beyond the short title.\nA second line.',discoverer_name:'Owner',discoverer_id:'changed-owner',vote_scope:'voters',lifecycle_state:'syncing'}],
-  voyager_profiles: [{id:'changed-owner',display_name:'Current nickname',avatar_url:'https://example.com/avatar.webp'}],
+  dreamcatcher_rounds: [{id:'round',world_id:'world',dreamcatcher_id:'room',initiator_id:'owner',round_number:2,status:'voting_open',task_id:'task',opened_at:opened,closes_at:closed,explore_cycle:1}],
+  worlds: [{id:'world',name:'Dream',description:'A long original dream description, preserved beyond the short title.\nA second line.',discoverer_name:'Owner',discoverer_id:'changed-owner',submitted_by:'owner' as string | null,vote_scope:'voters',lifecycle_state:'syncing'}],
+  voyager_profiles: [{id:'changed-owner',display_name:'Current nickname',avatar_url:'https://example.com/avatar.webp'},{id:'owner',display_name:'Original nickname',avatar_url:'https://example.com/owner.webp'}],
+  account_deletions: [] as {user_id:string}[],
   signal_tasks: [{id:'task',thread_id:'thread',prompt:'Choose a signal'}],
   signal_task_assets: [{id:'asset',task_id:'task',media:'image',processed_url:'https://example.com/image.webp',display_url:null,asset_role:'option',display_order:0}],
   signal_responses: [] as {task_id:string;user_id:string;selected_asset_id:string}[],
+  explore_replay_queue: [] as {world_id:string}[],
 }
-function mockClient(responses: typeof records.signal_responses = [], overrides: Partial<Record<keyof typeof records, unknown[]>> = {}) {
+function mockClient(responses: typeof records.signal_responses = [], staged: typeof records.explore_replay_queue = [], deletions: typeof records.account_deletions = [], legacy = false, overrides: Partial<Record<keyof typeof records, unknown[]>> = {}) {
   const calls: string[] = []
   state.client = createClient('https://database.invalid', 'test-only', {
     auth: { persistSession:false,autoRefreshToken:false },
     global: { fetch: async (input) => {
       const url=new URL(String(input)); const table=url.pathname.split('/').at(-1) as keyof typeof records
       calls.push(table)
-      const rows=overrides[table] ?? (table==='signal_responses'?responses:records[table])
+      let rows = records[table]
+      if (table === 'signal_responses') rows = responses
+      if (table === 'explore_replay_queue') rows = staged
+      if (table === 'account_deletions') rows = deletions
+      if (legacy && table === 'worlds') rows = records.worlds.map(world => ({ ...world, submitted_by: null }))
+      if (legacy && table === 'dreamcatcher_rounds') {
+        const oldest = { ...records.dreamcatcher_rounds[0], opened_at: '2019-01-01T00:00:00Z' }
+        rows = [oldest, { ...oldest, id:'replayed', initiator_id:'changed-owner', opened_at:opened, explore_cycle:2 }]
+      }
+      rows = (overrides[table] ?? rows) as typeof rows
       const offset=Number(url.searchParams.get('offset')??0)
       const limit=Number(url.searchParams.get('limit')??500)
       return new Response(JSON.stringify(rows.slice(offset,offset+limit)),{status:200,headers:{'content-type':'application/json'}})
@@ -33,7 +44,7 @@ function mockClient(responses: typeof records.signal_responses = [], overrides: 
 beforeEach(()=>mockClient())
 describe('public round feed boundaries',()=>{
   it('keeps earlier published days when a world still has an open round', async () => {
-    mockClient([], {
+    mockClient([], [], [], false, {
       dreamcatcher_rounds: [
         { ...records.dreamcatcher_rounds[0], id: 'past', task_id: 'past-task', round_number: 1, status: 'settled' },
         { ...records.dreamcatcher_rounds[0], closes_at: new Date(Date.now() + 60_000).toISOString() },
@@ -49,13 +60,17 @@ describe('public round feed boundaries',()=>{
   })
   it('does not load archived assets or votes when no round can be visible', async () => {
     const calls = mockClient()
-    expect(await getRoundInvestigations({ id: 'owner', role: 'applicant' })).toEqual([])
-    expect(calls).toEqual(['dreamcatcher_rounds'])
+    expect(await getRoundInvestigations({ id: 'reader', role: 'applicant' })).toEqual([])
+    expect(calls).toEqual(['dreamcatcher_rounds', 'explore_replay_queue'])
+  })
+  it('hides an old ballot while its proposal waits to be replayed', async () => {
+    mockClient([], [{world_id:'world'}])
+    expect(await getRoundInvestigations({id:'owner',role:'applicant'},'world',true)).toEqual([])
   })
   it('removes zero-response rounds from everyone except the original submitter',async()=>{
     expect(await getRoundInvestigations(null)).toEqual([])
     expect(await getRoundInvestigations({id:'admin',role:'architect'})).toEqual([])
-    expect(await getRoundInvestigations({id:'owner',role:'applicant'})).toEqual([])
+    expect((await getRoundInvestigations({id:'owner',role:'applicant'}))[0].days[0].task.canRespond).toBe(true)
     const own=await getRoundInvestigations({id:'owner',role:'voyager'})
     expect(own[0].days[0].task.canRespond).toBe(true)
     expect(own[0].days[0].task.initiatorOnly).toBe(true)
@@ -65,10 +80,23 @@ describe('public round feed boundaries',()=>{
     expect(rows[0].description).toBe(records.worlds[0].description)
     expect(rows[0].discovererName).toBe('Current nickname')
     expect(rows[0].discovererAvatar).toBe('https://example.com/avatar.webp')
+    expect(rows[0].originalSubmitter).toEqual({profileId:'owner',name:'Original nickname',avatar:'https://example.com/owner.webp'})
     expect(rows[0]).not.toHaveProperty('discoverer_id')
     expect(rows[0].days[0].task.closed).toBe(true)
     expect(rows[0].days[0].task.canRespond).toBe(false)
     expect(rows[0].days[0].task.assets[0]).not.toHaveProperty('task_id')
+  })
+  it('keeps historical votes available when the original author has deleted their profile', async () => {
+    mockClient([], [], [{user_id:'owner'}])
+    const rows = await getRoundInvestigations(null, 'world', true)
+    expect(rows[0].originalSubmitter).toBeNull()
+    expect(rows[0].days[0].task.id).toBe('task')
+  })
+  it('uses the oldest published submitter if a legacy replay has no original submission link', async () => {
+    mockClient([], [], [], true)
+    const rows = await getRoundInvestigations(null, 'world', true)
+    expect(rows[0].originalSubmitter?.profileId).toBe('owner')
+    expect(rows[0].days).toHaveLength(1)
   })
   it('counts all responses beyond the API page cap so owner fallback cannot falsely reopen',async()=>{
     const calls=mockClient(Array.from({length:1101},(_,i)=>({task_id:'task',user_id:`voter-${i}`,selected_asset_id:'asset'})))

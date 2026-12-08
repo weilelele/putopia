@@ -265,37 +265,11 @@ export function FrequencyDemo() {
   )
 }
 
-// U–AF from the team catalog. U, X and Z use the matching gray design and mounted views.
-const antennaDesigns: ReadonlyArray<{ code: string; name: string; hasMountedView?: boolean }> = [
-  { code: 'U', name: 'Sector', hasMountedView: true },
-  { code: 'V', name: 'Cassette' },
-  { code: 'W', name: 'Quadrant' },
-  { code: 'X', name: 'Helix', hasMountedView: true },
-  { code: 'Y', name: 'Louver' },
-  { code: 'Z', name: 'Iris', hasMountedView: true },
-  { code: 'AA', name: 'Gate' },
-  { code: 'AB', name: 'Helio' },
-  { code: 'AC', name: 'Relay' },
-  { code: 'AD', name: 'Archive' },
-  { code: 'AE', name: 'Paradox' },
-  { code: 'AF', name: 'Vector' },
-]
-
-const mountedAntennaFrames = antennaDesigns.filter(design => design.hasMountedView).map((design, index, designs) => ({
-  ...design,
-  src: `${assets}/antennas/${design.code.toLowerCase()}-mounted.webp`,
-  mounted: true,
-  duration: index === designs.length - 1 ? 3000 : 1800,
-}))
-
-const antennaSequence = [
-  ...antennaDesigns.map(design => ({
-    ...design,
-    src: `${assets}/antennas/${design.code.toLowerCase()}.webp`,
-    mounted: false,
-    duration: 550,
-  })),
-  ...mountedAntennaFrames,
+const mountedAntennas = [
+  { name: 'Sector', src: `${assets}/antennas/sector-world-v3.webp`, scene: 'a valve and a salt-covered floor grate' },
+  { name: 'Quadrant', src: `${assets}/antennas/quadrant-world-v3.webp`, scene: 'someone carrying an umbrella across a wet dock' },
+  { name: 'Gate', src: `${assets}/antennas/gate-world-v3.webp`, scene: 'wet stone steps leading to a half-open door' },
+  { name: 'Paradox', src: `${assets}/antennas/paradox-world-v3.webp`, scene: 'a bundled person holding a frost-covered handrail' },
 ]
 
 export function AntennaDemo() {
@@ -303,15 +277,15 @@ export function AntennaDemo() {
   const stageRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [active, setActive] = useState(0)
-  const [playlist, setPlaylist] = useState<typeof antennaSequence | null>(null)
+  const [playlist, setPlaylist] = useState<typeof mountedAntennas | null>(null)
   useVisibleDemo(stageRef, motion, setVisible)
 
   useEffect(() => {
     if (!motion || !visible || playlist) return
     let stopped = false
 
-    // Decode the small local frames ahead of time so the rapid cuts don't reveal empty images.
-    void Promise.all(antennaSequence.map(frame => {
+    // Decode the small local frames ahead of time so each cut shows the mounted Console immediately.
+    void Promise.all(mountedAntennas.map(frame => {
       const image = new window.Image()
       image.src = frame.src
       return image.decode().then(() => frame, () => null)
@@ -324,26 +298,23 @@ export function AntennaDemo() {
 
   useEffect(() => {
     if (!motion || !visible || !playlist || playlist.length < 2) return
-    const timer = window.setTimeout(() => setActive((active + 1) % playlist.length), playlist[active].duration)
+    const timer = window.setTimeout(() => setActive((active + 1) % playlist.length), 1800)
     return () => window.clearTimeout(timer)
   }, [active, motion, visible, playlist])
 
-  const shown = motion ? playlist?.[active] ?? antennaSequence[0] : mountedAntennaFrames[0]
+  const shown = motion ? playlist?.[active] ?? mountedAntennas[0] : mountedAntennas[0]
 
   return (
     <figure className={styles.demo}>
       <div ref={stageRef} className={styles.antennaImages}>
         <Image
           src={shown.src}
-          alt={`${shown.name} Antenna ${shown.mounted ? 'mounted on the Multiverse Console' : 'design study shown on its own'}`}
+          alt={`${shown.name} Antenna mounted on the Multiverse Console, with a grainy surveillance view of ${shown.scene} on the main screen`}
           fill
           unoptimized
         />
       </div>
-      <figcaption className={styles.antennaCaption}>
-        <strong>{shown.code} / {shown.name}</strong>
-        {shown.mounted && <span>Mounted on the Console</span>}
-      </figcaption>
+      <figcaption className={styles.antennaCaption}>{shown.name} on Console</figcaption>
     </figure>
   )
 }

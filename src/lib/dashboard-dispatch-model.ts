@@ -4,14 +4,16 @@ import { buildSchedule, tuningPhase, DEFAULT_GAP_HOURS } from './signal/reveal'
 export type DispatchTask = { id: string; thread_id: string; day_index: number | null; published_at: string | null; dreamcatcher_round_id: string | null }
 export type DispatchThread = { id: string; world_id: string | null; reveal_anchor_at: string | null; gap_hours: number | null }
 export type DispatchWorld = { id: string; name: string; discoverer_id: string | null; vote_scope: string; scan_until: string | null; lifecycle_state: string }
-export type DispatchRound = { id: string; world_id: string; task_id: string | null; round_number: number; status: RoundStatus; initiator_id: string; opened_at: string | null; closes_at: string | null }
+export type DispatchRound = { id: string; world_id: string; task_id: string | null; round_number: number; status: RoundStatus; initiator_id: string; opened_at: string | null; closes_at: string | null; explore_cycle?: number }
 
 /** Only the latest published round can supply a Dashboard card. */
 export function latestDispatchRounds(rounds: DispatchRound[], tasks: DispatchTask[]) {
   const published = new Set(tasks.map(task => task.id))
   const latest = new Map<string, DispatchRound>()
+  const cycles = new Map<string, number>()
+  for (const round of rounds) cycles.set(round.world_id, Math.max(cycles.get(round.world_id) ?? 1, round.explore_cycle ?? 1))
   for (const round of rounds) {
-    if (!round.task_id || !published.has(round.task_id)) continue
+    if (!round.task_id || !published.has(round.task_id) || (round.explore_cycle ?? 1) !== cycles.get(round.world_id)) continue
     const previous = latest.get(round.world_id)
     if (!previous || round.round_number > previous.round_number) latest.set(round.world_id, round)
   }
@@ -25,7 +27,7 @@ export function dashboardDispatch(input: {
 }) {
   const worlds = new Map(input.worlds.map(world => [world.id, world]))
   const responded = new Set(input.responded)
-  const openWorlds: { id: string; name: string; openedAt: string }[] = []
+  const openWorlds: { id: string; name: string; openedAt: string; taskId?: string; round?: number; endsAt?: string | null }[] = []
   const awaitingWorldIds: string[] = []
   let awaitingYou = 0
   const byThread = new Map<string, DispatchTask[]>()
@@ -64,7 +66,10 @@ export function dashboardDispatch(input: {
     const access = roundVoteAccess({ status: world.lifecycle_state === 'syncing' ? round.status : 'cancelled',
       openedAt: round.opened_at, closesAt: round.closes_at, participantCount: counts.get(round.task_id) ?? 0,
       initiatorId: round.initiator_id, discovererId: world.discoverer_id, voteScope: world.vote_scope, viewer: input.roundViewer === undefined ? viewer : input.roundViewer, now: input.now })
-    if (access.publicOpen && round.opened_at) openWorlds.push({ id: world.id, name: world.name, openedAt: round.opened_at })
+    if ((access.publicOpen || (access.initiatorOnly && access.canVote)) && round.opened_at) openWorlds.push({
+      id: world.id, name: world.name, openedAt: round.opened_at, taskId: round.task_id, round: round.round_number,
+      endsAt: access.publicOpen ? round.closes_at : null,
+    })
     if (access.canVote && !responded.has(round.task_id)) { awaitingYou++; awaitingWorldIds.push(world.id) }
   }
   return { openWorlds, awaitingWorldIds, awaitingYou }

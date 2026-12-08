@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { preferredSurveillanceQuality, surveillanceVideoFailureAction, SURVEILLANCE_PROFILES, type SurveillancePreset } from '@/lib/surveillance-profile'
 import styles from './surveillance-video.module.css'
 
@@ -47,7 +47,10 @@ export function SurveillanceVideo({ className, label, loop, mediaRef, poster, pr
   const [nativeFallbackSrc, setNativeFallbackSrc] = useState<string | null>(null)
   const corsReadable = nativeFallbackSrc !== src
   const profile = SURVEILLANCE_PROFILES[preset][quality]
-  const filter = `blur(${profile.softness}px) saturate(${profile.saturation}%) contrast(${profile.contrast}%)`
+  // The full-resolution transport needs more softening than the downsampled canvas.
+  const softness = preset === 'worlds-b' && renderer === 'native' ? 1.8 : profile.softness
+  const filter = `blur(${softness}px) saturate(${profile.saturation}%) contrast(${profile.contrast}%)`
+  const handlePreHydrationError = useEffectEvent(() => handleError())
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -98,6 +101,7 @@ export function SurveillanceVideo({ className, label, loop, mediaRef, poster, pr
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
+    if (video.error) { handlePreHydrationError(); return }
     let inView = true
     const update = () => {
       if (document.hidden || !inView) video.pause()

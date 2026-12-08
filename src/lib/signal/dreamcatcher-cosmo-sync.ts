@@ -9,15 +9,18 @@ import { selectRoundBatch } from './dreamcatcher-cosmo-model'
  * Network reads stay outside transactions; command emission and result receipt
  * are fenced/idempotent RPCs so overlapping cron runs cannot purchase twice.
  */
-export async function syncDreamcatcherCosmo() {
+export async function syncDreamcatcherCosmo(existingOnly = false) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
-  const { data, error } = await admin.from('dreamcatcher_generation_requests')
+  const pending = admin.from('dreamcatcher_generation_requests')
     .select('id,status,cosmo_request_id,baseline_sessions,created_at,dreamcatcher_rounds!inner(world_id,status)')
     .in('status', ['pending', 'running', 'failed'])
     .not('dreamcatcher_rounds.status', 'in', '(settled,cancelled)')
     .lte('available_at', new Date().toISOString())
     .order('last_polled_at', { ascending: true, nullsFirst: true }).order('created_at').limit(20)
+  const { data, error } = await (existingOnly
+    ? pending.not('cosmo_request_id', 'is', null).is('worldlab_recovered_at', null)
+    : pending)
   if (error) throw new Error(error.message)
   type Row = { id: string; status: string; cosmo_request_id: number | null; baseline_sessions: string[]; created_at: string; dreamcatcher_rounds: { world_id: string } }
   const rows = (data ?? []) as Row[]
@@ -28,8 +31,8 @@ export async function syncDreamcatcherCosmo() {
   for (const q of rows) {
     if (Date.now() >= deadline) break
     const worldId = q.dreamcatcher_rounds.world_id
-    const { error: touchError } = await admin.from('dreamcatcher_generation_requests')
-      .update({ last_polled_at: new Date().toISOString() }).eq('id', q.id)
+    const touch = admin.from('dreamcatcher_generation_requests').update({ last_polled_at: new Date().toISOString() }).eq('id', q.id)
+    const { error: touchError } = await (existingOnly ? touch.is('worldlab_recovered_at', null) : touch)
     if (touchError) throw new Error(touchError.message)
     try {
       // Submit through the existing command inbox without waiting for bootstrap.
@@ -47,10 +50,11 @@ export async function syncDreamcatcherCosmo() {
       const batch = selectRoundBatch(expansions, q.baseline_sessions)
       if (!batch) {
         if (Date.now() - Date.parse(q.created_at) >= 72 * 3_600_000) {
-          const { error: stalledError } = await admin.from('dreamcatcher_generation_requests').update({
+          const stalled = admin.from('dreamcatcher_generation_requests').update({
             status: 'failed', last_error: 'No complete new Cosmo batch after 72 hours; inspect the existing request before regenerating',
             available_at: new Date(Date.now() + 300_000).toISOString(),
           }).eq('id', q.id).in('status', ['running', 'failed'])
+          const { error: stalledError } = await (existingOnly ? stalled.is('worldlab_recovered_at', null) : stalled)
           if (stalledError) throw new Error(stalledError.message)
         }
         results.push({ requestId: q.id, status: 'awaiting-assets' })
@@ -67,9 +71,10 @@ export async function syncDreamcatcherCosmo() {
     } catch (cause) {
       // Preserve the command ID. Retrying a read never emits another expansion.
       const message = cause instanceof Error ? cause.message : 'Cosmo sync failed'
-      const { error: recordError } = await admin.from('dreamcatcher_generation_requests').update({
+      const failed = admin.from('dreamcatcher_generation_requests').update({
         status: 'failed', last_error: message.slice(0, 500), available_at: new Date(Date.now() + 300_000).toISOString(),
       }).eq('id', q.id).in('status', ['pending', 'running', 'failed'])
+      const { error: recordError } = await (existingOnly ? failed.is('worldlab_recovered_at', null) : failed)
       if (recordError) throw new Error(recordError.message)
       results.push({ requestId: q.id, status: 'retry-sync' })
     }

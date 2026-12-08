@@ -28,7 +28,7 @@ export function WorldByline({ byline, avatar, label = 'BY' }: { byline: Byline; 
   return (
     <>
       {byline.profileId
-        ? <button type="button" className="world-byline" onClick={() => setOpen(true)} aria-label={`View ${byline.name}'s profile`}>{face}</button>
+        ? <button type="button" className="world-byline" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`View ${byline.name}'s profile`}>{face}</button>
         : <div className={`world-byline${byline.pending ? ' is-pending' : ''}`}>{face}</div>}
       {open && byline.profileId && <MemberProfileSheet profileId={byline.profileId} onClose={() => setOpen(false)} />}
     </>

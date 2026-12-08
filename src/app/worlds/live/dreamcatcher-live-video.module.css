@@ -3,6 +3,17 @@
   pointer-events: none;
 }
 
+.interference {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: url('/assets/glitch-noise.svg') repeat;
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.frame [data-reconnecting='true'] .interference { opacity: 0.5; }
+
 .controls {
   position: absolute;
   top: var(--s-2);
@@ -14,6 +25,7 @@
 .unavailable {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
   padding: var(--s-4);

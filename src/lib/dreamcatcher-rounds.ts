@@ -1,8 +1,9 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/server'
 import { candidateRoundWorldIds, roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
-import { hasVoyagerAccess } from './digital-access'
 import type { PublicInvestigation, PublicSignalAsset } from '@/lib/actions/signal-tasks'
+import { getPendingReplayWorldIds } from './parallax-access'
+import { readExploreSubmitters, type ExploreSubmitter } from './explore-submitters'
 
 // The additive migration is not represented in the generated database types yet.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,8 +18,10 @@ export interface RoundRecord {
   task_id: string | null
   opened_at: string | null
   closes_at: string | null
+  explore_cycle?: number
+  explore_rules?: number
 }
-type WorldRow = { id: string; name: string; description: string | null; discoverer_name: string; discoverer_id: string | null; vote_scope: 'self' | 'all' | 'voters'; lifecycle_state: string }
+type WorldRow = { id: string; name: string; description: string | null; discoverer_name: string; discoverer_id: string | null; submitted_by: string | null; vote_scope: 'self' | 'all' | 'voters'; lifecycle_state: string }
 type TaskRow = { id: string; thread_id: string; prompt: string | null }
 type ResponseRow = { task_id: string; user_id: string; selected_asset_id: string }
 type AssetRow = PublicSignalAsset & { task_id: string }
@@ -46,37 +49,52 @@ function groupByTask<T extends { task_id: string }>(rows: T[]): Map<string, T[]>
  * original submitter's feed, and remain read-only in everyone else's history. */
 export async function getRoundInvestigations(viewer: RoundViewer, worldId?: string, includeHistory = false): Promise<PublicInvestigation[]> {
   const admin = db()
-  const publishedRounds = await readRows<RoundRecord>((from, to) => {
+  const rounds = await readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
-      .select('id,world_id,dreamcatcher_id,initiator_id,round_number,status,task_id,opened_at,closes_at')
-      .not('opened_at', 'is', null).order('round_number').order('id').range(from, to)
+      .select('*').order('round_number').order('id').range(from, to)
     if (worldId) query = query.eq('world_id', worldId)
     return query
   })
   const now = Date.now()
-  const candidates = includeHistory ? null : candidateRoundWorldIds(publishedRounds, viewer, now)
-  // Keep all published days for candidate worlds, but avoid downloading the
-  // entire settled archive just to render an empty live dispatch panel.
-  const rounds = candidates ? publishedRounds.filter(round => candidates.has(round.world_id)) : publishedRounds
   if (!rounds.length) return []
+  const staged = await getPendingReplayWorldIds()
+  const latestCycle = new Map<string, number>()
+  const firstPublished = new Map<string, { openedAt: string; id: string; initiatorId: string }>()
+  for (const round of rounds) {
+    latestCycle.set(round.world_id, Math.max(latestCycle.get(round.world_id) ?? 1, round.explore_cycle ?? 1))
+    if (!round.task_id || !round.opened_at) continue
+    const first = firstPublished.get(round.world_id)
+    if (!first || round.opened_at < first.openedAt || (round.opened_at === first.openedAt && round.id < first.id)) {
+      firstPublished.set(round.world_id, { openedAt: round.opened_at, id: round.id, initiatorId: round.initiator_id })
+    }
+  }
+  const visibleRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
+  const candidates = includeHistory ? null : candidateRoundWorldIds(visibleRounds, viewer, now)
+  // Preserve every published day in the current cycle of candidate worlds.
+  const publishedRounds = candidates ? visibleRounds.filter(round => candidates.has(round.world_id)) : visibleRounds
   const investigations = new Map<string, PublicInvestigation>()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
-  for (let offset = 0; offset < rounds.length; offset += 100) {
-    const batch = rounds.slice(offset, offset + 100)
+  for (let offset = 0; offset < publishedRounds.length; offset += 100) {
+    const batch = publishedRounds.slice(offset, offset + 100)
     const taskIds = batch.map(r => r.task_id).filter((id): id is string => !!id)
     const worldIds = [...new Set(batch.map(r => r.world_id))]
     const [worlds, tasks, assets, responses] = await Promise.all([
-      readRows<WorldRow>((from, to) => admin.from('worlds').select('id,name,description,discoverer_name,discoverer_id,vote_scope,lifecycle_state').in('id', worldIds).order('id').range(from, to)),
+      readRows<WorldRow>((from, to) => admin.from('worlds').select('id,name,description,discoverer_name,discoverer_id,submitted_by,vote_scope,lifecycle_state').in('id', worldIds).order('id').range(from, to)),
       readRows<TaskRow>((from, to) => admin.from('signal_tasks').select('id,thread_id,prompt').in('id', taskIds).eq('is_published', true).order('id').range(from, to)),
       readRows<AssetRow>((from, to) => admin.from('signal_task_assets').select('id,task_id,media,processed_url,display_url,asset_role,display_order').in('task_id', taskIds).eq('is_selected', true).order('display_order').order('id').range(from, to)),
       readRows<ResponseRow>((from, to) => admin.from('signal_responses').select('task_id,user_id,selected_asset_id').in('task_id', taskIds).order('id').range(from, to)),
     ])
-    const creatorIds = [...new Set(worlds.map(w => w.discoverer_id).filter((id): id is string => !!id))]
-    const creators = creatorIds.length ? await readRows<{ id: string; display_name: string | null; avatar_url: string | null }>(
-      (from, to) => admin.from('voyager_profiles').select('id,display_name,avatar_url').in('id', creatorIds).order('id').range(from, to),
-    ) : []
-    const creatorMap = new Map(creators.map(person => [person.id, person]))
     const worldMap = new Map(worlds.map(w => [w.id, w]))
+    const submitterId = (round: RoundRecord) => worldMap.get(round.world_id)?.submitted_by
+      ?? firstPublished.get(round.world_id)?.initiatorId ?? round.initiator_id
+    const creatorIds = [...new Set(worlds.map(w => w.discoverer_id).filter((id): id is string => !!id))]
+    const [creators, submitters] = await Promise.all([
+      creatorIds.length ? readRows<{ id: string; display_name: string | null; avatar_url: string | null }>(
+        (from, to) => admin.from('voyager_profiles').select('id,display_name,avatar_url').in('id', creatorIds).order('id').range(from, to),
+      ) : [],
+      readExploreSubmitters(batch.map(submitterId)).catch(() => new Map<string, ExploreSubmitter>()),
+    ])
+    const creatorMap = new Map(creators.map(person => [person.id, person]))
     const taskMap = new Map(tasks.map(t => [t.id, t]))
     const assetMap = groupByTask(assets)
     const responseMap = groupByTask(responses)
@@ -97,8 +115,10 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
           id: task.thread_id, worldId: w.id, title: w.name, description: w.description,
           discovererName: creatorMap.get(w.discoverer_id ?? '')?.display_name?.trim() || w.discoverer_name,
           discovererAvatar: creatorMap.get(w.discoverer_id ?? '')?.avatar_url ?? null,
+          originalSubmitter: submitters.get(submitterId(r)) ?? null,
           type: 'visual_match', voteScope: w.vote_scope, canParticipate: false, lockReason: null,
           days: [], searching: null, dreamcatcherId: r.dreamcatcher_id, roundBased: true,
+          exploreRules: r.explore_rules,
         }
         investigations.set(w.id, inv)
       }
@@ -117,7 +137,7 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
         },
       })
       inv.canParticipate = access.canVote
-      inv.lockReason = !hasVoyagerAccess(viewer?.role) ? 'Voyagers can respond to Parallax Array signals.'
+      inv.lockReason = !viewer ? 'Log in with a registered account to vote.'
         : access.initiatorOnly ? 'Voting closed — only the original submitter can continue.' : null
     }
   }

@@ -39,14 +39,14 @@ export function DashboardUpdates({ initial }: { initial: Promise<Updates> }) {
   const retry = () => startTransition(async () => {
     try { setUpdated(await getDashboardUpdates()); setRetryFailed(false) } catch { setRetryFailed(true) }
   })
-  return <section aria-labelledby="updates-heading"><div className="dashboard-section-heading"><h2 id="updates-heading">Updates</h2><span>Latest {data.updates.length}</span></div>
+  return <section aria-labelledby="updates-heading"><div className="dashboard-section-heading"><h2 id="updates-heading">Updates</h2></div>
     {incomplete && <div className="archive-inline-notice" role="status"><p>Some updates could not be loaded.</p><ArchiveButton variant="secondary" loading={pending} onClick={retry}>Retry updates</ArchiveButton></div>}
     <AndroidInstallUpdates updates={data.updates} />
     {!data.updates.length && !incomplete && <p>No updates have been published yet.</p>}
   </section>
 }
 
-export function DashboardEvents({ initial }: { initial: Promise<Events> }) {
+export function DashboardVoting({ initial }: { initial: Promise<Events> }) {
   const streamed = use(initial)
   const [updated, setUpdated] = useState<Events | null>(null)
   const [pending, startTransition] = useTransition()
@@ -56,9 +56,9 @@ export function DashboardEvents({ initial }: { initial: Promise<Events> }) {
   const retry = () => startTransition(async () => {
     try { setUpdated(await getDashboardEvents()); setRetryFailed(false) } catch { setRetryFailed(true) }
   })
-  return <section aria-labelledby="events-heading"><div className="dashboard-section-heading"><h2 id="events-heading">Events</h2></div>
-    {data.events.length ? <EventRail events={data.events} /> : !incomplete && <p>There are no open events right now.</p>}
-    {incomplete && <div className="archive-inline-notice" role="status"><p>Some participation options are unavailable. Your other content is still here.</p><ArchiveButton variant="secondary" loading={pending} onClick={retry}>Retry events</ArchiveButton></div>}
+  return <section aria-labelledby="voting-heading"><div className="dashboard-section-heading"><h2 id="voting-heading">Voting</h2></div>
+    {data.events.length ? <EventRail events={data.events} /> : !incomplete && <p>There are no open votes right now.</p>}
+    {incomplete && <div className="archive-inline-notice" role="status"><p>Some votes could not be loaded.</p><ArchiveButton variant="secondary" loading={pending} onClick={retry}>Retry votes</ArchiveButton></div>}
   </section>
 }
 

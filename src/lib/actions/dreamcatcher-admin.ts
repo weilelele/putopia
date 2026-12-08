@@ -61,7 +61,19 @@ export async function retryDreamcatcherGeneration(form: FormData) {
   const requestId = String(form.get('requestId') ?? '')
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Invalid generation request')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (createAdminClient() as any).rpc('retry_dreamcatcher_generation', { p_request: requestId })
-  if (error) throw new Error('Could not retry generation')
+  const { data, error } = await (createAdminClient() as any).rpc('retry_dreamcatcher_generation', { p_request: requestId })
+  if (error || !data) throw new Error('Could not recheck generation')
+  revalidatePath('/admin/dreamcatchers/rounds')
+}
+
+export async function recoverDreamcatcherWithWorldLab(form: FormData) {
+  await requireDreamcatcherArchitect()
+  if (process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab' || !process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()
+    || process.env.VERCEL_ENV === 'preview') throw new Error('WorldLab generation is unavailable')
+  const requestId = String(form.get('requestId') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Invalid generation request')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (createAdminClient() as any).rpc('recover_dreamcatcher_with_worldlab', { p_request: requestId })
+  if (error || !data) throw new Error('This round is no longer eligible for WorldLab recovery')
   revalidatePath('/admin/dreamcatchers/rounds')
 }

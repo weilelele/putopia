@@ -3,7 +3,7 @@ import { RootBrandHeader } from '@/components/root-brand-header'
 import { Suspense, type ReactNode } from 'react'
 import { DashboardStats } from '@/components/dashboard-stats'
 import type { getDashboardIdentity, getDashboardOverview, getDashboardUpdates, getDashboardEvents } from '@/lib/actions/dashboard'
-import { DashboardOverview, DashboardSummary, DashboardUpdates, DashboardEvents, DashboardSectionLoading } from './dashboard-sections'
+import { DashboardOverview, DashboardSummary, DashboardUpdates, DashboardVoting, DashboardSectionLoading } from './dashboard-sections'
 import { ArchivePageHeader } from '@/components/archive-page-header'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import styles from './guest-intro.module.css'
@@ -34,7 +34,7 @@ export default function ConsoleClient({ initial: data, overview, updates, events
     {children}
     <div className="dashboard-content-grid">
       <Suspense fallback={<DashboardSectionLoading title="Updates" />}><DashboardUpdates initial={updates} /></Suspense>
-      <Suspense fallback={<DashboardSectionLoading title="Events" />}><DashboardEvents initial={events} /></Suspense>
+      <Suspense fallback={<DashboardSectionLoading title="Voting" />}><DashboardVoting initial={events} /></Suspense>
     </div>
   </main>
 }

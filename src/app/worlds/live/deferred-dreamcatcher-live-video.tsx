@@ -12,7 +12,7 @@ function ResolvedVideo({ library, ...props }: VideoProps & { library: Promise<Li
   return <DreamcatcherLiveVideo {...props} library={resolved} />
 }
 
-/** Keep the existing room image visible while optional video metadata streams. */
+/** Keep the existing video fallback visible while optional metadata streams. */
 export function DeferredDreamcatcherLiveVideo({ library, ...props }: VideoProps & { library: Library | Promise<Library> }) {
   if (!library || !('then' in library)) return <DreamcatcherLiveVideo {...props} library={library} />
   return (

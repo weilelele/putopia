@@ -9,12 +9,30 @@ import type { readDashboardParallax } from '@/lib/dashboard-parallax'
 import styles from './dashboard-parallax-board.module.css'
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof readDashboardParallax>>>
+const FRAME_RESOLUTION = 24
 
-export function DashboardParallaxBoard({ snapshot, reportHref }: { snapshot: Snapshot; reportHref?: string }) {
+function sampleFrame(canvas: Element | null, image: HTMLImageElement) {
+  if (!(canvas instanceof HTMLCanvasElement) || !image.naturalWidth || !image.naturalHeight) return
+  const context = canvas.getContext('2d')
+  if (!context) return
+
+  const side = Math.min(image.naturalWidth, image.naturalHeight)
+  const x = (image.naturalWidth - side) / 2
+  const y = (image.naturalHeight - side) / 2
+  context.drawImage(image, x, y, side, side, 0, 0, FRAME_RESOLUTION, FRAME_RESOLUTION)
+  canvas.hidden = false
+}
+
+function sampleCachedFrame(canvas: HTMLCanvasElement | null) {
+  const image = canvas?.previousElementSibling
+  if (image instanceof HTMLImageElement && image.complete) sampleFrame(canvas, image)
+}
+
+export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Report My Scene' }: { snapshot: Snapshot; reportHref?: string; reportLabel?: string }) {
   const [showNext, setShowNext] = useState(false)
   const { current, next, status, frames, processing, waiting } = snapshot
   const isNext = !!next && showNext
-  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : current ? 'Now observing' : 'Array ready'
+  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : snapshot.awaitingWorldLab ? 'Awaiting WorldLab' : current ? 'Now observing' : 'Array ready'
   const statusTitle = status === 'offline' || status === 'paused' ? null : current
   const label = isNext ? 'Up next' : statusLabel
   const title = isNext ? next : statusTitle
@@ -31,7 +49,9 @@ export function DashboardParallaxBoard({ snapshot, reportHref }: { snapshot: Sna
       {images.length > 0 && <div className={styles.strip} aria-hidden="true">
         <div className={styles.frames} data-incoming={incoming.length}>
           {images.map(src => <span className={styles.frame} key={src}>
-            <SmartImage src={src} alt="" sizes="52px" width={60} height={60} />
+            <SmartImage src={src} alt="" sizes="52px" width={60} height={60}
+              onLoad={({ currentTarget }) => sampleFrame(currentTarget.nextElementSibling, currentTarget)} />
+            <canvas ref={sampleCachedFrame} width={FRAME_RESOLUTION} height={FRAME_RESOLUTION} hidden />
           </span>)}
         </div>
       </div>}
@@ -48,7 +68,7 @@ export function DashboardParallaxBoard({ snapshot, reportHref }: { snapshot: Sna
       </div>}
     </div>
     <div className={styles.actions}>
-      {reportHref && <ArchiveLinkButton href={reportHref} variant="primary">Report My Scene</ArchiveLinkButton>}
+      {reportHref && <ArchiveLinkButton href={reportHref} variant="primary">{reportLabel}</ArchiveLinkButton>}
       <ArchiveLinkButton className={styles.explore} href="/worlds" variant="ghost">Explore Worlds <ArrowRight size={14} aria-hidden /></ArchiveLinkButton>
     </div>
   </section>
