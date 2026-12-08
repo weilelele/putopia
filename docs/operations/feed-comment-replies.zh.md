@@ -1,6 +1,6 @@
 # Feed 具体评论回复
 
-状态：2026-12-09 已实现并在独立分支验证；**v147 尚未应用生产，应用未合并、未部署生产**。
+状态：2026-12-09 已实现并完成隔离与真实预览验证。**v147 已应用生产**（迁移记录 `20261208221901`）；应用发布与上线验收由 [PR #378](https://github.com/weilelele/putopia/pull/378) 跟踪。
 
 ## 使用与兼容
 
@@ -20,12 +20,12 @@
 
 ## 验证与发布顺序
 
-先应用新文件 `supabase/schema_v147.sql`，再部署对应应用；此任务未应用生产迁移。旧应用仍兼容可空新字段，新应用需要该列和扩展后的视图。
+先应用新文件 `supabase/schema_v147.sql`，再部署对应应用。该迁移已于 2026-12-09 应用生产；回读确认 RLS 策略逐字段不变、invoker 视图和保护触发器保持启用，历史帖子与评论仅新增可空字段。真实预览已验证读取、三条真人评论、回复入口及游客引导。旧应用仍兼容可空新字段，新应用需要该列和扩展后的视图。
 
 - `npm run design:check`、`npx tsc --noEmit`、`npm run lint`、`npm test`、`npm run build`。
 - `node scripts/test-voyager-feed-sql.mjs /absolute/path/to/pglite/dist/index.js`：隔离内存 PostgreSQL。71 项断言涵盖迁移前评论、RLS 策略逐字段保持不变、跨帖/自引用/主帖目标拒绝、本人作者/发布人、编辑发布署名、管理连接触发器保护、计数、删除保留与投票。不会读应用环境或连接生产。
 - `node scripts/verification/feed-comment-replies-browser.mjs http://localhost:3109`：真实组件 + 本地内存服务，先 390×844 竖屏，再 1440×1000 桌面。仅允许回环主机；可用 `FEED_QA_BROWSER` 指定 Chrome 可执行文件。验证选择、取消、发布、草稿恢复、超时检查去重、删除目标保留回答、游客交互引导、分页旧目标在刷新首屏的引文、加载更多去重及投票互斥。
-- 浏览器截图与结果：[验收目录](../design/feed-comment-replies-20261209/README.md)。本地使用虚拟 Supabase 回环地址，没有真实账号登录、生产测试发帖或邮件发送。接口行为、SQL/RLS 和 UI 分层验证；尚未进行应用连接已迁移 Supabase 的端到端验证。
+- 浏览器截图与结果：[验收目录](../design/feed-comment-replies-20261209/README.md)。本地使用虚拟 Supabase 回环地址，没有真实账号登录、生产测试发帖或邮件发送。接口行为、SQL/RLS 和 UI 分层验证；发布前后的线上检查使用真实页面和只读数据库回读；未发布测试评论或触发测试邮件，实际提交及通知收件人由隔离测试覆盖。
 
 ## 本次独立生产清理
 
