@@ -1,6 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
+import { notifyArchitectReply } from '@/lib/architect-reply-notifications'
 import { createAdminClient } from '@/lib/supabase/server'
 import { feedSession, feedReadSession } from '@/lib/voyager-feed-server'
 import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, validateFeedBody, validateFeedCursor, validFeedId, FEED_LIMIT, type FeedCursor, type FeedPage, type FeedEntry } from '@/lib/voyager-feed'
@@ -91,6 +93,9 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
     attemptedWrite = true
     const result = await db.from('voyager_feed_entries').insert({ id, author_id: authorId, creator_id: viewer.id, parent_id: parentId, body, image_path: imagePath }).select('id').single()
     if (result.error) return { outcome: ['42501','23514','P0001'].includes(result.error.code) ? 'rejected' : 'unknown', error: 'Publishing could not be confirmed. Retry this post; duplicate posts will not be created.' }
+    if (parentId && viewer.role === 'architect') {
+      after(() => notifyArchitectReply({ kind: 'feed', id }))
+    }
     revalidatePath('/voyagers')
     return { outcome: 'rejected', error: null, id }
   } catch (error) { return { outcome: attemptedWrite ? 'unknown' : 'rejected', error: error instanceof Error ? error.message : 'Publishing could not be confirmed. Retry this post.' } }
