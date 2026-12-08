@@ -44,11 +44,15 @@ describe('independent Architect reply notifications', () => {
   it('sends email even when push succeeds, using the current Auth email and reply-specific key', async () => {
     expect(await notifyArchitectReply({ kind: 'comment', id: 'reply' })).toEqual({ email: 'sent', push: 'sent' })
     expect(state.email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      subject: 'Architect Weile replied to your comment',
       eventKey: 'architect-reply/comment/reply', recipient: 'current@example.invalid', userId: 'member', category: 'architect_reply',
     }))
     expect(state.email.mock.calls[0][0].html).toContain('&lt;hello&gt; &amp; goodbye')
     expect(state.email.mock.calls[0][0].html).toContain('&lt;Member&gt;')
     expect(state.email.mock.calls[0][0].text).toContain('/intel/INT-1')
+    expect(state.email.mock.calls[0][0].html).toContain('Architect Weile replied to your comment')
+    expect(state.email.mock.calls[0][0].text).toContain('Architect Weile replied to your comment')
+    expect(state.push).toHaveBeenCalledWith('member', expect.objectContaining({ title: 'Architect Weile replied' }))
   })
   it('starts email without waiting for an unresolved push', async () => {
     let finishPush!: (value: { delivered: number }) => void
@@ -76,12 +80,24 @@ describe('independent Architect reply notifications', () => {
       { id: 'post', author_id: 'member', parent_id: null },
     ]
     await notifyArchitectReply({ kind: 'feed', id: 'reply' })
-    expect(state.email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ eventKey: 'architect-reply/feed/reply', text: expect.stringContaining('/voyagers/posts/post') }))
+    expect(state.email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ subject: 'Architect Weile replied to your post', eventKey: 'architect-reply/feed/reply', text: expect.stringContaining('/voyagers/posts/post') }))
   })
   it('preserves human Architect publishing through an NPC identity', async () => {
     Object.assign(state.rows.comments[0], { author_id: 'npc', posted_by_id: 'architect' })
     await notifyArchitectReply({ kind: 'comment', id: 'reply' })
-    expect(state.email.mock.calls[0][0].subject).toBe('Ryo replied to your comment')
+    expect(state.email.mock.calls[0][0].subject).toBe('Architect Ryo replied to your comment')
+  })
+  it('does not label a Voyager NPC as Architect just because an Architect published the reply', async () => {
+    Object.assign(state.rows.comments[0], { author_id: 'npc', posted_by_id: 'architect' })
+    Object.assign(state.rows.voyager_profiles[2], { role: 'voyager', display_name: 'Luke' })
+    await notifyArchitectReply({ kind: 'comment', id: 'reply' })
+    expect(state.email.mock.calls[0][0].subject).toBe('Luke replied to your comment')
+    expect(state.push).toHaveBeenCalledWith('member', expect.objectContaining({ title: 'Luke replied' }))
+  })
+  it('uses the confirmed role when the author has no display name', async () => {
+    state.rows.voyager_profiles[0].display_name = null
+    await notifyArchitectReply({ kind: 'comment', id: 'reply' })
+    expect(state.email.mock.calls[0][0].subject).toBe('Architect replied to your comment')
   })
   it.each(['member', 'npc'])('does not notify for an unapproved publisher: %s', async publisher => {
     state.rows.comments[0].author_id = publisher

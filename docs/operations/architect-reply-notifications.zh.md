@@ -8,6 +8,8 @@
 
 收件邮箱优先使用 Auth 中的当前邮箱，缺失时使用资料邮箱。邮件采用既有 `sendTrackedEmail`，稳定事件键为 `architect-reply/comment/<reply UUID>` 或 `architect-reply/feed/<reply UUID>`。发送结果记录在 `email_delivery_log`，已发送的同一事件不重复发送；失败有日志，不回滚已经成功的回复。邮件沿用团队的 `COLLECTIVE_REPLY_TO`（默认 `architect@multiverseco.org`）。
 
+邮件标题、HTML / 纯文本正文中的回复提示及 App 推送标题，按公开作者的实际 `role` 显示称呼：Architect 使用 `Architect 姓名`（例如 `Architect Valentina Cruz replied to your post`、`Architect Arthur replied to your comment`）；其他角色只显示姓名。真实发布者的 Architect 身份不用于给 Voyager 作者添加头衔。此称呼只用于通知，不写入评论或 Feed 正文；已发送邮件不补发。
+
 Feed 当前只有一级回复：通知父主帖作者，不把同一帖子里出现的其他名字当作收件人，也不推测被提及者的身份。
 
 通过数据库进行已授权的编辑发布时，INSERT 本身不会调用应用通知。发布记录必须先保存稳定 UUID，独立回读确认正文、作者、发布人和父级，再对本轮新回复调用同一个 `notifyArchitectReply`。记录每条的通知结果；不因为结果不明而创建新的回复或新事件键。该函数是 server-only 模块，不是允许浏览器传入任意收件人或邮件正文的接口。
