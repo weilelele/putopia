@@ -297,20 +297,9 @@
 }
 
 .antennaCaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  min-height: 2.75rem;
   padding-block: var(--s-2);
-  color: var(--color-star-dim);
-  font-size: var(--fs-compact);
-}
-
-.antennaCaption strong {
-  color: var(--color-star);
   font-size: var(--fs-body);
+  font-weight: 700;
 }
 
 .openingBatch {
