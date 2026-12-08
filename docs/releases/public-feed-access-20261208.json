@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-08",
+  "story": "Anyone can browse Voyager Feed, post details, replies and attached images; registered members can reply and vote; Voyagers and Architects retain main-post publishing.",
+  "reference": "docs/design-system.md — Voyager Feed (2026-12-08 access update)",
+  "implementation": "Server-only public read client with explicit Feed DTO; authenticated write sessions and ownership policies retained.",
+  "migration": {
+    "file": "supabase/schema_v131.sql",
+    "project": "oxwfnmcwovxnrvagxzdz",
+    "productionApplied": true,
+    "change": "SELECT only on voyager_feed_entries, voyager_feed_likes, voyager_feed_view for existing service_role; no anon grants or write policy changes"
+  },
+  "validation": {
+    "designCheck": "passed",
+    "types": "passed",
+    "lint": "0 errors; existing warnings",
+    "tests": "127 files, 1115 tests passed",
+    "productionBuild": "passed",
+    "browser": [
+      {
+        "check": "anonymous timeline",
+        "passed": true,
+        "posts": 10
+      },
+      {
+        "check": "guest vote asks for login without write",
+        "passed": true
+      },
+      {
+        "check": "guest detail, replies, private-bucket attachment through public media route",
+        "passed": true
+      },
+      {
+        "check": "invalid and unattached media return 404",
+        "passed": true
+      },
+      {
+        "check": "desktop public feed",
+        "passed": true
+      }
+    ],
+    "roles": [
+      "guest can read, sharing prompts login",
+      "unregistered session can read, interaction requires registration",
+      "registered Applicant can reply but cannot publish a main post",
+      "Voyager can publish a main post"
+    ]
+  },
+  "visualReview": {
+    "primaryViewport": "390x844 portrait, checked before desktop",
+    "desktopViewport": "1440x1000",
+    "typography": "Existing Courier Prime and Feed 15px/20px body, 40px avatar, shared ArchiveSheet retained; no new style overrides.",
+    "controls": "Guest interaction opens existing centered ArchiveSheet; login preserves the original thread URL. Applicant publishing opens the existing Voyager Initiation prompt.",
+    "media": "Existing attachment is rendered via the Feed media route while the storage bucket stays private.",
+    "screenshots": [
+      "/Users/will/Sites/putopia/output/feed-public-access-20261208/guest-feed-mobile.png",
+      "/Users/will/Sites/putopia/output/feed-public-access-20261208/guest-thread-mobile.png",
+      "/Users/will/Sites/putopia/output/feed-public-access-20261208/guest-login-mobile.png",
+      "/Users/will/Sites/putopia/output/feed-public-access-20261208/guest-feed-desktop.png"
+    ]
+  },
+  "npcStyle": "Brief natural in-character replies, usually 1–2 sentences. No URLs unless explicitly requested for the run. Current daily runbook reads this rule.",
+  "contentAudit": "Read-only; no new user-facing NPC replies or emails were sent as part of this change."
+}
