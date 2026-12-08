@@ -1,6 +1,7 @@
+import { isWorldLabMediaUrl } from './dreamcatcher-worldlab-media'
+
 export const WORLDLAB_VIDEO_ID = /^vid_[0-9a-f]{12}$/
 export const WORLDLAB_BATCH_ID = /^bat_[0-9a-f]{12}$/
-const MEDIA_HOST = 'cosmo-o1.oss-cn-hongkong.aliyuncs.com'
 const OPTIONS_PER_ROUND = 4
 
 export type RoundInput = {
@@ -96,19 +97,6 @@ export function assertWorldLabBatch(batch: WorldLabBatch, request: WorldLabReque
   }
 }
 
-function isWorldLabMedia(value: string | null, worldId: string, videoId: string, fileName: string) {
-  if (!value) return false
-  try {
-    const url = new URL(value)
-    const parts = url.pathname.split('/')
-    return url.origin === `https://${MEDIA_HOST}` && !url.username && !url.password && !url.search
-      && parts.length === 6 && parts[1] === 'putopia-explore' && parts[2] === encodeURIComponent(worldId)
-      && parts[3] === videoId && /^att_[0-9a-f]{12}$/.test(parts[4]) && parts[5] === fileName
-  } catch {
-    return false
-  }
-}
-
 export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabRequest, retried: boolean, requireAll = false) {
   if (batch.status === 'queued' || batch.status === 'running') return { status: 'poll' } as const
   if (batch.status === 'needs_review') return { status: 'blocked', error: 'WorldLab operator review required' } as const
@@ -120,8 +108,8 @@ export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabReques
     const { candidateId, videoId, videoUrl, coverUrl } = video
     if (!ids.has(candidateId) || batch.candidateIdByVideoId[videoId] !== candidateId || done.has(candidateId)
       || !WORLDLAB_VIDEO_ID.test(videoId) || !videoUrl || !coverUrl
-      || !isWorldLabMedia(videoUrl, request.worldId, videoId, 'video.mp4')
-      || !isWorldLabMedia(coverUrl, request.worldId, videoId, 'frame.png')) {
+      || !isWorldLabMediaUrl(videoUrl, request.worldId, videoId, 'video')
+      || !isWorldLabMediaUrl(coverUrl, request.worldId, videoId, 'cover')) {
       return { status: 'blocked', error: 'WorldLab returned invalid candidate media or mapping' } as const
     }
     done.set(candidateId, { ...video, videoUrl, coverUrl })

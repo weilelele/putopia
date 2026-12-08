@@ -9,6 +9,7 @@ import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { readExploreSubmitters } from '@/lib/explore-submitters'
+import { stillImage } from '@/lib/dashboard-media'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -31,10 +32,10 @@ export async function getAllWorlds() {
   return getAllWorldsCached()
 }
 
-/** Observe only needs the latest confirmed asset for each established world. */
-export async function getLatestWorldSignals(worldIds: string[]) {
+/** Observe receives the cover of the latest confirmed asset for each established world. */
+export async function getLatestWorldCovers(worldIds: string[]) {
   const ids = [...new Set(worldIds)]
-  const found: Record<string, Pick<WorldFinalAsset, 'media' | 'url' | 'poster_url'>> = {}
+  const found: Record<string, { cover: string | null }> = {}
   const admin = createAdminClient()
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await admin.from('world_final_assets').select('world_id,media,url,poster_url,worlds!inner(lifecycle_state)')
@@ -42,7 +43,9 @@ export async function getLatestWorldSignals(worldIds: string[]) {
       .eq('worlds.lifecycle_state', 'stable')
       .order('created_at', { ascending: false }).order('sort_order').order('id')
     if (error) throw new Error('Confirmed world signals are unavailable')
-    for (const row of data ?? []) if (!found[row.world_id] && row.url) found[row.world_id] = row
+    for (const row of data ?? []) {
+      if (!found[row.world_id] && row.url) found[row.world_id] = { cover: stillImage(row.media, row.url, row.poster_url) ?? null }
+    }
   }
   return found
 }

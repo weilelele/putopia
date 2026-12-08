@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { LazyImage } from '@/components/lazy-image'
+import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { ArchiveButton } from '@/components/archive-button'
 import { WorldByline } from '@/components/world-byline'
 import { WorldReportSheet } from '@/components/world-report-sheet'
@@ -15,7 +15,6 @@ export type FeedWorld = {
   id: string
   name: string
   cover: string | null
-  confirmedVideo?: string
   byline: Byline
   avatar: string | null
   tags: string[]
@@ -43,10 +42,8 @@ function WorldRow({ world, open, onToggle, onReport }: {
       {/* The whole card toggles except the avatar + name (their own entry) and the action row; a real button serves keyboards. */}
       <div className="world-row__main">
         <span className="world-row__thumb">
-          {world.confirmedVideo && (open || world.featured)
-            ? <video autoPlay muted playsInline loop preload="metadata" poster={world.cover ?? undefined} src={world.confirmedVideo} className="world-confirmed-clip" aria-label={`Confirmed signal for ${world.name}`} />
-            : world.cover
-            ? <LazyImage src={world.cover} sizes="(min-width: 768px) 240px, 40vw" style={{ objectFit: 'cover', display: 'block' }} />
+          {world.cover
+            ? <ExploreSignalStill src={world.cover} sizes={world.featured ? '104px' : '80px'} />
             : <span className="world-fuzzy world-fuzzy--thumb"><span>SIGNAL<br />UNRESOLVED</span></span>}
         </span>
         <span className="world-row__info">

@@ -7,12 +7,13 @@ import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { SIGNAL_DESCRIPTION_QUESTION } from '@/components/signal-description'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
+import { stillImage } from '@/lib/dashboard-media'
 import { formatTimeLeft } from '@/lib/signal-vote'
 import { ExploreSubmitterByline } from './explore-observation'
 import styles from './signal-vote-sheet.module.css'
 
 type Day = PublicInvestigation['days'][number]
-const still = (asset?: Day['task']['assets'][number]) => asset?.display_url || (asset?.media === 'image' ? asset.processed_url : null)
+const still = (asset?: Day['task']['assets'][number]) => asset && stillImage(asset.media, asset.processed_url, asset.display_url)
 
 export function SignalVoteSheet({
   investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown,
@@ -44,6 +45,7 @@ export function SignalVoteSheet({
   const round = task.roundNumber ?? day.dayIndex + 1
   const selected = options.find(asset => asset.id === (pendingChoice || task.mySelection))
   const preview = selected ?? options[0]
+  const previewImage = still(preview)
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
   const editable = canUseArray && task.canRespond && !task.mySelection && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
@@ -71,16 +73,19 @@ export function SignalVoteSheet({
       </div>
       <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
       <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
-        {still(preview) ? <ExploreSignalStill key={preview?.id} src={still(preview)!} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
+        {previewImage ? <ExploreSignalStill src={previewImage} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
       </div>
       <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
       <div className={styles.grid} aria-label="Signal options">
-        {options.map((asset, index) => <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
-          aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
-          {still(asset) && <ExploreSignalStill src={still(asset)!} sizes="100px" />}
-          <span className={styles.tileLabel}>{index + 1}</span>
-          {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
-        </button>)}
+        {options.map((asset, index) => {
+          const image = still(asset)
+          return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
+            aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
+            {image && <ExploreSignalStill src={image} sizes="100px" />}
+            <span className={styles.tileLabel}>{index + 1}</span>
+            {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
+          </button>
+        })}
       </div>
       {investigation.description && <details className={styles.description}><summary>Original report</summary><p>{investigation.description}</p></details>}
     </div>
