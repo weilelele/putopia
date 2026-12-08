@@ -1,4 +1,6 @@
 'use client'
+import { ExploreSignalVideo } from '@/components/explore-signal-video'
+import { signalPlaybackRequest } from '@/lib/signal-playback'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { useEffect, useState } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
@@ -46,6 +48,7 @@ export function SignalVoteSheet({
   const selected = options.find(asset => asset.id === (pendingChoice || task.mySelection))
   const preview = selected ?? options[0]
   const previewImage = still(preview)
+  const previewVideo = signalPlaybackRequest(preview)
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
   const editable = canUseArray && task.canRespond && !task.mySelection && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
@@ -60,7 +63,7 @@ export function SignalVoteSheet({
       : !canUseArray && publicOpen ? <ArchiveLinkButton href={`/login?redirect=${encodeURIComponent(`/worlds?vote=${task.id}`)}`} variant="primary" fullWidth>Log in to vote</ArchiveLinkButton> : null}
   </div> : undefined
 
-  return <ArchiveSheet open onClose={onClose} title={investigation.title} dirty={editable && !!pendingChoice && !unknown} busy={busy} footer={footer}>
+  return <ArchiveSheet open onClose={onClose} title={investigation.title} busy={busy} footer={footer}>
     <div className={styles.ballot}>
       <div className={styles.ballotContext}>
         <ExploreSubmitterByline submitter={investigation.originalSubmitter} />
@@ -75,8 +78,8 @@ export function SignalVoteSheet({
         })}
       </div>
       <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
-      <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
-        {previewImage ? <ExploreSignalStill src={previewImage} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
+      <div className={`${styles.preview}${previewVideo ? ` ${styles.previewVideo}` : ''}`} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
+        {previewVideo ? <ExploreSignalVideo src={previewVideo} poster={previewImage} label={`Signal ${options.indexOf(preview!) + 1}`} /> : previewImage ? <ExploreSignalStill src={previewImage} treatment="vote" sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
       </div>
       <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
       <div className={styles.grid} aria-label="Signal options">
@@ -84,7 +87,7 @@ export function SignalVoteSheet({
           const image = still(asset)
           return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
             aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
-            {image && <ExploreSignalStill src={image} sizes="100px" />}
+            {image && <ExploreSignalStill src={image} sizes="96px" />}
             <span className={styles.tileLabel}>{index + 1}</span>
             {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
           </button>

@@ -161,7 +161,7 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
       {/* The first discoverer's photo leads the page, full width. */}
       <div className="world-detail__hero">
         {heroImage
-          ? <ExploreSignalStill src={heroImage} alt={`Signal for ${name}`} sizes="320px" aspectRatio={4 / 3} />
+          ? <ExploreSignalStill src={heroImage} alt={`Signal for ${name}`} sizes="320px" />
           : <div className="world-fuzzy"><strong>FUZZY SIGNAL</strong><span>Nobody has resolved this world yet. Be the first to observe it.</span></div>}
       </div>
 
