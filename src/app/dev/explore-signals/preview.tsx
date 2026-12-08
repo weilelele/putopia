@@ -26,9 +26,9 @@ const investigation: PublicInvestigation = {
   } })),
 }
 
-export function ExploreSignalFixture() {
+export function ExploreSignalFixture({ preVoteCounts = false }: { preVoteCounts?: boolean }) {
   const [open, setOpen] = useState(false), [round, setRound] = useState(0), [choice, setChoice] = useState('')
-  const [localInvestigation, setLocalInvestigation] = useState(investigation)
+  const [localInvestigation, setLocalInvestigation] = useState(() => preVoteCounts ? { ...investigation, days: investigation.days.map(day => ({ ...day, task: { ...day.task, distribution: Object.fromEntries(day.task.assets.map((asset, index) => [asset.id, [8, 3, 0, 1][index]])) } })) } : investigation)
   const [receipts, setReceipts] = useState<Record<string, SignalVoteReceipt>>({})
   const [votePending, setVotePending] = useState(false)
   const [writes, setWrites] = useState(0)
