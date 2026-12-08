@@ -1,8 +1,7 @@
 'use client'
 import { PublisherIdentity } from '@/components/news-content'
 import { SignalVoteSheet } from './signal-vote-sheet'
-import { deviceQueueOrder } from '@/lib/dreamcatcher-queue-policy'
-import { roundLabel } from '@/lib/dreamcatcher-round-model'
+import { deviceQueueOrder, isActiveDeviceSearch } from '@/lib/dreamcatcher-queue-policy'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { ArchiveTabs } from '@/components/archive-tabs'
 import { ArchiveButton } from '@/components/archive-button'
@@ -12,10 +11,10 @@ import { useSessionPreference } from '@/lib/use-session-preference'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
-import Link from 'next/link'
+import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, useTransition } from 'react'
-import { ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import { submitSignalResponse, type PublicInvestigation } from '@/lib/actions/signal-tasks'
@@ -30,11 +29,11 @@ type RoomTab = 'dispatch' | 'observations'
 type Detail = { investigationId: string; taskId?: string }
 
 const STATUS_LABEL: Record<DreamcatcherStatus, string> = {
-  processing: 'PROCESSING',
-  paused: 'PAUSED',
-  idle: 'READY',
-  offline: 'OFFLINE',
-  awaiting_signal: 'PREPARING SIGNALS',
+  processing: 'Searching for signal',
+  paused: 'Paused',
+  idle: 'Ready',
+  offline: 'Offline',
+  awaiting_signal: 'Awaiting signal',
 }
 
 function localTime(timeZone: string, now: number) {
@@ -42,11 +41,11 @@ function localTime(timeZone: string, now: number) {
 }
 
 function jobStatus(job: DreamcatcherJob) {
-  if (job.roundStatus) return roundLabel(job.roundStatus, job.roundNumber, job.generationStatus)
-  if (job.status === 'processing') return `ROUND ${job.roundNumber} · PROCESSING`
-  if (job.status === 'returning') return `ROUND ${job.roundNumber} · RETURNING TO DEVICE`
-  if (job.status === 'awaiting_vote' || job.status === 'awaiting_dispatch') return 'SIGNAL DISPATCH PENDING'
-  return 'WAITING FOR DEVICE'
+  if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
+  if (job.status === 'awaiting_vote') return 'Voting open'
+  if (job.roundStatus === 'awaiting_assets') return 'Awaiting signal'
+  if (isActiveDeviceSearch(job)) return 'Searching for signal'
+  return 'Queuing'
 }
 
 export function WorldsLiveRoom({
@@ -59,6 +58,8 @@ export function WorldsLiveRoom({
   reportSlug,
   activeWorld,
   voteTaskId,
+  observationId,
+  signalsAvailable,
 }: {
   rooms: DreamcatcherRoom[]
   investigations: PublicInvestigation[]
@@ -69,6 +70,8 @@ export function WorldsLiveRoom({
   reportSlug?: string
   activeWorld: string | null | undefined
   voteTaskId?: string
+  observationId?: string
+  signalsAvailable: boolean
 }) {
   const router = useRouter()
   const [savedTab, setActiveTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
@@ -77,7 +80,9 @@ export function WorldsLiveRoom({
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
+  const [observation, setObservation] = useState<ObservationTarget | null>(() => observationId ? { worldId: observationId } : null)
   const [detail, setDetail] = useState<Detail | null>(() => {
+    if (observationId) return null
     const item = investigations.find(inv => inv.days.some(day => day.task.id === voteTaskId))
     return item ? { investigationId: item.id, taskId: voteTaskId } : null
   })
@@ -91,14 +96,18 @@ export function WorldsLiveRoom({
   const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
   const orderedQueue = deviceQueueOrder(rooms.flatMap(room => room.queue))
-  const currentJob = orderedQueue.find(job => job.roundStatus === 'processing' || (job.sharedQueue && job.roundStatus === 'awaiting_assets') || (!job.roundStatus && job.status === 'processing'))
-    ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
+  const activeSearch = orderedQueue.find(isActiveDeviceSearch)
+  const queueHead = selected?.status === 'paused' || selected?.status === 'offline'
+    ? undefined : activeSearch ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
+  const searchStatus = queueHead && (queueHead === activeSearch && queueHead.roundStatus !== 'awaiting_assets'
+    ? 'Searching for signal' : 'Awaiting signal')
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
   const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased).toSorted((a, b) => {
     const open = (item: PublicInvestigation) => item.days.some(day => !day.task.closed && !day.task.mySelection)
     return Number(open(b)) - Number(open(a)) || (b.days.at(-1)?.revealAt ?? '').localeCompare(a.days.at(-1)?.revealAt ?? '')
   }), [investigations])
+  const observationSignals = observation && roomInvestigations.find(item => item.worldId === observation.worldId)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -156,6 +165,22 @@ export function WorldsLiveRoom({
     if (voteTaskId) router.replace('/worlds', { scroll: false })
   }
 
+  function closeObservation() {
+    setObservation(null)
+    if (observationId) router.replace('/worlds', { scroll: false })
+  }
+
+  function openObservationVote(investigationId: string, taskId: string) {
+    setObservation(null)
+    if (observationId) {
+      router.replace(`/worlds?vote=${encodeURIComponent(taskId)}`, { scroll: false })
+      return
+    }
+    setPendingChoice('')
+    setVoteError('')
+    setDetail({ investigationId, taskId })
+  }
+
   function confirmSignal() {
     if (!canUseArray || !dispatchDay?.task.canRespond || !pendingChoice || isPending || submissionUnknown) return
     setVoteError('')
@@ -194,38 +219,36 @@ export function WorldsLiveRoom({
       </section>
 
       </div><div className={`${styles.desktopSplit} ${styles.workspaceDetails}`}>
-        <section className={`${styles.sectionPanel} ${roomStyles.devicePanel}`} aria-labelledby="device-status">
+        <section className={roomStyles.devicePanel} aria-labelledby="device-status">
           <header className={styles.queueHeader}>
-            <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{selected.awaitingWorldLab ? 'WAITING FOR SIGNALS' : STATUS_LABEL[selected.status]}</h2></div>
+            <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{searchStatus ?? STATUS_LABEL[selected.status]}</h2></div>
             <strong className={styles.queueCount}>{selected.code}</strong>
           </header>
-          <p className={roomStyles.deviceSummary}>
-            {selected.status === 'offline' ? 'OBSERVATIONS CLOSED' : selected.status === 'paused' ? 'PAUSED · QUEUE OPEN' : currentJob ? `ROUND ${currentJob.roundNumber} · QUEUE OPEN` : 'OBSERVATIONS OPEN'}
-          </p>
-          <div className={styles.dreamActionRow}>
-            <ArchiveButton variant="ghost" aria-label="How this Parallax Array works" className={styles.infoButton} onClick={() => setInfoOpen(true)} type="button"><CircleHelp aria-hidden size={20} /></ArchiveButton>
-            {activeWorld ? <ArchiveLinkButton href={`/worlds/${encodeURIComponent(activeWorld)}`} variant="primary">View My Observation</ArchiveLinkButton>
+          <div className={roomStyles.deviceActions}>
+            <div className={roomStyles.deviceNote}>
+              <span>{selected.status === 'offline' ? 'Reports closed' : 'Queue open'}</span>
+              <button className={roomStyles.deviceHelp} aria-label="How this Parallax Array works" aria-haspopup="dialog" onClick={() => setInfoOpen(true)} type="button"><CircleHelp aria-hidden size={16} /></button>
+            </div>
+            {activeWorld ? <ArchiveButton variant="primary" aria-haspopup="dialog" onClick={() => setObservation({ worldId: activeWorld })}>View My Observation</ArchiveButton>
               : canUseArray ? <ArchiveButton variant="primary" className={styles.primaryButton} disabled={activeWorld === undefined || selected.status === 'offline'} onClick={() => { setSubmissionKey(crypto.randomUUID()); setSubmitOpen(true) }}>Report My Scene</ArchiveButton>
-              : <ArchiveLinkButton href={`/${loggedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(`/worlds?report=${selected.slug}`)}`} variant="secondary">{loggedIn ? 'Complete Registration' : 'Log In to Report'}</ArchiveLinkButton>}
+              : <ArchiveLinkButton href={`/${loggedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(`/worlds?report=${selected.slug}`)}`} variant="primary">{loggedIn ? 'Complete Registration' : 'Log In to Report'}</ArchiveLinkButton>}
           </div>
           {activeWorld ? <p className={styles.formStatus}>Your next report opens when the final result is published.</p> : null}
           {activeWorld === undefined ? <p className={styles.formStatus}>Observation status is unavailable. Refresh to try again.</p> : null}
           {statusMessage ? <p aria-live="polite" className={styles.formStatus}>{statusMessage}</p> : null}
         </section>
 
-        <section className={`${styles.sectionPanel} ${roomStyles.queueOverview}`} aria-label="Device queue">
+        <section className={roomStyles.queueOverview} aria-label="Device queue">
           <div className={roomStyles.queueHeading}><h2>SEARCH QUEUE{orderedQueue.length ? ` · ${orderedQueue.length}` : ''}</h2>{!orderedQueue.length ? <span>No observations waiting</span> : null}</div>
           <div id="device-queue-items">
-            {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map((job, index) => <details className={roomStyles.queueEntry} key={`${selected.id}-${job.id}`}>
-              <summary className={roomStyles.queueSummary}>
-                <span className={roomStyles.queueTitle}>{job.title}</span>
-                <span className={roomStyles.queueMeta}>Round {job.roundNumber} · {job.roundStatus === 'processing' || (!job.roundStatus && job.status === 'processing') ? 'Searching' : index === 0 && selected.awaitingWorldLab ? 'Awaiting WorldLab' : 'Waiting'}{job.searchMinutes ? ` · ${job.searchMinutes} min` : ''}</span>
-                <ChevronRight aria-hidden size={14} />
-              </summary>
-              <div className={roomStyles.queueDetail}>{job.description && <p>{job.description}</p>}{job.submitter && <p>Submitted by {job.submitter}</p>}<Link href={`/worlds/${encodeURIComponent(job.worldId)}`} prefetch={false}>Open observation <ChevronRight aria-hidden size={14} /></Link></div>
-            </details>)}
+            {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map(job => <ExploreQueueEntry key={job.id}
+              job={job} status={job === queueHead && searchStatus ? searchStatus : 'Queuing'} onOpen={setObservation} />)}
           </div>
-          {orderedQueue.length > 3 ? <ArchiveButton variant="ghost" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => setQueueExpanded(value => !value)}>{queueExpanded ? 'SHOW LESS' : `SHOW ALL ${orderedQueue.length}`}</ArchiveButton> : null}
+          {orderedQueue.length > 3 && <div className={roomStyles.queueFooter}>
+            <button type="button" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => setQueueExpanded(value => !value)}>
+              {queueExpanded ? 'Collapse queue' : 'Expand queue'} <ChevronDown aria-hidden size={16} />
+            </button>
+          </div>}
         </section>
 
         <section className={styles.sectionPanel}>
@@ -247,7 +270,10 @@ export function WorldsLiveRoom({
           {activeTab === 'observations' && !loggedIn ? <div className={roomStyles.signIn} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab"><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div> : null}
 
           {activeTab === 'observations' && loggedIn ? <div className={styles.queueList} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab">
-            {rooms.flatMap(room => room.myObservations ?? []).map(job => <Link className={`${styles.queueItem} ${roomStyles.queueLink}`} key={job.id} href={`/worlds/${encodeURIComponent(job.worldId)}`} prefetch={false}><ChevronRight aria-hidden size={16} /><span><strong>{job.title}</strong><small>{job.roundStatus === 'awaiting_assets' ? 'Device processing complete. Waiting for signals to return.' : 'Open your observation to follow its progress.'}</small></span><span className={styles.queueStatus}>{jobStatus(job)}</span></Link>)}
+            {rooms.flatMap(room => room.myObservations ?? []).map(job => <button type="button" className={`${styles.queueItem} ${roomStyles.queueLink}`} key={job.id}
+              aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
+              <strong>{job.title}</strong><span className={styles.queueStatus}>{jobStatus(job)} <ChevronRight aria-hidden size={16} /></span>
+            </button>)}
             {!rooms.some(room => room.myObservations?.length) ? <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div> : null}
           </div> : null}
 
@@ -256,7 +282,11 @@ export function WorldsLiveRoom({
 
 
       </div>
-      {infoOpen ? <ArchiveSheet open onClose={() => setInfoOpen(false)} title="How the Parallax Array works" dirty={false} busy={false}><div className={styles.dialogBody}><p>The Parallax Array receives signals from worlds adjacent to ours. Your observations help bring them into focus.</p><p>Explore sends one proposal at a time through the shared search queue. Each search is assigned 10 to 30 minutes. The vote opens when the search ends and all candidates are ready.</p><p>The next search starts when the current proposal’s signals are ready and its 24-hour vote opens. A vote eliminates one candidate and sends the survivors back to search. If nobody votes, we email the author and pause the proposal until they choose.</p><p>Explore narrows four candidates to one over three rounds. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p></div></ArchiveSheet> : null}
+      {infoOpen && <ArchiveSheet open onClose={() => setInfoOpen(false)} title="How the Parallax Array works">
+        <p>The array searches one report at a time. A vote opens when its signals come through, and the next report starts searching.</p>
+        <p>Voting is open for 24 hours. If nobody votes, the report pauses until its author chooses a signal.</p>
+        <p>Three rounds narrow the signals to one. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p>
+      </ArchiveSheet>}
 
       {submitOpen && canUseArray && activeWorld === null ? <ArchiveSheet open onClose={() => setSubmitOpen(false)} title="Report My Scene" dirty={!submissionUnknown && !!dream.trim()} busy={isPending}><form className={styles.submissionForm} onSubmit={submitDream}><label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label><ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} /><ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>{statusMessage ? <p role="status" className={styles.formStatus}>{statusMessage}</p> : null}{submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>Reload and check queue</ArchiveButton>}</form></ArchiveSheet> : null}
 
@@ -264,6 +294,8 @@ export function WorldsLiveRoom({
         onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
         onConfirm={confirmSignal} onClose={closeVote}
         busy={isPending} error={voteError} unknown={submissionUnknown} /> : null}
+      {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
+        signalsAvailable={signalsAvailable} onClose={closeObservation} onOpenVote={openObservationVote} />}
     </main>
   )
 }

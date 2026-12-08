@@ -13,13 +13,20 @@ export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false
   useEffect(() => {
     const element = dialog.current
     if (!element) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (open && !element.open) element.showModal()
     if (!open && element.open) element.close()
     if (!open) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     window.postMessage({ type: 'sheet-open' }, location.origin)
-    return () => { document.body.style.overflow = previousOverflow; window.postMessage({ type: 'sheet-close' }, location.origin); element.close() }
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.postMessage({ type: 'sheet-close' }, location.origin)
+      element.close()
+      // Removing a controlled dialog can clear focus before the browser restores its opener.
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+    }
   }, [open])
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }

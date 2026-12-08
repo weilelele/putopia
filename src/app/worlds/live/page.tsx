@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 }
 
 export default async function WorldsLivePage({ searchParams }: {
-  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[] }>
+  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[]; observation?: string | string[] }>
 } = {}) {
   const [rooms, feed, viewer, liveVideoLibrary, params] = await Promise.all([
     listDreamcatcherRooms(),
-    getInvestigationFeed(true).catch(() => ({ investigations: [], role: null, loggedIn: false })),
+    getInvestigationFeed(true).catch(() => null),
     getRegisteredParallaxViewer(),
     getDreamcatcherLiveVideoLibrary().catch(() => {
       console.warn('[worlds/live] Console state video library unavailable')
@@ -30,18 +30,25 @@ export default async function WorldsLivePage({ searchParams }: {
     ? rooms.find(room => typeof params?.report === 'string' && room.status !== 'offline')?.slug
     : undefined
   const voteTaskId = typeof params?.vote === 'string' ? params.vote : undefined
+  const requestedObservation = typeof params?.observation === 'string' ? params.observation : undefined
+  const observationId = !reportSlug && !voteTaskId && requestedObservation && (
+    requestedObservation === activeWorld || rooms.some(room => [...room.queue, ...(room.myObservations ?? [])].some(job => job.worldId === requestedObservation))
+    || feed?.investigations.some(item => item.roundBased && item.worldId === requestedObservation)
+  ) ? requestedObservation : undefined
   return (
     <WorldsLiveRoom
-      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}`}
+      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}`}
       reportSlug={reportSlug}
-      investigations={feed.investigations}
+      investigations={feed?.investigations ?? []}
+      signalsAvailable={!!feed}
       liveVideoLibrary={liveVideoLibrary}
       liveVideoRoomSlugs={DREAMCATCHER_LIVE_VIDEO_SOURCE.roomSlugs}
-      loggedIn={feed.loggedIn}
+      loggedIn={feed?.loggedIn ?? !!viewer}
       canUseArray={!!viewer}
       activeWorld={activeWorld}
       rooms={rooms}
       voteTaskId={voteTaskId}
+      observationId={observationId}
     />
   )
 }

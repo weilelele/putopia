@@ -392,6 +392,15 @@ export async function getWorldById(id: string) {
   return data
 }
 
+/** Public report fields for the Explore disclosure and its observation dialog. */
+export async function getExploreObservationReport(worldId: string) {
+  const { data, error } = await createAdminClient().from('worlds')
+    .select('name,description,is_test').eq('id', worldId).not('submitted_by', 'is', null).maybeSingle()
+  if (error) throw new Error('The original observation could not be loaded.')
+  if (!data || data.is_test) return null
+  return { title: data.name, text: data.description }
+}
+
 export async function createWorld(world: WorldInsert) {
   const actor = await requirePublishingArchitect()
   if (!actor) return { error: 'Architect access is required.', data: null }

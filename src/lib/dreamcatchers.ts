@@ -11,15 +11,10 @@ export type DreamcatcherJob = {
   id: string
   worldId: string
   title: string
-  description: string
-  submitter: string
   status: DreamcatcherJobStatus
   queuedAt?: string
   queueOrderId?: string
-  roundNumber: number
   roundStatus?: string
-  generationStatus?: string
-  searchMinutes?: number
   sharedQueue?: boolean
 }
 
@@ -59,31 +54,31 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   // The historical rows remain on their source array until their replay reaches the head.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const staged = await (admin as any).from('explore_replay_queue')
-    .select('world_id,submitted_at,search_minutes,worlds(name,submitted_by)')
+    .select('world_id,submitted_at,worlds(name,submitted_by)')
     .is('admitted_at', null).order('submitted_at').order('world_id')
   if (staged.error && !['42P01', 'PGRST205'].includes(staged.error.code)) throw new Error('Explore replay queue is unavailable.')
-  type StagedWorld = { world_id: string; submitted_at: string; search_minutes: number; worlds: { name: string; submitted_by: string } | null }
+  type StagedWorld = { world_id: string; submitted_at: string; worlds: { name: string; submitted_by: string } | null }
   const stagedRows = (staged.data ?? []) as StagedWorld[]
   const stagedIds = new Set(stagedRows.map(row => row.world_id))
   const stagedJobs = stagedRows.map((row): DreamcatcherJob => ({
-    id: row.world_id, worldId: row.world_id, title: row.worlds?.name ?? 'Untitled proposal', description: '', submitter: '',
-    status: 'awaiting_dispatch', roundStatus: 'waiting_capacity', roundNumber: 1,
-    searchMinutes: row.search_minutes, sharedQueue: true, queuedAt: row.submitted_at,
+    id: row.world_id, worldId: row.world_id, title: row.worlds?.name ?? 'Untitled proposal',
+    status: 'awaiting_dispatch', roundStatus: 'waiting_capacity',
+    sharedQueue: true, queuedAt: row.submitted_at,
   }))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: jobs, error: jobsError } = await (admin.from('dreamcatcher_jobs') as any)
-    .select('id, dreamcatcher_id, world_id, submitted_by, status, round_number, queued_at, worlds(name, description, discoverer_name)')
+    .select('id, dreamcatcher_id, world_id, submitted_by, status, queued_at, worlds(name)')
     .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id))
     .in('status', ['queued', 'processing', 'awaiting_dispatch', 'awaiting_vote', 'returning'])
     .order('queued_at', { ascending: true })
   if (jobsError) throw new Error('The Parallax Array queue is temporarily unavailable.')
 
   const { data: roundRows, error: roundError } = await (admin as any).from('dreamcatcher_rounds') // eslint-disable-line @typescript-eslint/no-explicit-any
-    .select('*,dreamcatcher_generation_requests(status)')
+    .select('*')
     .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id)).not('status','in','(settled,cancelled)')
   if (roundError) throw new Error('Parallax Array round status is unavailable.')
-  const roundMap = new Map<string, { id: string; queued_at: string | null; requested_at?: string; status: string; round_number: number; explore_rules?: number; search_minutes?: number; dreamcatcher_generation_requests: {status:string}[] | {status:string} }>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
+  const roundMap = new Map<string, { id: string; queued_at: string | null; requested_at?: string; status: string; explore_rules?: number }>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
   const publicQueue = rooms.flatMap(room => mapJobs(room.id)).filter(job => !stagedIds.has(job.worldId) && isDeviceQueueEntry(job))
   const bay = rooms.find(room => room.slug === BAY_AREA_PARALLAX)
   if (!bay) return []
@@ -114,23 +109,17 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
     return (jobs ?? [])
       .filter((job: { dreamcatcher_id: string; submitted_by: string }) => job.dreamcatcher_id === roomId && (!userId || job.submitted_by === userId))
       .map((job: Record<string, unknown>) => {
-        const world = job.worlds as { name?: string; description?: string; discoverer_name?: string } | null
-        const generation = roundMap.get(job.id as string)?.dreamcatcher_generation_requests
+        const world = job.worlds as { name?: string } | null
         const round = roundMap.get(job.id as string)
         return {
           id: job.id as string,
           worldId: job.world_id as string,
           title: world?.name ?? 'Untitled world',
-          description: world?.description ?? '',
-          submitter: world?.discoverer_name ?? 'Unknown operative',
           status: job.status as DreamcatcherJobStatus,
           queuedAt: round?.queued_at ?? round?.requested_at ?? job.queued_at as string,
           queueOrderId: round?.id ?? job.id as string,
-          roundNumber: round?.round_number ?? job.round_number as number,
           roundStatus: round?.status,
-          searchMinutes: round?.search_minutes,
           sharedQueue: round?.explore_rules === 2,
-          generationStatus: Array.isArray(generation) ? generation[0]?.status : generation?.status,
         }
       })
   }
