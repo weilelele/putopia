@@ -18,7 +18,7 @@ create table initiation_entitlements(user_id uuid primary key,active boolean,ord
 grant all on voyager_profiles,initiation_shipments,initiation_members,initiation_entitlements to service_role;`)
 await rows(`insert into voyager_profiles values($1,'voyager','human',now()),($2,'voyager','human',now()),($3,'architect','human',now()),($4,'architect','npc',now()),($5,'applicant','human',null)`, [id(1),id(2),id(3),id(4),id(5)])
 await rows("insert into initiation_shipments(id,user_id,position,status) values($1,$2,1,'dispatched')", [id(90),id(1)])
-await db.exec(await readFile(new URL('../schema_v141.sql', import.meta.url),'utf8'))
+await db.exec(await readFile(new URL('../schema_v143.sql', import.meta.url),'utf8'))
 check((await rows('select count(*)::int n from initiation_updates'))[0].n, 0)
 check((await rows("select bool_and(relrowsecurity) ok from pg_class where oid in ('initiation_updates'::regclass,'initiation_update_reads'::regclass)"))[0].ok, true)
 check((await rows("select bool_and(not prosecdef) ok from pg_proc where proname in ('queue_initiation_shipment_update','queue_initiation_account_update','list_initiation_updates','read_initiation_updates','publish_initiation_update')"))[0].ok,true)

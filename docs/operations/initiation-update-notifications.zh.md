@@ -2,7 +2,7 @@
 
 ## 状态
 
-用户已确认入口外观、更新状态，并授权接入真实更新和按内容清除提醒。`supabase/schema_v141.sql` 已应用到生产项目 MC Home（`oxwfnmcwovxnrvagxzdz`），迁移名 `initiation_update_notifications_v141`。生产已有 v119–v140 的迁移历史，本次使用 v141，未重写历史迁移。
+用户已确认入口外观、更新状态，并授权接入真实更新和按内容清除提醒。`supabase/schema_v143.sql` 已应用到生产项目 MC Home（`oxwfnmcwovxnrvagxzdz`），迁移名 `initiation_update_notifications_v141`。原接入时生产已有 v119–v140 的迁移历史，通知 SQL 以 `initiation_update_notifications_v141` 应用。上传期间 PR #363 在 main 新增同名 v141 文件及 v142，因此本 PR 将通知文件重命名为 `schema_v143.sql`，原已应用 SQL 内容完全不变，不重复执行数据库变更。原 SQL 内版本注释保留为历史记录。
 
 生产验证：两个表均开启 RLS；anon / authenticated 无表读取或 RPC 执行权限；五个函数均为 SECURITY INVOKER、固定 search_path；三个来源触发器存在；实际 Data API 私有读取 RPC 成功。Supabase 安全和性能检查均 complete，本次对象无相关 warning。应用后初次检查事件与已读均为 0，未回灌历史状态，未改动订单、付款、身份种类或物流状态。
 
@@ -45,7 +45,7 @@
 
 ## 校验
 
-- `node supabase/tests/initiation-updates-v141.mjs /private/tmp/putopia-initiation-update-sql/node_modules/@electric-sql/pglite/dist/index.js`：55 项内存 PostgreSQL 校验通过，覆盖真实触发器、幂等、旧读竞争、新事件保留、来源版本、事务回滚、不同账户、NPC / 未注册账户、发布者权限、公开版本去重及低权限拒绝。依赖固定为 `@electric-sql/pglite@0.5.8`，只安装在临时目录。
+- `node supabase/tests/initiation-updates-v143.mjs /private/tmp/putopia-initiation-update-sql/node_modules/@electric-sql/pglite/dist/index.js`：55 项内存 PostgreSQL 校验通过，覆盖真实触发器、幂等、旧读竞争、新事件保留、来源版本、事务回滚、不同账户、NPC / 未注册账户、发布者权限、公开版本去重及低权限拒绝。依赖固定为 `@electric-sql/pglite@0.5.8`，只安装在临时目录。
 - Vitest 全部通过，另有纯逻辑测试覆盖校验、紧凑摘要、准确来源版本与连续阅读计时。
 - 应用源码 TypeScript、相关 TSX/TS lint、设计检查（包括新增未跟踪文件）、`git diff --check` 通过。
 - 生产 webpack 编译成功；后续全仓类型检查仍被原有 `outputs/analytics/shopify-checkout-20261125/capture-audit/production-src/` 缺失模块阻挡。全仓 lint 的原有 outputs 错误见首版验收记录；本次相关文件 lint 无错误。
@@ -58,3 +58,5 @@
 2026-12-08：基于 main `b9a257b6` 的独立工作区完成 `npm ci`、`npm run design:check`、完整 `npx tsc --noEmit`、`npm run lint`（0 error，26 条既有 warning）、`npm test`（133 个文件、1196 项测试）、55 项内存 PostgreSQL 校验和 `npm run build`，全部通过。生产构建生成 77 个静态页面；不再受原工作区 outputs 影响，未修改类型或 lint 配置来绕过检查。使用占位构建环境，不携带生产凭据。
 
 真实 InitiationView 的 15 项移动端阅读流程已在该发布分支重新通过，无 pageerror。可复现：`npm run dev -- --port 3105` 后运行 `node scripts/verification/initiation-updates.mjs --base-url http://127.0.0.1:3105 --output docs/design/initiation-entry-20261208/release-verification`。结果位于对应目录。
+
+迁移文件并发重名处理：`schema_v143.sql` 的 SHA-256 为 `2fd62f8ffa61c546f2ade893f107f46944f294d0f39e8111c0515be776ffd5bc`，与此前已应用的通知 SQL 一致。main 的 Explore v141/v142 保留；仅本 PR 的文件归档编号改变。
