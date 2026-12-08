@@ -49,7 +49,10 @@ export function SignalVoteSheet({
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
   const editable = canUseArray && task.canRespond && !task.mySelection && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
-  const rounds = investigation.exploreRules === 2 ? [1, 2, 3] : [...new Set(investigation.days.map(item => item.task.roundNumber ?? item.dayIndex + 1))].slice(-3)
+  const firstRound = investigation.days.find(item => (item.task.roundNumber ?? item.dayIndex + 1) === 1)
+  const firstRoundOptions = firstRound?.task.assets.filter(asset => asset.asset_role === 'option').length ?? 4
+  const rounds = investigation.exploreRules === 2 ? [1, 2, 3].slice(0, firstRoundOptions - 1)
+    : [...new Set(investigation.days.map(item => item.task.roundNumber ?? item.dayIndex + 1))].slice(-3)
   const footer = error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {unknown ? <ArchiveButton variant="primary" fullWidth onClick={() => window.location.reload()}>Reload and check vote</ArchiveButton>

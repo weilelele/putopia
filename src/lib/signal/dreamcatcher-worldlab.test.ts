@@ -50,6 +50,35 @@ describe('Parallax WorldLab worker', () => {
     expect(mock.rpc.mock.calls.filter(([name]) => name === 'prepare_dreamcatcher_worldlab')).toHaveLength(1)
   })
 
+  it('schedules a fresh batch for a single Explore option and does not loop if it happens again', async () => {
+    const exploreInput = { ...input, exploreRules: 2 }
+    const original = buildWorldLabRequest('observatory', exploreInput)
+    const oneOptionBatch = (requestId: string) => {
+      const videoId = 'vid_123456789000'
+      const candidateId = original.targets[0].candidateId
+      const folder = `https://cosmo-o1.oss-cn-hongkong.aliyuncs.com/putopia-explore/PROP-TEST/${videoId}/att_123456789000/`
+      return { batchId, sessionId: `explore-r1-${requestId}`, requestId, status: 'partial', worldId: input.worldId,
+        roundNumber: 1, descriptions: [], batchError: null, candidateIdByVideoId: { [videoId]: candidateId },
+        videos: [{ candidateId, videoId, status: 'done', videoUrl: `${folder}video.mp4`, coverUrl: `${folder}original.png` }],
+      }
+    }
+    mock.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'claim_dreamcatcher_worldlab' ? [{ id: 'observatory', lease: 'lease', input: exploreInput, state: structuredClone(state) }] : true,
+      error: null,
+    }))
+    state = { payload: original, batchId }
+    mock.getBatch.mockResolvedValueOnce(oneOptionBatch(original.requestId))
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'regenerating' }])
+    expect(mock.rpc).toHaveBeenCalledWith('regenerate_dreamcatcher_worldlab', { p_request: 'observatory', p_lease: 'lease', p_batch: batchId })
+
+    const requestId = `${original.requestId}-regenerate-1`
+    state = { payload: { ...original, requestId }, batchId, regeneratedFrom: batchId }
+    mock.getBatch.mockResolvedValueOnce(oneOptionBatch(requestId))
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'needs-attention' }])
+    expect(mock.rpc.mock.calls.filter(([name]) => name === 'regenerate_dreamcatcher_worldlab')).toHaveLength(1)
+    expect(mock.rpc.mock.calls.filter(([name]) => name === 'complete_dreamcatcher_worldlab')).toHaveLength(0)
+  })
+
   it('replays a saved batch-stage retry and only archives validated candidate media', async () => {
     state = { payload, batchId }
     mock.getBatch.mockResolvedValueOnce({ batchId, sessionId, status: 'failed', requestId: payload.requestId,

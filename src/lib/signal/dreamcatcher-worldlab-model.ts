@@ -19,13 +19,15 @@ type Target = { candidateId: string; instruction: string; referenceVideoIds?: st
 export function buildWorldLabRequest(id: string, input: RoundInput, priorAssets: PriorAsset[] = []) {
   const feedback = input.history.find(round => round.roundNumber === input.roundNumber - 1)?.feedback
   const elimination = input.exploreRules === 2
-  const count = elimination ? 5 - input.roundNumber : OPTIONS_PER_ROUND
-  const survivors = feedback?.survivingAssetIds
+  const followingRound = elimination && input.roundNumber > 1
+  const survivors = feedback?.survivingAssetIds ?? []
+  const count = followingRound ? survivors.length : OPTIONS_PER_ROUND
+  if (followingRound && (count < 2 || count > 5 - input.roundNumber)) throw new Error('Explore survivors are incomplete')
   const byVideoId = new Map(priorAssets.map(asset => [asset.assetId, asset.candidateId]))
   const targets = new Map<string, Target>()
   const votes = new Map((feedback?.tiles ?? []).map(tile => [tile.assetId, tile.votes]))
-  const tiles = elimination && input.roundNumber > 1
-    ? (survivors ?? []).map(assetId => ({ assetId, votes: votes.get(assetId) ?? 0 }))
+  const tiles = followingRound
+    ? survivors.map(assetId => ({ assetId, votes: votes.get(assetId) ?? 0 }))
     : [...(feedback?.tiles ?? [])].sort((a, b) => b.votes - a.votes)
   for (const tile of tiles) {
     const candidateId = byVideoId.get(tile.assetId)
@@ -45,7 +47,7 @@ export function buildWorldLabRequest(id: string, input: RoundInput, priorAssets:
     'Explore a distinct place or moment implied by the observation.',
     'Follow a subtle detail in the observation to a visually distinct interpretation.',
   ]
-  if (elimination && input.roundNumber > 1 && targets.size !== count) throw new Error('Explore survivors are incomplete')
+  if (followingRound && targets.size !== count) throw new Error('Explore survivors are incomplete')
   for (const [index, instruction] of directions.entries()) {
     if (targets.size >= count) break
     const candidateId = `round-${input.roundNumber}-candidate-${index + 1}`
@@ -97,7 +99,7 @@ export function assertWorldLabBatch(batch: WorldLabBatch, request: WorldLabReque
   }
 }
 
-export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabRequest, retried: boolean, requireAll = false) {
+export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabRequest, retried: boolean, elimination = false) {
   if (batch.status === 'queued' || batch.status === 'running') return { status: 'poll' } as const
   if (batch.status === 'needs_review') return { status: 'blocked', error: 'WorldLab operator review required' } as const
 
@@ -114,22 +116,21 @@ export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabReques
     }
     done.set(candidateId, { ...video, videoUrl, coverUrl })
   }
-  if (!retried && done.size < request.targets.length) {
+  const openingRound = elimination && request.roundNumber === 1
+  const minimum = elimination && !openingRound ? request.targets.length : 2
+  const acceptableOpeningBatch = openingRound && done.size >= minimum
+  if (!retried && !acceptableOpeningBatch && done.size < request.targets.length) {
     const retryIds = [...new Set(batch.videos.filter(video => video.status === 'failed' && video.retryable
       && !video.waived && WORLDLAB_VIDEO_ID.test(video.videoId)).map(video => video.videoId))].sort()
     if (retryIds.length || batch.batchError?.retryable) {
       return { status: 'retry', videoIds: retryIds.length ? retryIds : undefined } as const
     }
   }
-  if (requireAll && done.size !== request.targets.length) {
-    const code = batch.batchError?.code
-    return { status: 'blocked', error: typeof code === 'string' && /^[A-Z_]+$/.test(code)
-      ? `WorldLab ${code}` : 'Explore is waiting for the full candidate set' } as const
-  }
-  if (done.size < 2) {
+  if (done.size < minimum) {
+    if (openingRound && done.size === 1) return { status: 'regenerate' } as const
     const code = batch.batchError?.code
     const error = typeof code === 'string' && /^[A-Z_]+$/.test(code)
-      ? `WorldLab ${code}` : 'WorldLab returned fewer than two playable candidates'
+      ? `WorldLab ${code}` : `WorldLab returned fewer than ${minimum} playable candidates`
     return { status: 'blocked', error } as const
   }
   return {
