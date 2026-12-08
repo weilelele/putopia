@@ -271,10 +271,14 @@ export function WorldsLiveRoom({
           {activeTab === 'observations' && !loggedIn ? <div className={roomStyles.signIn} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab"><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div> : null}
 
           {activeTab === 'observations' && loggedIn ? <div className={styles.queueList} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab">
-            {rooms.flatMap(room => room.myObservations ?? []).map(job => <button type="button" className={`${styles.queueItem} ${roomStyles.queueLink}`} key={job.id}
-              aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
-              <strong>{job.title}</strong><span className={styles.queueStatus}>{jobStatus(job)} <ChevronRight aria-hidden size={16} /></span>
-            </button>)}
+            {rooms.flatMap(room => room.myObservations ?? []).map(job => (
+              <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
+                aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
+                <span className={roomStyles.queueTitle}>{job.title}</span>
+                <span className={roomStyles.queueMeta}>{jobStatus(job)}</span>
+                <ChevronRight aria-hidden size={14} />
+              </button>
+            ))}
             {!rooms.some(room => room.myObservations?.length) ? <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div> : null}
           </div> : null}
 
