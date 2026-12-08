@@ -161,3 +161,11 @@
 }
 
 .stillTile { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.queueReceipt {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.queueReceipt p {
+  margin: 0;
+}

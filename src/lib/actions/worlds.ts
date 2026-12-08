@@ -9,6 +9,8 @@ import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { readExploreSubmitters } from '@/lib/explore-submitters'
+import { listDreamcatcherRooms } from '@/lib/dreamcatchers'
+import { deviceQueueOrder } from '@/lib/dreamcatcher-queue-policy'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -135,7 +137,11 @@ export async function submitDreamcatcherWorld(payload: {
     if (error.code === 'PGRST202') return { error: 'Observation submission is temporarily unavailable.', data: null }
     return { error: error.code === '23505' ? 'This submission is already recorded. Check My Observations before trying again.' : error.message, data: null }
   }
-  const { data: world } = await admin.from('worlds').select('*').eq('id', worldId).single()
+  const [{ data: world }, { data: staged }, rooms] = await Promise.all([
+    admin.from('worlds').select('*').eq('id', worldId).single(),
+    db.from('explore_replay_queue').select('search_minutes').eq('world_id', worldId).maybeSingle(),
+    listDreamcatcherRooms().catch(() => []),
+  ])
   if (!world) return { error: 'Observation accepted. Refresh to see its progress.', data: null }
   const discovererName = profile.display_name?.trim() || 'Operative'
   revalidatePath('/worlds/live')
@@ -149,7 +155,11 @@ export async function submitDreamcatcherWorld(payload: {
     target_title: name,
     target_href: `/worlds/${encodeURIComponent(world.id)}`,
   })
-  return { error: null, data: world }
+  const queue = deviceQueueOrder(rooms.flatMap(room => room.queue))
+  const ahead = queue.findIndex(job => job.worldId === world.id)
+  const assignedMinutes = staged?.search_minutes
+  const searchMinutes = typeof assignedMinutes === 'number' && assignedMinutes >= 20 && assignedMinutes <= 60 ? assignedMinutes : null
+  return { error: null, data: world, queue: { ahead: ahead < 0 ? null : ahead, searchMinutes } }
 }
 
 /**

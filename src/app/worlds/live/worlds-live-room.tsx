@@ -27,6 +27,7 @@ import styles from '../../live-observation-room.module.css'
 
 type RoomTab = 'dispatch' | 'observations'
 type Detail = { investigationId: string; taskId?: string }
+type SubmissionReceipt = { ahead: number | null; searchMinutes: number | null }
 
 const STATUS_LABEL: Record<DreamcatcherStatus, string> = {
   processing: 'Searching for signal',
@@ -79,6 +80,7 @@ export function WorldsLiveRoom({
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
+  const [submissionReceipt, setSubmissionReceipt] = useState<SubmissionReceipt | null>(null)
   const [observation, setObservation] = useState<ObservationTarget | null>(() => observationId ? { worldId: observationId } : null)
   const [detail, setDetail] = useState<Detail | null>(() => {
     if (observationId) return null
@@ -134,22 +136,30 @@ export function WorldsLiveRoom({
     setSubmissionKey(key)
     startTransition(async () => {
       try {
-      const result = await submitDreamcatcherWorld({
-        submissionKey: key,
-        name: dream.trim().slice(0, 80),
-        description: dream.trim(),
-      })
-      if (result.error) {
-        setStatusMessage(result.error)
-        return
+        const result = await submitDreamcatcherWorld({
+          submissionKey: key,
+          name: dream.trim().slice(0, 80),
+          description: dream.trim(),
+        })
+        if (!result.data) {
+          setStatusMessage(result.error)
+          return
+        }
+        setDream('')
+        setSubmissionReceipt(result.queue)
+        setActiveTab('observations')
+        router.refresh()
+      } catch {
+        setSubmissionUnknown(true)
+        setStatusMessage('Result unconfirmed. Refresh the queue to check your submission before trying again.')
       }
-      setDream('')
-      setSubmitOpen(false)
-      setActiveTab('observations')
-      setStatusMessage('Your proposal is in the search queue.')
-      router.refresh()
-      } catch { setSubmissionUnknown(true); setStatusMessage('Result unconfirmed. Refresh the queue to check your submission before trying again.') }
     })
+  }
+
+  function closeReport() {
+    setSubmitOpen(false)
+    setSubmissionReceipt(null)
+    setStatusMessage('')
   }
 
   const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) ?? null : null
@@ -235,7 +245,6 @@ export function WorldsLiveRoom({
           </div>
           {activeWorld ? <p className={styles.formStatus}>Your next report opens when the final result is published.</p> : null}
           {activeWorld === undefined ? <p className={styles.formStatus}>Observation status is unavailable. Refresh to try again.</p> : null}
-          {statusMessage ? <p aria-live="polite" className={styles.formStatus}>{statusMessage}</p> : null}
         </section>
 
         <section className={roomStyles.queueOverview} aria-label="Device queue">
@@ -293,7 +302,27 @@ export function WorldsLiveRoom({
         <p>Three rounds narrow the signals to one. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p>
       </ArchiveSheet>}
 
-      {submitOpen && canUseArray && activeWorld === null ? <ArchiveSheet open onClose={() => setSubmitOpen(false)} title="Report My Scene" dirty={!submissionUnknown && !!dream.trim()} busy={isPending}><form className={styles.submissionForm} onSubmit={submitDream}><label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label><ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} /><ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>{statusMessage ? <p role="status" className={styles.formStatus}>{statusMessage}</p> : null}{submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>Reload and check queue</ArchiveButton>}</form></ArchiveSheet> : null}
+      {submitOpen && canUseArray && (submissionReceipt || activeWorld === null) ? <ArchiveSheet
+        open onClose={closeReport} title={submissionReceipt ? 'Report received' : 'Report My Scene'}
+        dirty={!submissionReceipt && !submissionUnknown && !!dream.trim()} busy={isPending}
+        footer={submissionReceipt ? <div className="archive-sheet__actions">
+          <ArchiveButton autoFocus variant="primary" onClick={closeReport}>Done</ArchiveButton>
+        </div> : undefined}
+      >
+        {submissionReceipt ? <div role="status" className={roomStyles.queueReceipt}>
+          {submissionReceipt.ahead === null ? <p>Follow your report under Mine.</p>
+            : submissionReceipt.ahead === 0 ? <p>Your report is at the front of the search queue.</p>
+              : <p><strong>{submissionReceipt.ahead}</strong> {submissionReceipt.ahead === 1 ? 'report' : 'reports'} ahead of yours.</p>}
+          {submissionReceipt.searchMinutes !== null ? <p>Once it starts, your search is estimated at <strong>about {Math.round(submissionReceipt.searchMinutes / 5) * 5} minutes</strong>.</p> : null}
+          <p>Each search is allotted 20–60 minutes. Timing depends on when signals come through.</p>
+        </div> : <form className={styles.submissionForm} onSubmit={submitDream}>
+          <label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label>
+          <ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} />
+          <ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>
+          {statusMessage ? <p role="status" className={styles.formStatus}>{statusMessage}</p> : null}
+          {submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>Reload and check queue</ArchiveButton>}
+        </form>}
+      </ArchiveSheet> : null}
 
       {detail && dispatch ? <SignalVoteSheet investigation={dispatch} day={dispatchDay} canUseArray={canUseArray} pendingChoice={pendingChoice}
         onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
