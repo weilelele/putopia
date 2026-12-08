@@ -18,7 +18,7 @@ type Day = PublicInvestigation['days'][number]
 const still = (asset?: Day['task']['assets'][number]) => asset && stillImage(asset.media, asset.processed_url, asset.display_url)
 
 export function SignalVoteSheet({
-  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown, receipt, onRefreshResults,
+  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown, receipt, onRefreshResults, onCheckVote, returnPath = '/worlds',
 }: {
   investigation: PublicInvestigation
   day: Day | undefined
@@ -34,6 +34,8 @@ export function SignalVoteSheet({
   unknown: boolean
   receipt?: SignalVoteReceipt
   onRefreshResults?: () => void
+  onCheckVote?: () => void
+  returnPath?: string
 }) {
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -55,10 +57,8 @@ export function SignalVoteSheet({
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
   const editable = canUseArray && task.canRespond && !result.received && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
-  const firstRound = investigation.days.find(item => (item.task.roundNumber ?? item.dayIndex + 1) === 1)
-  const firstRoundOptions = firstRound?.task.assets.filter(asset => asset.asset_role === 'option').length ?? 4
-  const rounds = investigation.exploreRules === 2 ? [1, 2, 3].slice(0, firstRoundOptions - 1)
-    : [...new Set(investigation.days.map(item => item.task.roundNumber ?? item.dayIndex + 1))].slice(-3)
+  const rounds = [...new Map(investigation.days.map(item => [item.task.roundNumber ?? item.dayIndex + 1, item.task.id])).entries()]
+    .sort(([a], [b]) => a - b)
   const footer = result.received || error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
     {result.received && <p className={styles.receipt} role="status">Vote received</p>}
     {result.received && result.distribution === null && <div className={styles.resultStatus}>
@@ -66,9 +66,9 @@ export function SignalVoteSheet({
       {!busy && onRefreshResults && <ArchiveButton variant="ghost" size="compact" onClick={onRefreshResults}>Refresh vote counts</ArchiveButton>}
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {unknown ? <ArchiveButton variant="primary" fullWidth onClick={() => window.location.reload()}>Reload and check vote</ArchiveButton>
+    {unknown ? <ArchiveButton variant="primary" fullWidth loading={busy} onClick={onCheckVote ?? (() => window.location.reload())}>Check vote</ArchiveButton>
       : editable ? <ArchiveButton variant="primary" fullWidth loading={busy} disabled={!pendingChoice} onClick={onConfirm}>Confirm vote</ArchiveButton>
-      : !result.received && !canUseArray && publicOpen ? <ArchiveLinkButton href={`/login?redirect=${encodeURIComponent(`/worlds?vote=${task.id}`)}`} variant="primary" fullWidth>Log in to vote</ArchiveLinkButton> : null}
+      : !result.received && !canUseArray && publicOpen ? <ArchiveLinkButton href={`/login?redirect=${encodeURIComponent(`${returnPath}?vote=${task.id}`)}`} variant="primary" fullWidth>Log in to vote</ArchiveLinkButton> : null}
   </div> : undefined
 
   return <ArchiveSheet open onClose={onClose} title={investigation.title} busy={busy} footer={footer}>
@@ -78,13 +78,10 @@ export function SignalVoteSheet({
         {onOpenObservation && <ArchiveButton variant="ghost" size="compact" aria-label="Open Observation" aria-haspopup="dialog"
           onClick={onOpenObservation} disabled={busy}>Observation <ChevronRight aria-hidden size={14} /></ArchiveButton>}
       </div>
-      <div className={styles.rounds} aria-label="Explore rounds">
-        {rounds.map(number => {
-          const item = investigation.days.find(value => (value.task.roundNumber ?? value.dayIndex + 1) === number)
-          return <ArchiveButton key={number} variant="ghost" aria-current={number === round ? 'step' : undefined}
-            disabled={!item || busy} onClick={() => item && onRound(item.task.id)}>Round {number}</ArchiveButton>
-        })}
-      </div>
+      {rounds.some(([number]) => number > 1) && <div className={styles.rounds} role="group" aria-label="Explore rounds">
+        {rounds.map(([number, id]) => <ArchiveButton key={number} variant="ghost" aria-current={number === round ? 'step' : undefined}
+          disabled={busy} onClick={() => onRound(id)}>Round {number}</ArchiveButton>)}
+      </div>}
       <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
       <div className={`${styles.preview}${previewVideo ? ` ${styles.previewVideo}` : ''}`} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
         {previewVideo ? <ExploreSignalVideo src={previewVideo} poster={previewImage} label={`Signal ${options.indexOf(preview!) + 1}`} /> : previewImage ? <ExploreSignalStill src={previewImage} treatment="vote" sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}

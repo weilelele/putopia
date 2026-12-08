@@ -44,13 +44,13 @@ export async function getDashboardEvents() {
   const worlds = latestDashboardWorldVotes(dispatch?.openWorlds ?? [], Date.now())
   const covers = await readDashboardCovers(worlds.map(world => world.taskId)).catch(() => {
     errors.push('Event images')
-    return new Map<string, string>()
+    return new Map<string, string[]>()
   })
   const events: DashboardEvent[] = worlds.map(world => ({
     id: `vote-${world.taskId}`, kind: 'Explore vote', title: world.name,
     description: world.round ? `Round ${world.round}` : 'Community voting is open.',
     href: `/worlds?vote=${encodeURIComponent(world.taskId)}`, action: 'View and vote',
-    image: covers.get(world.taskId), endsAt: world.endsAt, openedAt: world.openedAt,
+    images: covers.get(world.taskId), voteTaskId: world.taskId, endsAt: world.endsAt, openedAt: world.openedAt,
   }))
   return { events, awaitingYou: dispatch?.awaitingYou ?? null, errors }
 }

@@ -1,7 +1,7 @@
 import type { Intel } from '@/types/database'
 import { intelStillImage } from './intel-media'
 export type DashboardUpdate = { id: string; occurredAt: string; category: string; title: string; description?: string; image?: string | null; href: string; locked?: boolean; images?: string[]; authorName?: string; authorAvatar?: string | null; entityKey?: string }
-export type DashboardEvent = { id: string; kind: string; title: string; description: string; href: string; action: string; image?: string; endsAt?: string | null; openedAt?: string }
+export type DashboardEvent = { id: string; kind: string; title: string; description: string; href: string; action: string; image?: string; images?: string[]; voteTaskId?: string; endsAt?: string | null; openedAt?: string }
 const UPDATE_CATEGORIES = new Set(['Intel', 'Voyager activated', 'Established world', 'Device update'])
 const UPDATE_CAPS = new Map([['Voyager activated', 2], ['Established world', 3]])
 const VOYAGER_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
