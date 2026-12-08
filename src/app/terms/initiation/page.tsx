@@ -19,7 +19,7 @@ export default function InitiationTermsPage() {
         <section>
           <h2>YOUR INITIATION</h2>
           <p>Voyager Membership is $12 for member access with no physical Packs or Console claim. Initial Voyager Pack is {initiationPriceLabel('initial')} for the same member access and Packs 1–2. Complete Voyager Pack is {initiationPriceLabel('standard')} for the same member access and all four Packs, including the Multiverse Console. Each option is a one-time payment with no recurring membership fee.</p>
-          <p>Voyager access includes Mission Briefings, Parallax Array observation submissions, Classified Intel, member votes and Feed participation. Accepting and carrying out missions requires a Multiverse Console bound to your account. Member access begins once payment is confirmed.</p>
+          <p>Voyager access includes Mission Briefings, Classified Intel, member votes and Feed participation. Accepting and carrying out missions requires a Multiverse Console bound to your account. Member access begins once payment is confirmed.</p>
           <p>Each member occupies one of the 100 S26 seats. Upgrading keeps the same seat. An active $12 Membership payment is credited toward either Pack option, making the additional payment $26 for Initial or $476 for Complete.</p>
           <p>All Initial Pack members, including historical $12 Initial Pack buyers, can add Console + Pack 4 for {initiationPriceLabel('legacy_upgrade')}. Initial plus this upgrade totals $498. Choosing Complete directly totals $488 and saves $10. Historical $12 Initial Pack orders include their original Packs and are distinct from the new $12 Membership. Completed historical payments retain their original amount and terms.</p>
         </section>
