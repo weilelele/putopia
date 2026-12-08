@@ -56,3 +56,20 @@ export function formatTimeLeft(closeAt: string | null | undefined, now: number):
   if (hours >= 1) return `${hours}H LEFT`
   return `${Math.max(1, Math.floor(ms / 60_000))}M LEFT`
 }
+
+
+export type SignalVoteReceipt = { taskId: string; assetId: string }
+
+/** A confirmed write locks submission immediately; counts wait for a server read
+ * which includes that vote, rather than incrementing a potentially stale total. */
+export function signalVoteReceiptState(task: {
+  id: string; mySelection: string | null; distribution: Record<string, number> | null
+}, receipt?: SignalVoteReceipt) {
+  const current = receipt?.taskId === task.id ? receipt : undefined
+  const selectedAssetId = task.mySelection || current?.assetId || null
+  return {
+    received: !!selectedAssetId,
+    selectedAssetId,
+    distribution: current && !task.mySelection ? null : task.distribution,
+  }
+}

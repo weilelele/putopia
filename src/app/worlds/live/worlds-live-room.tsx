@@ -11,6 +11,7 @@ import { useSessionPreference } from '@/lib/use-session-preference'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
+import type { SignalVoteReceipt } from '@/lib/signal-vote'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
@@ -94,6 +95,7 @@ export function WorldsLiveRoom({
   const [statusMessage, setStatusMessage] = useState('')
   const [pendingChoice, setPendingChoice] = useState('')
   const [voteError, setVoteError] = useState('')
+  const [voteReceipts, setVoteReceipts] = useState<Record<string, { receipt: SignalVoteReceipt; investigation: PublicInvestigation }>>({})
   const [isPending, startTransition] = useTransition()
   const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
@@ -163,7 +165,8 @@ export function WorldsLiveRoom({
     setStatusMessage('')
   }
 
-  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) ?? null : null
+  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId)
+    ?? Object.values(voteReceipts).find(item => item.investigation.id === detail.investigationId)?.investigation ?? null : null
   const dispatchDay = dispatch?.days.find(day => day.task.id === detail?.taskId)
     ?? dispatch?.days.findLast(day => !day.task.closed) ?? dispatch?.days.at(-1)
 
@@ -193,16 +196,20 @@ export function WorldsLiveRoom({
   }
 
   function confirmSignal() {
-    if (!canUseArray || !dispatchDay?.task.canRespond || !pendingChoice || isPending || submissionUnknown) return
+    if (!canUseArray || !dispatch || !dispatchDay?.task.canRespond || dispatchDay.task.mySelection || voteReceipts[dispatchDay.task.id] || !pendingChoice || isPending || submissionUnknown) return
+    const taskId = dispatchDay.task.id, assetId = pendingChoice
+    const snapshot = dispatch
+    // Pin the submitted round even if the refresh advances the investigation.
+    setDetail({ investigationId: dispatch.id, taskId })
     setVoteError('')
     startTransition(async () => {
       try {
-      const result = await submitSignalResponse(dispatchDay.task.id, pendingChoice)
+      const result = await submitSignalResponse(taskId, assetId)
       if (!result.ok) {
         setVoteError(result.error ?? 'Could not record this signal.')
         return
       }
-      closeVote()
+      setVoteReceipts(previous => ({ ...previous, [taskId]: { receipt: { taskId, assetId }, investigation: snapshot } }))
       router.refresh()
       } catch { setSubmissionUnknown(true); setVoteError('Result unconfirmed. Refresh the queue to check your signal before trying again.') }
     })
@@ -331,6 +338,7 @@ export function WorldsLiveRoom({
       {detail && dispatch ? <SignalVoteSheet investigation={dispatch} day={dispatchDay} canUseArray={canUseArray} pendingChoice={pendingChoice}
         onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
         onConfirm={confirmSignal} onClose={closeVote}
+        receipt={dispatchDay ? voteReceipts[dispatchDay.task.id]?.receipt : undefined} onRefreshResults={() => startTransition(() => router.refresh())}
         onOpenObservation={dispatch.worldId ? openVoteObservation : undefined}
         busy={isPending} error={voteError} unknown={submissionUnknown} /> : null}
       {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
