@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { FlipWordmark } from '@/components/flip-wordmark'
 import { ArchiveButton } from '@/components/archive-button'
+import NextImage from 'next/image'
+import { ONBOARDING_REEL } from '@/lib/onboarding-video'
 import { BRIEFING_RECEIVE, briefingReceiveOutcome, type BriefingReceiveOutcome } from '@/lib/initiation-briefing'
 import { attachVideo, useScene } from './briefing-kit'
 import { clipReady, prefetchClip } from './briefing-media'
@@ -134,6 +136,8 @@ export function ReceivingScreen({ leaving, videoRef, onPlayable, onReceived }: {
   return <section className={s.receive} data-leaving={leaving || undefined} aria-label="Receiving the briefing" aria-busy={!ready && !issue}>
     <FlipWordmark maxWidth={420} fill={0.88} playbackRate={2} replayable={false} hold={!ready} onPlaybackComplete={markPlayed} />
     {issue && <div className={s.receiveActions}>
+      <NextImage src={ONBOARDING_REEL.poster} alt="Multiverse Console on a workbench, its circular screen showing a forest world"
+        width={900} height={675} className={s.receivePoster} unoptimized loading="eager" />
       <p role="status">{issue === 'blocked' ? 'Tap to play the briefing video.' : issue === 'slow' ? 'The video is still loading.' : 'The video could not start. Please try again.'}</p>
       <ArchiveButton onClick={() => retry.current()}>{issue === 'blocked' ? 'PLAY VIDEO' : 'RETRY VIDEO'}</ArchiveButton>
     </div>}

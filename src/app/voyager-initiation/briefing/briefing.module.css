@@ -85,6 +85,7 @@
 .receive[data-leaving] { opacity: 0; pointer-events: none; }
 .receiveActions { display: grid; justify-items: center; gap: 16px; text-align: center; }
 .receiveActions p { margin: 0; font-size: var(--fs-body); color: var(--color-star); }
+.receivePoster { display: block; width: min(100%, 320px); height: auto; max-height: 24svh; object-fit: contain; }
 
 /* 1 · device */
 .p1 { container-type: size; background: #000; }

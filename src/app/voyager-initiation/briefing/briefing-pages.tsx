@@ -12,6 +12,7 @@ import { briefingSeats, type BriefingRegion } from '@/lib/initiation-briefing'
 import { PARALLAX_ARRAY_EXAMPLES, PARALLAX_ARRAY_ROUNDS, PARALLAX_ARRAY_UNITS, parallaxArrayCaption, parallaxArrayDissolve, parallaxArrayFrame, parallaxArraySignal, parallaxArrayVotes, PARALLAX_ARRAY_VOTE_MARKS, type ParallaxArrayFrame } from '@/lib/parallax-array'
 import type { InitiationPublicMember } from '@/lib/initiation-types'
 import { PACK_ONE_MEDIA } from '../pack-one-media'
+import { ONBOARDING_REEL } from '@/lib/onboarding-video'
 import { BriefingPage, Headline, Kicker, attachVideo, clamp, ease, easeOut, fitCanvas, lerp, releaseVideo, rise, useScene, type PageState } from './briefing-kit'
 import s from './briefing.module.css'
 
@@ -21,7 +22,7 @@ const STAR = '245,245,245'
 
 /* 1 · The device: one film of Console footage, cut and lit by a slow lamp in the edit (see the media README). */
 /** Page 1 opens only once this is downloaded; page 2's clips follow in the background. */
-export const OPENING_FILM = `${MEDIA}/console-film.mp4`
+export const OPENING_FILM = ONBOARDING_REEL.src
 const LONDON_CLIP = `${MEDIA}/london-device.mp4`
 const PRESS_CLIP = `${MEDIA}/console-press.mp4`
 export const FOLLOWING_CLIPS = [LONDON_CLIP, PRESS_CLIP]
@@ -43,7 +44,7 @@ export function DevicePage({ state, film, preparing }: { state: PageState; film:
   })
   return <BriefingPage state={state} className={s.p1} label="The device" preparing={preparing}>
     <div className={s.film} data-briefing-target="media" role="img" aria-label="Under a slow, pulsing light, each time it goes dark the screen cuts to another moment of Multiverse Console footage: a dial tuned from static to a robot reading in a forest, hands holding a real Console tuned into a world, a forest fairy and a starry hillside.">
-      <video ref={film} data-src={OPENING_FILM} poster={`${MEDIA}/console-real.jpg`} muted playsInline loop preload="auto" />
+      <video ref={film} data-src={OPENING_FILM} poster={ONBOARDING_REEL.poster} muted playsInline loop preload="auto" />
     </div>
     <div className={`${s.copy} ${s.p1Copy} ${s.gut}`} data-briefing-target="copy">
       <Kicker text="THE DEVICE" />
