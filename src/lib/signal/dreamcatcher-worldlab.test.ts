@@ -80,9 +80,9 @@ describe('Parallax WorldLab worker', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(bodies.get(url) ?? mp4)))
     mock.upload.mockResolvedValue({ error: null })
     expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'ready' }])
-    expect(mock.upload.mock.calls.map(([path, , options]) => [path, options.contentType]).sort()).toEqual(videos.flatMap(({ videoId, coverExt }) => [
-      [`worldlab/${videoId}/frame.${coverExt}`, `image/${coverExt}`],
-      [`worldlab/${videoId}/video.mp4`, 'video/mp4'],
+    expect(mock.upload.mock.calls.map(([path, data, options]) => [path, data.type, options.contentType]).sort()).toEqual(videos.flatMap(({ videoId, coverExt }) => [
+      [`worldlab/${videoId}/frame.${coverExt}`, `image/${coverExt}`, `image/${coverExt}`],
+      [`worldlab/${videoId}/video.mp4`, 'video/mp4', 'video/mp4'],
     ]).sort())
     const saved = mock.rpc.mock.calls.find(([name]) => name === 'complete_dreamcatcher_worldlab')?.[1]
     expect(saved).toMatchObject({ p_request: 'observatory', p_lease: 'lease', p_result: { sessionId, assets: videos.map((video, order) => ({

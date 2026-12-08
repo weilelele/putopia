@@ -36,5 +36,5 @@ export async function downloadWorldLabMedia({ url, worldId, videoId, kind }: Wor
   if (!data.size || data.size > ARCHIVE_LIMIT) throw new Error('WorldLab media size is invalid')
   const format = mediaFormat(Buffer.from(await data.slice(0, 16).arrayBuffer()), kind)
   if (!format) throw new Error('WorldLab media does not match its format')
-  return { data, ...format }
+  return { data: data.slice(0, data.size, format.contentType), ...format }
 }
