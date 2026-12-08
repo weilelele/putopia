@@ -70,6 +70,6 @@ export function signalVoteReceiptState(task: {
   return {
     received: !!selectedAssetId,
     selectedAssetId,
-    distribution: current && !task.mySelection ? null : task.distribution,
+    distribution: task.mySelection ? task.distribution : null,
   }
 }
