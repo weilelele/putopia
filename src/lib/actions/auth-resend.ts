@@ -3,10 +3,12 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { sendEmail } from '@/lib/email'
 import { findAuthUserByEmail, sendActivationEmail } from '@/lib/activation'
+import { INVALID_EMAIL_MESSAGE, isInvalidEmailError, isValidEmail, normalizeEmail } from '@/lib/email-validation'
 
 export interface ResendResult {
   ok: boolean
   error?: string
+  errorCode?: 'invalid_email'
 }
 
 /**
@@ -15,9 +17,9 @@ export interface ResendResult {
  * An account that has not set its password yet gets a new activation link instead.
  */
 export async function resendAccessLink(email: string): Promise<ResendResult> {
+  const normalised = normalizeEmail(email)
+  if (!isValidEmail(normalised)) return { ok: false, error: INVALID_EMAIL_MESSAGE, errorCode: 'invalid_email' }
   const admin = createAdminClient()
-  const normalised = email.trim().toLowerCase()
-  if (!normalised) return { ok: false, error: 'EMAIL REQUIRED.' }
 
   const authUser = await findAuthUserByEmail(normalised)
   if (!authUser) {
@@ -34,7 +36,7 @@ export async function resendAccessLink(email: string): Promise<ResendResult> {
   if (!(profile as { registered_at: string | null }).registered_at) {
     const initiation = authUser.app_metadata?.signup_source === 'initiation_email_checkout'
     const sent = await sendActivationEmail({ userId: authUser.id, email: normalised, purpose: initiation ? 'initiation' : 'signup', next: initiation ? '/voyager-initiation' : null })
-    return sent.error ? { ok: false, error: sent.error.toUpperCase() } : { ok: true }
+    return sent.error ? { ok: false, error: sent.error.toUpperCase(), errorCode: sent.errorCode } : { ok: true }
   }
 
   // Generate a magic link and send it ourselves. Supabase Admin generateLink()
@@ -50,7 +52,7 @@ export async function resendAccessLink(email: string): Promise<ResendResult> {
     },
   })
 
-  if (error) return { ok: false, error: error.message.toUpperCase() }
+  if (error) return { ok: false, error: error.message.toUpperCase(), ...(isInvalidEmailError(error) ? { errorCode: 'invalid_email' as const } : {}) }
   const actionLink = data.properties?.action_link
   if (!actionLink) return { ok: false, error: 'ACCESS LINK COULD NOT BE GENERATED.' }
 
@@ -66,7 +68,7 @@ export async function resendAccessLink(email: string): Promise<ResendResult> {
       'If you did not request this, you can ignore this message.',
     ].join('\n'),
   })
-  if (send.error) return { ok: false, error: send.error.toUpperCase() }
+  if (send.error) return { ok: false, error: send.error.toUpperCase(), errorCode: send.errorCode }
   return { ok: true }
 }
 

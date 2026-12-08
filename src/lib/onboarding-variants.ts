@@ -17,6 +17,7 @@
 import type { OnboardingVariantRow } from '@/types/database'
 import { DEVICE_REEL } from '@/lib/device-reel'
 import { ONBOARDING_REEL } from '@/lib/onboarding-video'
+import { SEND_ACTIVATION_LINK_LABEL } from '@/lib/email-validation'
 
 export interface OnboardingCopy {
   /* Headlines, by question position in the live flow:
@@ -53,7 +54,7 @@ export const FALLBACK_COPY: OnboardingCopy = {
   affirmLine1:   "Yes, it's you.",
   affirmLine2:   "You are the Voyager we've been looking for.",
   ctaInvitation: 'Leave your email below to apply for your seat in our collective and secure your Multiverse Console.',
-  ctaLabel:      'CONFIRM MY VOYAGER IDENTITY',
+  ctaLabel:      SEND_ACTIVATION_LINK_LABEL,
   videoQ1:       ONBOARDING_REEL.src,
   videoQ2:       '',   // blank = continue the previous step's video
   videoCta:      '',
