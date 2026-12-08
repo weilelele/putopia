@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "right edge flush",
+    "bottom flush with actual tab height",
+    "20-degree left edge",
+    "normal state",
+    "package update preview",
+    "initiation update preview",
+    "clear preview on viewed",
+    "320px phone",
+    "enlarged tab bar",
+    "200% text",
+    "desktop flush",
+    "landscape flush",
+    "inset keyboard focus"
+  ],
+  "errors": []
+}

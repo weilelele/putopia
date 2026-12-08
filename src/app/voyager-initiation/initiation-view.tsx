@@ -6,6 +6,7 @@ import { PARALLAX_ARRAY } from '@/lib/parallax-array'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, CircleAlert } from 'lucide-react'
 import SmartImage from '@/components/smart-image'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
@@ -28,6 +29,9 @@ import { useInitiationAnalytics } from './use-initiation-analytics'
 import { initiationNextStep } from '@/lib/initiation-analytics'
 import { initiationCheckoutProvider, requestInitiationCheckout, type InitiationCheckoutInput, type InitiationCheckoutResult } from '@/lib/initiation-checkout-request'
 import { initiationPackProgress } from '@/lib/initiation-pack-progress'
+import type { InitiationUpdate } from '@/lib/initiation-updates'
+import { InitiationUpdateNotice, type InitiationReadAction } from '@/components/initiation-update-notice'
+import { useInitiationUpdates } from '@/components/initiation-updates-provider'
 import { INITIATION_DISPATCH_LABELS, INITIATION_DISPATCH_SUMMARY } from '@/lib/initiation-shipping'
 import { checkShopifyBundlePilotPayment } from '@/lib/actions/shopify-bundle-pilot'
 import { InitiationBriefing } from './briefing/initiation-briefing'
@@ -101,6 +105,8 @@ function BundleImages({ bundle }: { bundle: MembershipTarget }) {
 }
 
 export type InitiationViewProps = {
+  updates?: InitiationUpdate[]
+  onUpdateViewed?: InitiationReadAction
   initialBundle?: MembershipTarget
   membershipEnabled?: boolean
   members?: InitiationPublicMember[]
@@ -124,7 +130,10 @@ export type InitiationViewProps = {
   membershipPreview?: MembershipPreview
 }
 
-export function InitiationView({ initialBundle = 'initial', snapshot, members = [], deviceSource = null, checkoutCanceled = false, startCheckout = requestInitiationCheckout, quizServices, signInServices, startEmailCheckout, paymentPlacement = 'bottom', analyticsEnvironment = 'unknown', regions = [], briefingParam, pilotCheckout, guestPilotUrl, pilotShipmentSync, membershipPreview, membershipEnabled = false }: InitiationViewProps) {
+export function InitiationView({ updates = [], onUpdateViewed, initialBundle = 'initial', snapshot, members = [], deviceSource = null, checkoutCanceled = false, startCheckout = requestInitiationCheckout, quizServices, signInServices, startEmailCheckout, paymentPlacement = 'bottom', analyticsEnvironment = 'unknown', regions = [], briefingParam, pilotCheckout, guestPilotUrl, pilotShipmentSync, membershipPreview, membershipEnabled = false }: InitiationViewProps) {
+  const router = useRouter()
+  const pendingUpdates = useInitiationUpdates()
+  const refreshedFor = useRef('')
   const faqGroups = membershipPreview || membershipEnabled ? MEMBERSHIP_FAQ_GROUPS : INITIATION_FAQ_GROUPS
   const storedSource = useSyncExternalStore(subscribeToSource, readDeviceSource, emptyDeviceSource)
   const source = deviceSourcePath(deviceSource) ?? storedSource
@@ -167,6 +176,18 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
   const briefingAuto = !membershipPreview && !pilotCheckout && !guestPilotUrl && storedBriefing !== 'server' && storedBriefing !== 'unavailable'
     && shouldAutoOpenBriefing({ status, paymentStatus: snapshot.paymentStatus, checkoutCanceled, stored: storedBriefing || null })
   const briefingOpen = briefing === 'replay' || briefing === 'link' || (briefing === 'idle' && briefingAuto)
+  const updatesBlocked = dialog !== null || shipmentPosition !== null || briefingOpen || signInOpen
+  const missingUpdates = pendingUpdates.filter(update => !updates.some(rendered => rendered.id === update.id)).map(update => update.id).join(',')
+  useEffect(() => {
+    // A cached route or an open page must acquire the new source revision before
+    // displaying and acknowledging it. Refresh at most once for each event set.
+    if (!missingUpdates || !snapshot.userId || status === 'unknown' || updatesBlocked || busy || analyticsEnvironment === 'fixture' || refreshedFor.current === missingUpdates) return
+    refreshedFor.current = missingUpdates
+    router.refresh()
+  }, [missingUpdates, snapshot.userId, status, updatesBlocked, busy, analyticsEnvironment, router])
+  const updateNotices = (section: InitiationUpdate['section'], onOrange = false) => snapshot.userId && onUpdateViewed
+    ? updates.filter(update => update.section === section).map(update => <InitiationUpdateNotice key={update.id} update={update} userId={snapshot.userId!} blocked={updatesBlocked} onViewed={onUpdateViewed} onOrange={onOrange} />) : null
+  const packsVisible = membershipPreview?.ownership !== 'membership' && (status !== 'membership' || shipments.length > 0) && (!granted || shipments.length > 0)
   const fullyClaimed = availability.initiated !== null && availability.initiated >= availability.capacity
   const soldOut = !snapshot.ownsSeat && !snapshot.hasCheckoutReservation && (fullyClaimed || (!!snapshot.userId && availability.remaining === 0))
   const { priceRef, capture: captureAnalytics, getContext: analyticsContext } = useInitiationAnalytics({ kind, userId: snapshot.userId,
@@ -380,11 +401,16 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
           {briefingAudience(status) && <button type="button" className={styles.textLink} aria-haspopup="dialog" onClick={() => setBriefing('replay')}>Watch the briefing <ArrowRight size={18} aria-hidden /></button>}
         </div>
         {memberView && !membershipPreview ? memberSummary : paymentAtBottom ? seatSummary : joinPanel}
+        {updateNotices('intro')}
       </header>
+
+      {!packsVisible && updates.some(update => update.section !== 'intro') && <section aria-label="Initiation updates">
+        {(['pack_1', 'pack_2', 'pack_3', 'pack_4'] as const).map(section => updateNotices(section))}
+      </section>}
 
       <section aria-label={paymentAtBottom ? undefined : 'Voyager benefits'} aria-labelledby={paymentAtBottom ? 'voyager-benefits-title' : undefined}>
       {paymentAtBottom && <h2 id="voyager-benefits-title" className={styles.benefitsTitle}>{memberView ? 'Your Voyager packs.' : <>Your life as<br />a Voyager.</>}</h2>}
-      {membershipPreview?.ownership !== 'membership' && (status !== 'membership' || shipments.length > 0) && (!granted || shipments.length > 0) && <section className={styles.section} aria-labelledby="packs-title">
+      {packsVisible && <section className={styles.section} aria-labelledby="packs-title">
         <div className={styles.sectionHeading}><BenefitHeading id="packs-title">{paymentAtBottom && <span className={styles.chapter}>01</span>}{paymentAtBottom ? 'Physical Voyager Packs' : 'Voyager Packs'}</BenefitHeading></div>
         <ol className={styles.packs}>
           {packs.map((pack, index) => {
@@ -400,6 +426,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
                 {(memberView || shipment) && (shipment && (shipment.trackingUrl || shipment.trackingNumber)
                   ? <button type="button" className={styles.shipmentLink} onClick={() => setShipmentPosition(index + 1)} aria-label={`${state.label}, view shipping details for Package ${index + 1}`} aria-haspopup="dialog"><span>{state.label}</span><ArrowRight size={18} aria-hidden /></button>
                   : <p className={styles.shipmentStatus}>{state.label}</p>)}
+                {updateNotices(`pack_${index + 1}` as InitiationUpdate['section'], index === 2)}
                 {state.awaitingActivation && <a className={styles.textLink} href="#activate-packs">Activate with upgrade <ArrowRight size={18} aria-hidden /></a>}
               </div>
               {pack.featured && <>

@@ -6,6 +6,7 @@ export const INITIATION_DISPATCH_LABELS = ['December 2026', 'December 2026', 'Ja
 export const INITIATION_DISPATCH_SUMMARY = 'Packages 1–2: December 2026; Package 3: January 2027; Package 4: February 2027.'
 
 export interface InitiationShipmentRow {
+  notification_revision?: string | null
   id: string
   position: number
   title: string
@@ -33,6 +34,7 @@ export function initiationTracking(value: string | null) {
 export function initiationShipment(row: InitiationShipmentRow): InitiationShipment {
   const tracking = initiationTracking(row.tracking_url)
   return {
+    notificationRevision: row.notification_revision ?? null,
     id: row.id, position: row.position, title: row.title,
     scheduledMonth: INITIATION_DISPATCH_MONTHS[row.position - 1] ?? row.scheduled_month,
     status: row.status, trackingUrl: tracking.url,

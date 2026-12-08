@@ -113,6 +113,16 @@
   font-weight: 700;
 }
 
+.initiationCopy .initiationRole {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+.initiationRole b { padding: 3px 5px; color: var(--color-star); background: var(--color-deep); font-weight: 700; }
+
 .initiation > svg {
   position: relative;
   flex-shrink: 0;
@@ -221,4 +231,16 @@
   .initiation > svg { transition: none; }
   .initiation:hover > svg,
   .initiation:active > svg { transform: none; }
+}
+
+/* A brief directional cue on arrival, then the original button stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  .initiation > svg {
+    animation: initiation-cue 700ms ease-in-out 600ms 2;
+  }
+}
+
+@keyframes initiation-cue {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
 }
