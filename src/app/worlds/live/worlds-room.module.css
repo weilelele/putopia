@@ -37,10 +37,6 @@
   font-weight: 400;
 }
 
-.scrollPage .queueLink { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }
-.queueLink strong { overflow-wrap: anywhere; }
-.queueLink > span:last-child { display: flex; align-items: center; gap: var(--s-2); color: var(--color-star-dim); }
-
 .chat { padding: var(--s-4); }
 .composer { display: grid; gap: var(--s-3); }
 .composer label, .chatToolbar, .chatNote, .composerFooter, .messageHeader time {
@@ -117,8 +113,25 @@
 }
 .queueSummary::-webkit-details-marker { display: none; }
 .queueSummary:focus-visible { outline: 2px solid var(--color-nucleus); outline-offset: 2px; }
+.observationRow {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%) 14px;
+  padding-inline: var(--s-4);
+  border: 0;
+  border-bottom: 1px solid var(--bd-faint);
+  background: transparent;
+  color: var(--color-star-dim);
+  font-family: inherit;
+  text-align: start;
+}
+.observationRow:focus-visible { outline-offset: -2px; }
 .queueTitle { overflow-wrap: anywhere; color: var(--color-star); font-size: var(--fs-compact); }
 .queueMeta { color: var(--color-star-dim); overflow-wrap: anywhere; text-align: end; }
+@media (max-width: 359px) {
+  .observationRow { grid-template-columns: minmax(0, 1fr) 14px; row-gap: var(--s-1); }
+  .observationRow .queueMeta { grid-column: 1; text-align: start; }
+  .observationRow > svg { grid-column: 2; grid-row: 1 / span 2; }
+}
 .queueMeta[data-active='true'] { color: var(--color-nucleus-2); }
 .queueEntry[open] .queueSummary > svg { transform: rotate(90deg); }
 .queueDetail { padding-bottom: var(--s-3); }
