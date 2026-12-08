@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from './supabase/server'
-import { getRegisteredParallaxViewer } from './parallax-access'
+import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from './parallax-access'
 import type { RoundViewer } from './dreamcatcher-round-model'
 import { dashboardDispatch, latestDispatchRounds, type DispatchTask, type DispatchThread, type DispatchWorld, type DispatchRound } from './dashboard-dispatch-model'
 
@@ -20,7 +20,7 @@ export async function readDashboardDispatch(viewerInput: RoundViewer | Promise<R
   const db = createAdminClient() as SupabaseClient
   // Independent datasets start together. No owner profiles, assets, distributions
   // or personal world library are needed to decide whether an event is open.
-  const [tasks, threads, rounds, { viewer, responses }, roundViewer] = await Promise.all([
+  const [tasks, threads, allRounds, { viewer, responses }, roundViewer, staged] = await Promise.all([
     readRows<DispatchTask>((from, to) => db.from('signal_tasks')
       .select('id,thread_id,day_index,published_at,dreamcatcher_round_id').eq('is_published', true)
       .not('thread_id', 'is', null).order('id').range(from, to)),
@@ -33,7 +33,9 @@ export async function readDashboardDispatch(viewerInput: RoundViewer | Promise<R
         .select('task_id').eq('user_id', viewer.id).order('id').range(from, to)) : [],
     })),
     getRegisteredParallaxViewer(),
+    getPendingReplayWorldIds(),
   ])
+  const rounds = allRounds.filter(round => !staged.has(round.world_id))
   const worldIds = [...new Set([...threads.flatMap(thread => thread.world_id ? [thread.world_id] : []), ...rounds.map(round => round.world_id)])]
   const roundIds = latestDispatchRounds(rounds, tasks).filter(round => ['voting_open', 'awaiting_initiator_feedback'].includes(round.status)).flatMap(round => round.task_id ? [round.task_id] : [])
   // Bound query URLs, and paginate large response sets rather than silently
@@ -50,5 +52,5 @@ export async function readDashboardDispatch(viewerInput: RoundViewer | Promise<R
         .select('task_id').in('task_id', roundIds.slice(start, start + 100)).order('id').range(from, to)))
     } })(),
   ])
-  return dashboardDispatch({ tasks, threads, rounds, worlds, responded: responses.map(response => response.task_id), roundResponses, viewer, roundViewer, now: Date.now() })
+  return dashboardDispatch({ tasks, threads: threads.filter(thread => !thread.world_id || !staged.has(thread.world_id)), rounds, worlds, responded: responses.map(response => response.task_id), roundResponses, viewer, roundViewer, now: Date.now() })
 }

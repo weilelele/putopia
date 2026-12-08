@@ -11,7 +11,7 @@ import { useSessionPreference } from '@/lib/use-session-preference'
 
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
-import Image from 'next/image'
+import { ExploreSignalStill } from '@/components/explore-signal-still'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -71,14 +71,12 @@ export function WorldsLiveRoom({
   voteTaskId?: string
 }) {
   const router = useRouter()
-  const [selectedSlug, setSelectedSlug] = useSessionPreference('mc:view:worlds:room', rooms[0]?.slug ?? '')
   const [savedTab, setActiveTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
   // Older sessions may still hold the removed Queue or Chat tabs.
   const activeTab = ['dispatch', 'observations'].includes(savedTab) ? savedTab : 'dispatch'
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
-  const [targetSlug, setTargetSlug] = useState(reportSlug)
   const [detail, setDetail] = useState<Detail | null>(() => {
     const item = investigations.find(inv => inv.days.some(day => day.task.id === voteTaskId))
     return item ? { investigationId: item.id, taskId: voteTaskId } : null
@@ -90,10 +88,11 @@ export function WorldsLiveRoom({
   const [pendingChoice, setPendingChoice] = useState('')
   const [voteError, setVoteError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const selected = rooms.find((room) => room.slug === (targetSlug ?? selectedSlug)) ?? rooms[0]
+  const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
   const orderedQueue = deviceQueueOrder(rooms.flatMap(room => room.queue))
-  const currentJob = orderedQueue.find((job) => job.roundStatus === 'processing' || (!job.roundStatus && job.status === 'processing'))
+  const currentJob = orderedQueue.find(job => job.roundStatus === 'processing' || (job.sharedQueue && job.roundStatus === 'awaiting_assets') || (!job.roundStatus && job.status === 'processing'))
+    ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
   const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased).toSorted((a, b) => {
@@ -119,14 +118,6 @@ export function WorldsLiveRoom({
       <section className={styles.sectionPanel}><div className={styles.emptyRoom}>NO PARALLAX ARRAYS PUBLISHED<br />Please check back later. Existing worlds remain in the archive.</div></section>
     </main>
   )
-
-  function chooseRoom(slug: string) {
-    setTargetSlug(undefined)
-    setSelectedSlug(slug)
-    setActiveTab('dispatch')
-    setQueueExpanded(false)
-    setStatusMessage('')
-  }
 
   function submitDream(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -187,12 +178,6 @@ export function WorldsLiveRoom({
 
       <RootBrandHeader />
       <WorldsSectionTabs active="explore" />
-      <nav className={`${styles.objectNav} ${roomStyles.navigation}`} aria-label="Parallax Array locations">
-        <ArchiveTabs mode="filter" ariaLabel="Parallax Array location" activeId={selected.slug}
-          items={rooms.map(room=>({id:room.slug,label:room.city.toUpperCase()}))} onChange={chooseRoom} />
-
-      </nav>
-
       <div className={styles.workspace}><div className={styles.workspaceMedia}>
       <section className={`${styles.liveFrame} ${playerStyles.frame}`} aria-label={`${selected.city} Parallax Array state video`}>
         <div className={styles.liveImage}>
@@ -211,7 +196,7 @@ export function WorldsLiveRoom({
       </div><div className={`${styles.desktopSplit} ${styles.workspaceDetails}`}>
         <section className={`${styles.sectionPanel} ${roomStyles.devicePanel}`} aria-labelledby="device-status">
           <header className={styles.queueHeader}>
-            <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{STATUS_LABEL[selected.status]}</h2></div>
+            <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{selected.awaitingWorldLab ? 'WAITING FOR SIGNALS' : STATUS_LABEL[selected.status]}</h2></div>
             <strong className={styles.queueCount}>{selected.code}</strong>
           </header>
           <p className={roomStyles.deviceSummary}>
@@ -231,13 +216,13 @@ export function WorldsLiveRoom({
         <section className={`${styles.sectionPanel} ${roomStyles.queueOverview}`} aria-label="Device queue">
           <div className={roomStyles.queueHeading}><h2>SEARCH QUEUE{orderedQueue.length ? ` · ${orderedQueue.length}` : ''}</h2>{!orderedQueue.length ? <span>No observations waiting</span> : null}</div>
           <div id="device-queue-items">
-            {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map(job => <details className={roomStyles.queueEntry} key={`${selected.id}-${job.id}`}>
+            {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map((job, index) => <details className={roomStyles.queueEntry} key={`${selected.id}-${job.id}`}>
               <summary className={roomStyles.queueSummary}>
                 <span className={roomStyles.queueTitle}>{job.title}</span>
-                <span className={roomStyles.queueMeta}>Round {job.roundNumber} · {job.roundStatus === 'processing' || (!job.roundStatus && job.status === 'processing') ? 'Searching' : 'Waiting'}{job.searchMinutes ? ` · ${job.searchMinutes} min` : ''}</span>
+                <span className={roomStyles.queueMeta}>Round {job.roundNumber} · {job.roundStatus === 'processing' || (!job.roundStatus && job.status === 'processing') ? 'Searching' : index === 0 && selected.awaitingWorldLab ? 'Awaiting WorldLab' : 'Waiting'}{job.searchMinutes ? ` · ${job.searchMinutes} min` : ''}</span>
                 <ChevronRight aria-hidden size={14} />
               </summary>
-              <div className={roomStyles.queueDetail}><p>{job.description || job.title}</p><p>Submitted by {job.submitter}</p><Link href={`/worlds/${encodeURIComponent(job.worldId)}`} prefetch={false}>Open observation <ChevronRight aria-hidden size={14} /></Link></div>
+              <div className={roomStyles.queueDetail}>{job.description && <p>{job.description}</p>}{job.submitter && <p>Submitted by {job.submitter}</p>}<Link href={`/worlds/${encodeURIComponent(job.worldId)}`} prefetch={false}>Open observation <ChevronRight aria-hidden size={14} /></Link></div>
             </details>)}
           </div>
           {orderedQueue.length > 3 ? <ArchiveButton variant="ghost" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => setQueueExpanded(value => !value)}>{queueExpanded ? 'SHOW LESS' : `SHOW ALL ${orderedQueue.length}`}</ArchiveButton> : null}
@@ -254,7 +239,7 @@ export function WorldsLiveRoom({
             {roomInvestigations.map((investigation) => {
               const day = investigation.days.findLast((item) => !item.task.closed) ?? investigation.days.at(-1)
               const options = day?.task.assets.filter((asset) => asset.asset_role === 'option') ?? []
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button"><span className={styles.dispatchMosaic}>{options.slice(0, 4).map((asset) => asset.display_url || asset.processed_url ? <Image alt="" height={80} key={asset.id} src={asset.display_url ?? asset.processed_url!} width={80} unoptimized /> : null)}</span><span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={investigation.discovererName || 'Unknown creator'} avatar={investigation.discovererAvatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span><ChevronRight aria-hidden size={18} /></ArchiveButton>
+              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button"><span className={styles.dispatchMosaic}>{options.slice(0, 4).map((asset) => asset.display_url || (asset.media === 'image' && asset.processed_url) ? <span className={roomStyles.stillTile} key={asset.id}><ExploreSignalStill src={asset.display_url ?? asset.processed_url!} sizes="80px" /></span> : null)}</span><span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={investigation.discovererName || 'Unknown creator'} avatar={investigation.discovererAvatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span><ChevronRight aria-hidden size={18} /></ArchiveButton>
             })}
             {!roomInvestigations.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
           </div> : null}
@@ -271,7 +256,7 @@ export function WorldsLiveRoom({
 
 
       </div>
-      {infoOpen ? <ArchiveSheet open onClose={() => setInfoOpen(false)} title="How the Parallax Array works" dirty={false} busy={false}><div className={styles.dialogBody}><p>The Parallax Array receives signals from worlds adjacent to ours. Your observations help bring them into focus.</p><p>Explore sends one proposal at a time through the shared search queue. Each search is assigned 10 to 30 minutes. The vote opens when the search ends and all candidates are ready.</p><p>The proposal leaves the queue while the 24-hour vote is open. A vote eliminates one candidate and sends the survivors back to search. If nobody votes, we email the author and pause the proposal until they choose.</p><p>Explore narrows four candidates to one over three rounds. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p></div></ArchiveSheet> : null}
+      {infoOpen ? <ArchiveSheet open onClose={() => setInfoOpen(false)} title="How the Parallax Array works" dirty={false} busy={false}><div className={styles.dialogBody}><p>The Parallax Array receives signals from worlds adjacent to ours. Your observations help bring them into focus.</p><p>Explore sends one proposal at a time through the shared search queue. Each search is assigned 10 to 30 minutes. The vote opens when the search ends and all candidates are ready.</p><p>The next search starts when the current proposal’s signals are ready and its 24-hour vote opens. A vote eliminates one candidate and sends the survivors back to search. If nobody votes, we email the author and pause the proposal until they choose.</p><p>Explore narrows four candidates to one over three rounds. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p></div></ArchiveSheet> : null}
 
       {submitOpen && canUseArray && activeWorld === null ? <ArchiveSheet open onClose={() => setSubmitOpen(false)} title="Report My Scene" dirty={!submissionUnknown && !!dream.trim()} busy={isPending}><form className={styles.submissionForm} onSubmit={submitDream}><label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label><ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} /><ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>{statusMessage ? <p role="status" className={styles.formStatus}>{statusMessage}</p> : null}{submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>Reload and check queue</ArchiveButton>}</form></ArchiveSheet> : null}
 

@@ -6,7 +6,7 @@ import type { WorldInsert, WorldUpdate, WorldFinalAsset, WorldFinalMedia } from 
 import { rollScanUntil } from '@/lib/signal/scan'
 import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
-import { getRegisteredParallaxViewer } from '@/lib/parallax-access'
+import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -477,6 +477,7 @@ export async function deleteWorld(id: string) {
 
 /** Safe round status for world history. Never returns unpublished asset URLs. */
 export async function getDreamcatcherProgress(worldId: string) {
+  if ((await getPendingReplayWorldIds()).has(worldId)) return { roundNumber: 1, status: 'waiting_capacity', generationStatus: undefined }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
   const { data: round, error } = await admin.from('dreamcatcher_rounds')

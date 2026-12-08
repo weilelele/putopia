@@ -35,12 +35,12 @@ export default async function ConsolePage({ searchParams }: {
   return (
     <ConsoleClient key={`${initial.viewerId ?? 'guest'}:${initial.voyager?.role ?? 'guest'}`}
       initial={initial} overview={overview} updates={updates} events={events}>
-      <Suspense fallback={null}>
-        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} viewer={viewer} />
-      </Suspense>
       <MissionBoard key={`${edition.startsAt}:${initialMission ?? ''}`}
         edition={{ ...edition, missions: edition.missions.map(forViewer) }} signedIn={!!initial.viewerId}
         initialMission={initialMission} archivedMission={archivedMission ? forViewer(archivedMission) : undefined} />
+      <Suspense fallback={null}>
+        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} viewer={viewer} />
+      </Suspense>
     </ConsoleClient>
   )
 }

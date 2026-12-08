@@ -2,6 +2,7 @@ import 'server-only'
 import { createAdminClient } from '@/lib/supabase/server'
 import { roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
 import type { PublicInvestigation, PublicSignalAsset } from '@/lib/actions/signal-tasks'
+import { getPendingReplayWorldIds } from './parallax-access'
 
 // The additive migration is not represented in the generated database types yet.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,9 +55,10 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
     return query
   })
   if (!rounds.length) return []
+  const staged = await getPendingReplayWorldIds()
   const latestCycle = new Map<string, number>()
   for (const round of rounds) latestCycle.set(round.world_id, Math.max(latestCycle.get(round.world_id) ?? 1, round.explore_cycle ?? 1))
-  const publishedRounds = rounds.filter(round => round.task_id && round.opened_at && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
+  const publishedRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
   const investigations = new Map<string, PublicInvestigation>()
   const now = Date.now()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.

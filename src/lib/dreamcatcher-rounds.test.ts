@@ -14,15 +14,18 @@ const records = {
   signal_tasks: [{id:'task',thread_id:'thread',prompt:'Choose a signal'}],
   signal_task_assets: [{id:'asset',task_id:'task',media:'image',processed_url:'https://example.com/image.webp',display_url:null,asset_role:'option',display_order:0}],
   signal_responses: [] as {task_id:string;user_id:string;selected_asset_id:string}[],
+  explore_replay_queue: [] as {world_id:string}[],
 }
-function mockClient(responses: typeof records.signal_responses = []) {
+function mockClient(responses: typeof records.signal_responses = [], staged: typeof records.explore_replay_queue = []) {
   const calls: string[] = []
   state.client = createClient('https://database.invalid', 'test-only', {
     auth: { persistSession:false,autoRefreshToken:false },
     global: { fetch: async (input) => {
       const url=new URL(String(input)); const table=url.pathname.split('/').at(-1) as keyof typeof records
       calls.push(table)
-      const rows=table==='signal_responses'?responses:records[table]
+      let rows = records[table]
+      if (table === 'signal_responses') rows = responses
+      if (table === 'explore_replay_queue') rows = staged
       const offset=Number(url.searchParams.get('offset')??0)
       const limit=Number(url.searchParams.get('limit')??500)
       return new Response(JSON.stringify(rows.slice(offset,offset+limit)),{status:200,headers:{'content-type':'application/json'}})
@@ -32,6 +35,10 @@ function mockClient(responses: typeof records.signal_responses = []) {
 }
 beforeEach(()=>mockClient())
 describe('public round feed boundaries',()=>{
+  it('hides an old ballot while its proposal waits to be replayed', async () => {
+    mockClient([], [{world_id:'world'}])
+    expect(await getRoundInvestigations({id:'owner',role:'applicant'},'world',true)).toEqual([])
+  })
   it('removes zero-response rounds from everyone except the original submitter',async()=>{
     expect(await getRoundInvestigations(null)).toEqual([])
     expect(await getRoundInvestigations({id:'admin',role:'architect'})).toEqual([])

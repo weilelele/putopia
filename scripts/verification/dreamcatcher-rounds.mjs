@@ -361,4 +361,46 @@ assert.equal((await one('select count(*)::int n from dreamcatcher_rounds where w
 assert.equal((await one('select url from world_final_assets where world_id=$1', [legacyRecoveryWorld])).url, 'https://example.com/archive-3-0.mp4')
 assert.equal((await one('select lifecycle_state from worlds where id=$1', [legacyRecoveryWorld])).lifecycle_state, 'stable')
 console.log('PASS: Explore replay retains archive protection, shared search queue, 4 → 3 → 2 candidate sets, 24h voting, zero-vote pause and notification, original-author resume, and one confirmed winner')
+
+await db.exec(`create table auth.users(id uuid primary key,is_anonymous boolean default false);
+  insert into auth.users select id,false from voyager_profiles;
+  update worlds set is_test=true;
+  update dreamcatcher_rounds set status='cancelled' where status not in ('settled','cancelled');
+  update dreamcatcher_jobs set status='withdrawn' where status<>'completed';
+  update dreamcatcher_generation_requests set available_at='infinity';
+  insert into dreamcatchers(slug,code,name,city,country,location,time_zone) values
+   ('bay-area-01','BAY','Bay Area','Bay Area','US','Bay Area','UTC') on conflict(slug) do update set status='idle';`)
+const oldest = (await one("select create_observation_world($1,'First original','First original','A station just beyond the fog','Voyager','#080c20','#080c20',null,null) id", [applicant])).id
+const nextOld = (await one("select create_observation_world($1,'Second original','Second original','An empty blue pier under the moon','Voyager','#080c20','#080c20',null,null) id", [registeredVoter])).id
+await db.query("update worlds set is_test=false,submitted_at=now()-interval '2 days' where id=$1", [oldest])
+await db.query("update worlds set is_test=false,submitted_at=now()-interval '1 day' where id=$1", [nextOld])
+await db.query("update worlds set is_test=false where id=$1", [entryId])
+await db.exec(await readFile('supabase/schema_v134.sql','utf8'))
+assert.equal((await one('select stage_explore_replay_queue(now()) n')).n, 2)
+assert.equal((await one('select stage_explore_replay_queue(now()) n')).n, 0)
+assert.deepEqual((await db.query('select world_id from explore_replay_queue order by submitted_at')).rows.map(r=>r.world_id), [oldest,nextOld])
+assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [oldest]), undefined, 'Pre-staging does not admit or generate')
+await db.exec(await readFile('supabase/schema_v135.sql','utf8'))
+assert.equal((await one("select is_public from dreamcatchers where slug='london-01'")).is_public, false)
+await db.exec('select advance_dreamcatcher_rounds()')
+const head = await one('select r.*,d.slug from dreamcatcher_rounds r join dreamcatchers d on d.id=r.dreamcatcher_id where r.world_id=$1', [oldest])
+assert.equal(head.slug,'bay-area-01')
+assert.equal(head.status,'processing')
+assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [nextOld]), undefined)
+await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '2 days' where id=$1", [head.id])
+await db.exec('select advance_dreamcatcher_rounds();select advance_dreamcatcher_rounds();')
+assert.equal((await one('select status from dreamcatcher_rounds where id=$1',[head.id])).status, 'awaiting_assets')
+assert.equal((await one('select admitted_at from explore_replay_queue where world_id=$1',[nextOld])).admitted_at,null, 'Elapsed timer does not skip missing WorldLab signals')
+const hq = await one('select * from claim_dreamcatcher_worldlab(1)')
+const hTargets = Array.from({length:4},(_,i)=>({candidateId:`queued-${i}`}))
+const hPayload = {requestId:`putopia-dreamcatcher-${hq.id}`,worldId:oldest,roundNumber:1,targets:hTargets}
+const hBatchId = 'bat_500000000000'
+await db.query('select prepare_dreamcatcher_worldlab($1,$2,$3)',[hq.id,hq.lease,hPayload])
+await db.query('select save_dreamcatcher_worldlab($1,$2,$3,null,null,null)',[hq.id,hq.lease,{batchId:hBatchId}])
+const hAssets = hTargets.map(({candidateId},order)=>({assetId:`vid_50000000000${order}`,candidateId,media:'video',order,url:'https://example.com/clip.mp4',processedUrl:'https://example.com/archive.mp4',posterUrl:'https://example.com/cover.png'}))
+await db.query('select complete_dreamcatcher_worldlab($1,$2,$3,$4)',[hq.id,hq.lease,{payload:hPayload,batchId:hBatchId},{sessionId:`explore-r1-${hPayload.requestId}`,assets:hAssets}])
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await one('select status from dreamcatcher_rounds where id=$1',[head.id])).status, 'voting_open')
+assert.equal((await one('select status from dreamcatcher_rounds where world_id=$1',[nextOld])).status,'processing')
+console.log('PASS: pre-staging protects archives and creates no requests, Bay Area is the only lane, and the oldest item holds its slot until WorldLab publishes')
 await db.close()

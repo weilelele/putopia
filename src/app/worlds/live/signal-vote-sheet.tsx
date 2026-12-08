@@ -1,5 +1,5 @@
 'use client'
-import Image from 'next/image'
+import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { ArchiveSheet } from '@/components/archive-sheet'
@@ -11,6 +11,7 @@ import { formatTimeLeft } from '@/lib/signal-vote'
 import styles from './signal-vote-sheet.module.css'
 
 type Day = PublicInvestigation['days'][number]
+const still = (asset?: Day['task']['assets'][number]) => asset?.display_url || (asset?.media === 'image' ? asset.processed_url : null)
 
 export function SignalVoteSheet({
   investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, busy, error, unknown,
@@ -62,17 +63,13 @@ export function SignalVoteSheet({
     </div>
     <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
     <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
-      {preview?.media === 'video' && preview.processed_url
-        ? <video key={preview.id} autoPlay loop muted playsInline poster={preview.display_url ?? undefined} preload="metadata" src={preview.processed_url} />
-        : preview && (preview.display_url || preview.processed_url) && <Image alt="" fill unoptimized sizes="(max-width: 480px) 250px, 280px" src={(preview.display_url || preview.processed_url)!} />}
+      {still(preview) ? <ExploreSignalStill key={preview?.id} src={still(preview)!} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
     </div>
     <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
     <div className={styles.grid} aria-label="Signal options">
       {options.map((asset, index) => <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
         aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
-        {asset.display_url ? <Image alt="" fill unoptimized sizes="100px" src={asset.display_url} />
-          : asset.processed_url && asset.media === 'image' ? <Image alt="" fill unoptimized sizes="100px" src={asset.processed_url} />
-          : asset.processed_url && asset.media === 'video' ? <video muted playsInline preload="metadata" src={asset.processed_url} /> : null}
+        {still(asset) && <ExploreSignalStill src={still(asset)!} sizes="100px" />}
         <span className={styles.tileLabel}>{index + 1}</span>
         {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
       </button>)}

@@ -27,7 +27,7 @@ export default async function WorldsLivePage({ searchParams }: {
   ])
   const activeWorld = viewer ? await getActiveParallaxWorld(viewer.id).catch(() => undefined) : null
   const reportSlug = viewer && activeWorld === null
-    ? rooms.find(room => room.slug === params?.report && room.status !== 'offline')?.slug
+    ? rooms.find(room => typeof params?.report === 'string' && room.status !== 'offline')?.slug
     : undefined
   const voteTaskId = typeof params?.vote === 'string' ? params.vote : undefined
   return (

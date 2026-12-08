@@ -32,7 +32,7 @@ export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Re
   const [showNext, setShowNext] = useState(false)
   const { current, next, status, frames, processing, waiting } = snapshot
   const isNext = !!next && showNext
-  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : current ? 'Now observing' : 'Array ready'
+  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : snapshot.awaitingWorldLab ? 'Awaiting WorldLab' : current ? 'Now observing' : 'Array ready'
   const statusTitle = status === 'offline' || status === 'paused' ? null : current
   const label = isNext ? 'Up next' : statusLabel
   const title = isNext ? next : statusTitle

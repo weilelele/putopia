@@ -115,3 +115,5 @@
 .devicePanel header { flex-wrap: wrap; }
 .devicePanel header > div { min-width: 0; }
 .devicePanel h2, .devicePanel button { overflow-wrap: anywhere; }
+
+.stillTile { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; }

@@ -1,0 +1,31 @@
+export type SignalStillTreatment = 'light' | 'medium' | 'strong'
+
+const SETTINGS = {
+  light: { pixels: 112, bars: 2, shift: 2, alpha: .10 },
+  medium: { pixels: 72, bars: 4, shift: 4, alpha: .18 },
+  strong: { pixels: 43, bars: 6, shift: 6, alpha: .26 },
+}
+
+/** Sample one frame. This only changes the displayed copy of the image. */
+export function paintSignalStill(canvas: HTMLCanvasElement, image: HTMLImageElement, treatment: SignalStillTreatment) {
+  if (!image.naturalWidth || !image.naturalHeight) return
+  const { pixels, bars, shift, alpha } = SETTINGS[treatment]
+  const sample = document.createElement('canvas')
+  sample.width = sample.height = pixels
+  const source = sample.getContext('2d')
+  const target = canvas.getContext('2d')
+  if (!source || !target) return
+  const side = Math.min(image.naturalWidth, image.naturalHeight)
+  source.drawImage(image, (image.naturalWidth-side)/2, (image.naturalHeight-side)/2, side, side, 0, 0, pixels, pixels)
+  canvas.width = canvas.height = pixels
+  target.drawImage(sample, 0, 0)
+  for (let i = 0; i < bars; i++) {
+    const y = Math.floor(pixels * (.13 + i * .73 / bars))
+    const x = Math.floor(pixels * (.09 + (i * 19 % 42) / 100))
+    const width = Math.floor(pixels * (.36 + (i * 13 % 18) / 100))
+    const offset = (i % 2 ? -1 : 1) * shift
+    target.drawImage(sample, x, y, width, i % 3 === 0 ? 2 : 1, x + offset, y, width, i % 3 === 0 ? 2 : 1)
+    target.fillStyle = i % 3 === 0 ? `rgba(227,82,5,${alpha})` : `rgba(8,12,32,${alpha})`
+    target.fillRect(x + offset, y, width, 1)
+  }
+}
