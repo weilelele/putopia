@@ -1,7 +1,8 @@
+.ballot { display: flex; flex-direction: column; gap: var(--s-3); }
 .rounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--bd-faint); }
 .rounds button[aria-current] { color: var(--color-nucleus); border-bottom: 2px solid var(--color-nucleus); }
 .meta { margin: 2px 0 0; font-size: var(--fs-caption); color: var(--color-star-dim); text-align: center; }
-.preview { position: relative; width: min(100%, 244px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; border: 1px solid var(--bd-faint); background: #080C20; }
+.preview { position: relative; flex: none; width: min(100%, 212px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; border: 1px solid var(--bd-faint); background: #080C20; }
 .missing { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-star-dim); font-size: var(--fs-caption); }
 .question { margin: 0; font-size: var(--fs-body); line-height: 1.45; text-align: center; }
 .grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }

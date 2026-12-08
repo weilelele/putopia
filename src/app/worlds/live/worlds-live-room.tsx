@@ -33,7 +33,7 @@ const STATUS_LABEL: Record<DreamcatcherStatus, string> = {
   paused: 'Paused',
   idle: 'Ready',
   offline: 'Offline',
-  awaiting_signal: 'Awaiting signal',
+  awaiting_signal: 'Searching for signal',
 }
 
 function localTime(timeZone: string, now: number) {
@@ -43,8 +43,7 @@ function localTime(timeZone: string, now: number) {
 function jobStatus(job: DreamcatcherJob) {
   if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
   if (job.status === 'awaiting_vote') return 'Voting open'
-  if (job.roundStatus === 'awaiting_assets') return 'Awaiting signal'
-  if (isActiveDeviceSearch(job)) return 'Searching for signal'
+  if (job.roundStatus === 'awaiting_assets' || isActiveDeviceSearch(job)) return 'Searching for signal'
   return 'Queuing'
 }
 
@@ -99,8 +98,7 @@ export function WorldsLiveRoom({
   const activeSearch = orderedQueue.find(isActiveDeviceSearch)
   const queueHead = selected?.status === 'paused' || selected?.status === 'offline'
     ? undefined : activeSearch ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
-  const searchStatus = queueHead && (queueHead === activeSearch && queueHead.roundStatus !== 'awaiting_assets'
-    ? 'Searching for signal' : 'Awaiting signal')
+  const searchStatus = queueHead ? 'Searching for signal' : undefined
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
   const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased).toSorted((a, b) => {

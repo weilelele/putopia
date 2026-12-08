@@ -68,10 +68,11 @@ function QueuedReport({ job, onOpen }: { job: DreamcatcherJob; onOpen: (target: 
   const report = loaded.report === 'error' ? null : loaded.report
   return <div className={styles.queueDetail}>
     <ReportText {...loaded} />
-    {report && <ArchiveButton variant="ghost" size="compact"
-      onClick={() => onOpen({ worldId: job.worldId, title: job.title, report })} aria-haspopup="dialog">
-      Open Observation <ChevronRight aria-hidden size={14} />
-    </ArchiveButton>}
+    {report && <div className={styles.queueDetailActions}>
+      <ArchiveButton variant="secondary" size="compact" onClick={() => onOpen({ worldId: job.worldId, title: job.title, report })} aria-haspopup="dialog">
+        Open Observation
+      </ArchiveButton>
+    </div>}
   </div>
 }
 

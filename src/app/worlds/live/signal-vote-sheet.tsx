@@ -54,26 +54,28 @@ export function SignalVoteSheet({
   </div> : undefined
 
   return <ArchiveSheet open onClose={onClose} title={investigation.title} dirty={editable && !!pendingChoice && !unknown} busy={busy} footer={footer}>
-    <div className={styles.rounds} aria-label="Explore rounds">
-      {rounds.map(number => {
-        const item = investigation.days.find(value => (value.task.roundNumber ?? value.dayIndex + 1) === number)
-        return <ArchiveButton key={number} variant="ghost" aria-current={number === round ? 'step' : undefined}
-          disabled={!item || busy} onClick={() => item && onRound(item.task.id)}>Round {number}</ArchiveButton>
-      })}
+    <div className={styles.ballot}>
+      <div className={styles.rounds} aria-label="Explore rounds">
+        {rounds.map(number => {
+          const item = investigation.days.find(value => (value.task.roundNumber ?? value.dayIndex + 1) === number)
+          return <ArchiveButton key={number} variant="ghost" aria-current={number === round ? 'step' : undefined}
+            disabled={!item || busy} onClick={() => item && onRound(item.task.id)}>Round {number}</ArchiveButton>
+        })}
+      </div>
+      <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
+      <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
+        {still(preview) ? <ExploreSignalStill key={preview?.id} src={still(preview)!} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
+      </div>
+      <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
+      <div className={styles.grid} aria-label="Signal options">
+        {options.map((asset, index) => <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
+          aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
+          {still(asset) && <ExploreSignalStill src={still(asset)!} sizes="100px" />}
+          <span className={styles.tileLabel}>{index + 1}</span>
+          {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
+        </button>)}
+      </div>
+      {investigation.description && <details className={styles.description}><summary>Original report</summary><p>{investigation.description}</p></details>}
     </div>
-    <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
-    <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
-      {still(preview) ? <ExploreSignalStill key={preview?.id} src={still(preview)!} sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
-    </div>
-    <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
-    <div className={styles.grid} aria-label="Signal options">
-      {options.map((asset, index) => <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}`}
-        aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
-        {still(asset) && <ExploreSignalStill src={still(asset)!} sizes="100px" />}
-        <span className={styles.tileLabel}>{index + 1}</span>
-        {task.mySelection === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
-      </button>)}
-    </div>
-    {investigation.description && <details className={styles.description}><summary>Original report</summary><p>{investigation.description}</p></details>}
   </ArchiveSheet>
 }

@@ -91,6 +91,7 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
           <span className={playerStyles.unavailable} role="status">SIGNAL UNAVAILABLE</span>
         </>
       )}
+      {(asset || poster) && <span className={playerStyles.interference} aria-hidden />}
       <span aria-live="polite" className={styles.signalNotice}>
         {reconnectingPhase === phase ? 'SIGNAL REACQUIRING' : null}
       </span>
