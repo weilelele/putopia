@@ -3,9 +3,8 @@
 .ballotContext :global(.world-byline__name) { white-space: normal; overflow-wrap: anywhere; }
 .rounds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--bd-faint); }
 .rounds button[aria-current] { color: var(--color-nucleus); border-bottom: 2px solid var(--color-nucleus); }
-.meta { margin: 2px 0 0; font-size: var(--fs-caption); color: var(--color-star-dim); text-align: center; }
+.meta { margin: 0; font-size: var(--fs-caption); color: var(--color-star-dim); }
 .preview { position: relative; flex: none; width: min(100%, 212px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; border: 1px solid var(--bd-faint); background: #080C20; }
-.previewVideo { overflow: visible; margin-bottom: 44px; }
 .missing { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-star-dim); font-size: var(--fs-caption); }
 .question { margin: 0; font-size: var(--fs-body); line-height: 1.45; text-align: center; }
 .grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -14,9 +13,6 @@
 .tileLabel, .check { position: absolute; display: grid; place-items: center; min-width: 20px; height: 20px; font-size: var(--fs-caption); }
 .tileLabel { bottom: 2px; left: 50%; transform: translateX(-50%); background: #080C20; }
 .check { top: 2px; right: calc(50% - 10px); background: var(--color-nucleus); color: #080C20; }
-.description { font-size: var(--fs-caption); color: var(--color-star-dim); }
-.description summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
-.description p { margin-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .actions { display: grid; gap: 6px; width: 100%; }
 .error { margin: 0; font-size: var(--fs-label); color: var(--color-nucleus); }
 @media (min-width: 768px) { .preview { width: 280px; } }

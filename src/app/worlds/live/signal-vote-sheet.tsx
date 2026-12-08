@@ -82,8 +82,7 @@ export function SignalVoteSheet({
         {rounds.map(([number, id]) => <ArchiveButton key={number} variant="ghost" aria-current={number === round ? 'step' : undefined}
           disabled={busy} onClick={() => onRound(id)}>Round {number}</ArchiveButton>)}
       </div>}
-      <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
-      <div className={`${styles.preview}${previewVideo ? ` ${styles.previewVideo}` : ''}`} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
+      <div className={styles.preview} aria-label={`Signal ${preview ? options.indexOf(preview) + 1 : ''} preview`}>
         {previewVideo ? <ExploreSignalVideo src={previewVideo} poster={previewImage} label={`Signal ${options.indexOf(preview!) + 1}`} /> : previewImage ? <ExploreSignalStill src={previewImage} treatment="vote" sizes="280px" /> : <span className={styles.missing}>Still unavailable</span>}
       </div>
       <p className={styles.question}>{SIGNAL_DESCRIPTION_QUESTION}</p>
@@ -106,7 +105,7 @@ export function SignalVoteSheet({
           </button>
         })}
       </div>
-      {investigation.description && <details className={styles.description}><summary>Original report</summary><p>{investigation.description}</p></details>}
+      <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
     </div>
   </ArchiveSheet>
 }
