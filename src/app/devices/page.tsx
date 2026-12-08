@@ -15,7 +15,7 @@ const features = [
   { id: 'frequency', label: 'Tune in', description: 'Turn the left dial to find a signal from a parallel world.', Demo: FrequencyDemo },
   { id: 'band', label: 'Change the view', description: 'Turn the right dial to switch camera angles within the same world.' },
   { id: 'energy', label: 'Send Quantum Energy', description: 'Hold the top button for three seconds to send Quantum Energy and see what happens.' },
-  { id: 'antenna', label: 'Attach an Antenna', description: 'Place an Antenna on top of the Console to receive a different kind of signal.', Demo: AntennaDemo },
+  { id: 'antenna', label: 'Attach an Antenna', description: 'Swap the Antenna on top of the Console to discover different parallel worlds.', Demo: AntennaDemo },
 ] as const
 
 export default function DevicesPage() {
