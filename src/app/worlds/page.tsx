@@ -1,5 +1,5 @@
 import { Suspense, cache } from 'react'
-import { getAllWorlds, getDiscovererAvatars, getLatestWorldSignals } from '@/lib/actions/worlds'
+import { getAllWorlds, getDiscovererAvatars, getLatestWorldCovers } from '@/lib/actions/worlds'
 import { SectionTracker } from '@/components/section-tracker'
 import { WorldFeed } from '@/components/world-feed'
 import { getFirstObservers, getWorldReportStats } from '@/lib/actions/world-reports'
@@ -8,6 +8,7 @@ import { isFuzzyWorld, isOfficialWorld, worldByline, worldTags } from '@/lib/wor
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
 import { ArchiveCard } from '@/components/archive-card'
 import { RootBrandHeader } from '@/components/root-brand-header'
+import { stillImage } from '@/lib/dashboard-media'
 import WorldsLivePage from './live/page'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +30,7 @@ async function ObserveFeed() {
     getDiscovererAvatars(worlds.map((w) => w.discoverer_id ?? '')).catch(() => ({} as Record<string, string>)),
     getWorldReportStats(ids).catch(() => ({} as Awaited<ReturnType<typeof getWorldReportStats>>)),
     getFirstObservers(ids).catch(() => ({} as Awaited<ReturnType<typeof getFirstObservers>>)),
-    getLatestWorldSignals(ids).catch(() => null),
+    getLatestWorldCovers(ids).catch(() => null),
   ])
   const feed = worlds.filter(w => !w.submitted_by || !signals || !!signals[w.id]).map((w) => {
     const observer = observers[w.id] ?? null
@@ -38,8 +39,7 @@ async function ObserveFeed() {
     return {
       id: w.id,
       name: w.name_en || w.name,
-      cover: signal?.poster_url ?? (signal?.media === 'image' ? signal.url : null) ?? w.image_path ?? observer?.image ?? null,
-      confirmedVideo: signal?.media === 'video' ? signal.url : undefined,
+      cover: signal?.cover ?? stillImage('image', w.image_path) ?? stillImage('image', observer?.image) ?? null,
       byline,
       avatar: isOfficialWorld(w.id) ? observer?.avatar ?? null : byline.profileId ? avatars[byline.profileId] ?? null : null,
       tags: worldTags(w, isFuzzyWorld(w.id, observer)),
