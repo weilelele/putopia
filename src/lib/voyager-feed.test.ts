@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { canPublishAsNpc, canReadVoyagerFeed, canPublishVoyagerFeed, canManageFeedEntry, validateFeedBody, validateFeedCursor, validFeedId, withFeedVote, type FeedEntry, type FeedViewer } from './voyager-feed'
+import { canPublishAsNpc, canInteractWithVoyagerFeed, canPublishVoyagerFeed, canManageFeedEntry, validateFeedBody, validateFeedCursor, validFeedId, withFeedVote, type FeedEntry, type FeedViewer } from './voyager-feed'
 const id = '10000000-0000-4000-8000-000000000001'
 const viewer = (role: FeedViewer['role'], registered = true): FeedViewer => ({ id, role, registered_at: registered ? '2026-10-13T00:00:00Z' : null, display_name: 'Test', avatar_url: null })
 describe('Voyager feed authorization', () => {
-  it.each(['guest','applicant','voyager','architect'] as const)('denies unregistered %s', role => {
-    expect(canReadVoyagerFeed(viewer(role,false))).toBe(false)
+  it.each(['guest','applicant','voyager','architect'] as const)('denies participation to unregistered %s', role => {
+    expect(canInteractWithVoyagerFeed(viewer(role,false))).toBe(false)
     expect(canPublishVoyagerFeed(viewer(role,false))).toBe(false)
     expect(canManageFeedEntry(viewer(role,false),id)).toBe(false)
   })
-  it('never admits anonymous or guest viewers', () => { expect(canReadVoyagerFeed(null)).toBe(false); expect(canReadVoyagerFeed(viewer('guest'))).toBe(false) })
-  it('lets applicants interact but not publish', () => { expect(canReadVoyagerFeed(viewer('applicant'))).toBe(true); expect(canPublishVoyagerFeed(viewer('applicant'))).toBe(false) })
+  it('requires registration for participation, including guest-role sessions', () => { expect(canInteractWithVoyagerFeed(null)).toBe(false); expect(canInteractWithVoyagerFeed(viewer('guest'))).toBe(false) })
+  it('lets applicants interact but not publish', () => { expect(canInteractWithVoyagerFeed(viewer('applicant'))).toBe(true); expect(canPublishVoyagerFeed(viewer('applicant'))).toBe(false) })
   it.each(['voyager','architect'] as const)('lets %s publish without ownership override', role => {
     expect(canPublishVoyagerFeed(viewer(role))).toBe(true)
     expect(canManageFeedEntry(viewer(role),id)).toBe(true)

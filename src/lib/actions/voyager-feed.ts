@@ -2,29 +2,33 @@
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
-import { feedSession } from '@/lib/voyager-feed-server'
-import { canReadVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, validateFeedBody, validateFeedCursor, validFeedId, FEED_LIMIT, type FeedCursor, type FeedPage } from '@/lib/voyager-feed'
+import { feedSession, feedReadSession } from '@/lib/voyager-feed-server'
+import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, validateFeedBody, validateFeedCursor, validFeedId, FEED_LIMIT, type FeedCursor, type FeedPage, type FeedEntry } from '@/lib/voyager-feed'
 import { getAllNpcIdentities } from '@/lib/npc-repository'
 import { resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { validateAvatar } from '@/lib/profile-validation'
 
 export async function getVoyagerFeed(parentId?: string, cursor?: FeedCursor): Promise<FeedPage> {
-  const { db, viewer } = await feedSession()
-  if (!canReadVoyagerFeed(viewer)) return { viewer, entries: [], next: null, locked: true }
+  const { db, viewer } = await feedReadSession()
   if (parentId && !validFeedId(parentId)) throw new Error('Post unavailable.')
   const page = validateFeedCursor(cursor)
-  let query = db.from('voyager_feed_view').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(FEED_LIMIT + 1)
+  // Explicit DTO: never expose creator attribution or private profile fields.
+  const fields = 'id,author_id,parent_id,body,image_path,created_at,updated_at,display_name,avatar_url,author_role,like_count,reply_count,liked,can_manage,down_count,downvoted' as const
+  const publicEntry = (entry: FeedEntry): FeedEntry => canInteractWithVoyagerFeed(viewer)
+    ? entry
+    : { ...entry, liked: false, downvoted: false, can_manage: false }
+  let query = db.from('voyager_feed_view').select(fields).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(FEED_LIMIT + 1)
   query = parentId ? query.eq('parent_id', parentId) : query.is('parent_id', null)
   if (page) query = query.or(`created_at.lt.${page.created_at},and(created_at.eq.${page.created_at},id.lt.${page.id})`)
   const { data, error } = await query
   if (error) throw new Error('The feed could not be loaded. Please try again.')
-  const entries = (data ?? []).slice(0, FEED_LIMIT)
+  const entries = (data ?? []).slice(0, FEED_LIMIT).map(publicEntry)
   const last = entries.at(-1)
   let post = null
   if (parentId) {
-    const result = await db.from('voyager_feed_view').select('*').eq('id', parentId).is('parent_id', null).maybeSingle()
+    const result = await db.from('voyager_feed_view').select(fields).eq('id', parentId).is('parent_id', null).maybeSingle()
     if (result.error) throw new Error('The post could not be loaded. Please try again.')
-    post = result.data
+    post = result.data ? publicEntry(result.data) : null
   }
   return { viewer, entries, next: data && data.length > FEED_LIMIT && last ? { id: last.id, created_at: last.created_at } : null, locked: false, post }
 }
@@ -39,7 +43,7 @@ export async function getFeedPublishingIdentities() {
 // an earlier timed-out request has stopped running.
 export async function getVoyagerSubmission(id: string) {
   const { db, viewer } = await feedSession()
-  if (!viewer || !canReadVoyagerFeed(viewer) || !validFeedId(id)) throw new Error('Your access could not be verified. Log in and try again.')
+  if (!viewer || !canInteractWithVoyagerFeed(viewer) || !validFeedId(id)) throw new Error('Your access could not be verified. Log in and try again.')
   const { data, error } = await db.from('voyager_feed_entries').select('id,body,parent_id').eq('id', id).eq('creator_id', viewer.id).maybeSingle()
   if (error) throw new Error('The result could not be checked. Please try again.')
   return data
@@ -50,7 +54,7 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
   let attemptedWrite = false
   try {
     const { db, viewer } = await feedSession()
-    if (!canReadVoyagerFeed(viewer) || !viewer) return { outcome: 'rejected', error: 'Register or log in to participate.' }
+    if (!canInteractWithVoyagerFeed(viewer) || !viewer) return { outcome: 'rejected', error: 'Register or log in to participate.' }
     const parentId = form.get('parentId') || null
     const id = form.get('id')
     if (!validFeedId(id) || (parentId !== null && !validFeedId(parentId))) return { outcome: 'rejected', error: 'Invalid post request.' }
@@ -95,7 +99,7 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
 export async function editVoyagerPost(id: string, text: string): Promise<Result> {
   try {
     const { db, viewer } = await feedSession()
-    if (!validFeedId(id) || !canReadVoyagerFeed(viewer) || !viewer) return { error: 'Your access could not be verified.' }
+    if (!validFeedId(id) || !canInteractWithVoyagerFeed(viewer) || !viewer) return { error: 'Your access could not be verified.' }
     const body = validateFeedBody(text)
     const { data, error } = await db.from('voyager_feed_entries').update({ body }).eq('id', id).eq('creator_id', viewer.id).select('id').maybeSingle()
     if (error || !data) return { error: 'Only the author can edit this content. It may have been deleted.' }
@@ -106,7 +110,7 @@ export async function editVoyagerPost(id: string, text: string): Promise<Result>
 export async function deleteVoyagerPost(id: string): Promise<Result> {
   try {
     const { db, viewer } = await feedSession()
-    if (!validFeedId(id) || !canReadVoyagerFeed(viewer) || !viewer) return { error: 'Your access could not be verified.' }
+    if (!validFeedId(id) || !canInteractWithVoyagerFeed(viewer) || !viewer) return { error: 'Your access could not be verified.' }
     const { data, error } = await db.from('voyager_feed_entries').delete().eq('id', id).eq('creator_id', viewer.id).select('id,image_path').maybeSingle()
     if (error || !data) return { error: 'This content could not be deleted. Reload to confirm its current state.' }
     // Privileged cleanup only after an owner-scoped, RLS-protected deletion succeeds.
@@ -124,7 +128,7 @@ export async function deleteVoyagerPost(id: string): Promise<Result> {
 export async function setVoyagerLike(id: string, liked: boolean): Promise<Result> {
   try {
     const { db, viewer } = await feedSession()
-    if (!validFeedId(id) || typeof liked !== 'boolean' || !canReadVoyagerFeed(viewer) || !viewer) return { error: 'Register or log in to participate.' }
+    if (!validFeedId(id) || typeof liked !== 'boolean' || !canInteractWithVoyagerFeed(viewer) || !viewer) return { error: 'Register or log in to participate.' }
     const result = liked
       ? await db.from('voyager_feed_likes').insert({ entry_id: id, user_id: viewer.id })
       : await db.from('voyager_feed_likes').delete().eq('entry_id', id).eq('user_id', viewer.id)
@@ -137,7 +141,7 @@ export async function setVoyagerLike(id: string, liked: boolean): Promise<Result
 export async function setVoyagerVote(id: string, vote: number): Promise<Result> {
   try {
     const { db, viewer } = await feedSession()
-    if (!validFeedId(id) || ![-1,0,1].includes(vote) || !canReadVoyagerFeed(viewer) || !viewer) return { error: 'Register or log in to participate.' }
+    if (!validFeedId(id) || ![-1,0,1].includes(vote) || !canInteractWithVoyagerFeed(viewer) || !viewer) return { error: 'Register or log in to participate.' }
     const result = vote === 0
       ? await db.from('voyager_feed_likes').delete().eq('entry_id', id).eq('user_id', viewer.id)
       : await db.from('voyager_feed_likes').upsert({ entry_id: id, user_id: viewer.id, direction: vote }, { onConflict: 'entry_id,user_id' })
