@@ -5,13 +5,8 @@ import { ArrowRight } from 'lucide-react'
 import { ArchiveLinkButton } from './archive-link-button'
 import styles from './site-initiation-entry.module.css'
 
-export interface InitiationEntryUpdate {
-  kind: 'initiation' | 'package'
-  summary: string
-}
-
-/** Presentation only: an unread update must come from verified account data. */
-export function FloatingInitiationEntry({ update, href = '/voyager-initiation' }: { update?: InitiationEntryUpdate; href?: string }) {
+/** Unpaid invitation only. Account updates belong in the Dashboard source. */
+export function FloatingInitiationEntry({ attention = false }: { attention?: boolean }) {
   const floating = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -52,11 +47,10 @@ export function FloatingInitiationEntry({ update, href = '/voyager-initiation' }
     }
   }, [])
 
-  return <div ref={floating} className={styles.floating} data-initiation-floating data-update-kind={update?.kind}>
-    <ArchiveLinkButton href={href} variant="primary" className={styles.link}>
+  return <div ref={floating} className={styles.floating} data-initiation-floating data-attention={attention || undefined}>
+    <ArchiveLinkButton href="/voyager-initiation" variant="primary" className={styles.link}>
       <span className={styles.surface} aria-hidden />
       <span className={styles.copy}>
-        {update && <span className={styles.update}><span className={styles.badge}>NEW</span><span>{update.summary}</span></span>}
         <span className={styles.title}>VOYAGER<br />INITIATION</span>
       </span>
       <ArrowRight size={20} aria-hidden />

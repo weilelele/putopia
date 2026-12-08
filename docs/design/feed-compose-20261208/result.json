@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checks": [
+    "list/detail publishing placement",
+    "original visibility and route persistence",
+    "infinite unpaid arrow",
+    "verified payment hides entire dock",
+    "paid Dashboard package reminder",
+    "unread arrow preserves 88px height at 320/390/1440px",
+    "viewed update stops paid cue",
+    "unread cue respects reduced motion",
+    "paid state remains paid",
+    "payment confirmation during notification outage",
+    "reduced motion",
+    "320/390/1440px",
+    "200% font size"
+  ],
+  "errors": []
+}

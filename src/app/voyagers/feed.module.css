@@ -1,4 +1,4 @@
-.feed { width: 100%; max-width: 600px; margin: 0 auto; padding-bottom: 160px; font-family: var(--font-mono), monospace; }
+.feed { width: 100%; max-width: 600px; margin: 0 auto; padding-bottom: 24px; font-family: var(--font-mono), monospace; }
 .feed button { cursor: pointer; }
 .feed button:disabled { cursor: not-allowed; }
 .feed button:focus-visible, .feed a:focus-visible { outline: 2px solid var(--color-nucleus); outline-offset: 3px; }
@@ -53,10 +53,11 @@
 .replyComposer { padding: 16px 0; border-bottom: 1px solid var(--bd-faint); }
 .replyComposer label { display: block; margin-bottom: 8px; font-size: var(--fs-label); }
 .replyComposer textarea { min-height: 72px; height: 72px; }
-.replyComposer > div { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px 12px; margin-top: 8px; padding-right: 112px; }
+.replyComposer > div { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .replyComposer > div > :last-child { order: -1; }
 .replyComposer small { font-size: var(--fs-caption); color: var(--color-star-dim); }
-.floatingPost { position: fixed; z-index: 20; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); }
+.feedActions { display: flex; justify-content: flex-end; padding: 8px 0 16px; }
+.composeAction { position: relative; isolation: isolate; }
 .gate { display: flex; flex-direction: column; justify-content: center; min-height: calc(100dvh - 200px); max-width: 480px; margin: 0 auto; padding: 32px 0; }
 .gateDescription { text-align: center; font-size: var(--fs-label); line-height: 20px; color: var(--color-star-dim); margin: 0 0 24px; }
 .permission { display: flex; flex-direction: column; gap: 16px; }
@@ -71,15 +72,13 @@
 .more { display: flex; justify-content: center; padding: 16px 0; }
 .composer textarea { font-size: var(--fs-body); line-height: 24px; }
 .detailHeader a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
-@media(min-width:768px) { .floatingPost { bottom: 24px; right: 32px; } }
 
 .identityPicker { display: grid; gap: 8px; margin-bottom: 16px; }
-:global(html[data-keyboard="open"]) .floatingPost { display: none; }
 
 /* Clip only the orange surface so the keyboard focus outline remains intact. */
-.floatingPost:global(.archive-button.archive-button--primary) { min-height: 52px; max-width: calc(100vw - 32px); padding: 12px 20px; gap: 10px; border: 0; border-radius: 0; background: transparent; text-transform: none; }
-.floatingPost::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--color-nucleus); clip-path: polygon(0 0, calc(100% - var(--archive-notch, 10px)) 0, 100% var(--archive-notch, 10px), 100% 100%, 0 100%); }
-.floatingPost > svg { flex-shrink: 0; }
+.composeAction:global(.archive-button.archive-button--primary) { min-height: 52px; max-width: calc(100vw - 32px); padding: 12px 20px; gap: 10px; border: 0; border-radius: 0; background: transparent; text-transform: none; }
+.composeAction::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--color-nucleus); clip-path: polygon(0 0, calc(100% - var(--archive-notch, 10px)) 0, 100% var(--archive-notch, 10px), 100% 100%, 0 100%); }
+.composeAction > svg { flex-shrink: 0; }
 
 .gate { min-height: min(50dvh, 360px); max-width: 400px; padding: 32px 0; }
 .gate h2 { font-size: var(--fs-title); line-height: 1.4; text-align: center; margin-bottom: 12px; }

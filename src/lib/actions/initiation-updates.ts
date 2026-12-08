@@ -11,9 +11,17 @@ export async function getInitiationUpdates(): Promise<InitiationUpdatesResult> {
     if (authError || !user) return { status: 'signed_out' }
     // Private RPC: account identity always comes from the verified session.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (createAdminClient() as any).rpc('list_initiation_updates', { p_user: user.id })
+    const admin = createAdminClient() as any
+    const [{ data, error }, purchases, legacy] = await Promise.all([
+      admin.rpc('list_initiation_updates', { p_user: user.id }),
+      admin.from('initiation_orders').select('id').eq('user_id', user.id).not('paid_at', 'is', null).limit(1),
+      admin.from('voyager_orders').select('id').eq('user_id', user.id).eq('product_type', 'voyager_pack').not('paid_at', 'is', null).limit(1),
+    ])
+    // Ever paid, including later refunds/holds. Pending checkouts and roles do not count.
+    const hasPaid = purchases.data?.length || legacy.data?.length ? true
+      : purchases.error || legacy.error ? null : false
     const updates = error ? null : parseInitiationUpdates(data)
-    return updates ? { status: 'ready', userId: user.id, updates } : { status: 'unavailable' }
+    return updates ? { status: 'ready', userId: user.id, updates, hasPaid } : { status: 'unavailable', userId: user.id, hasPaid }
   } catch { return { status: 'unavailable' } }
 }
 

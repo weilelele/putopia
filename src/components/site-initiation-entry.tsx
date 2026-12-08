@@ -5,8 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { hasGlobalNavigation, ownerTab } from '@/lib/ui-navigation'
 import { FloatingInitiationEntry } from './floating-initiation-entry'
-import { useInitiationUpdates } from './initiation-updates-provider'
-import { initiationEntryUpdate, initiationUpdateHref } from '@/lib/initiation-updates'
+import { useInitiationPayment } from './initiation-updates-provider'
 
 /** Keep the invitation for this account as it moves between browsing routes. */
 export function SiteInitiationEntry() {
@@ -15,8 +14,8 @@ export function SiteInitiationEntry() {
   return <InitiationEntry key={user.id ?? 'guest'} pathname={pathname} />
 }
 
-function InitiationEntry({ pathname }: { pathname: string }) {
-  const updates = useInitiationUpdates()
+export function InitiationEntry({ pathname }: { pathname: string }) {
+  const hasPaid = useInitiationPayment()
   const [status, setStatus] = useState({ encountered: false, visible: false })
 
   useEffect(() => {
@@ -46,7 +45,7 @@ function InitiationEntry({ pathname }: { pathname: string }) {
   }, [])
 
   const browsing = ownerTab(pathname) !== null && hasGlobalNavigation(pathname)
-  if (!browsing || pathname.startsWith('/voyager-initiation') || (!status.encountered && !updates.length) || status.visible) return null
+  if (hasPaid !== false || !browsing || pathname.startsWith('/voyager-initiation') || !status.encountered || status.visible) return null
 
-  return <FloatingInitiationEntry update={initiationEntryUpdate(updates)} href={initiationUpdateHref(updates[0])} />
+  return <FloatingInitiationEntry attention />
 }
