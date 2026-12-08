@@ -16,14 +16,16 @@ export const metadata: Metadata = {
 export default async function WorldsLivePage({ searchParams }: {
   searchParams?: Promise<{ report?: string | string[] }>
 }) {
-  const [rooms, feed, accessRole, liveVideoLibrary, params] = await Promise.all([
+  // Media metadata is independent of room state and participation. Stream it
+  // to the video boundary instead of holding every location's page behind it.
+  const liveVideoLibrary = getDreamcatcherLiveVideoLibrary().catch(() => {
+    console.warn('[worlds/live] Console state video library unavailable')
+    return null
+  })
+  const [rooms, feed, accessRole, params] = await Promise.all([
     listDreamcatcherRooms(),
     getInvestigationFeed().catch(() => ({ investigations: [], role: null, loggedIn: false })),
     getMyDigitalAccessRole().catch(() => null),
-    getDreamcatcherLiveVideoLibrary().catch(() => {
-      console.warn('[worlds/live] Console state video library unavailable')
-      return null
-    }),
     searchParams,
   ])
   const canUseArray = hasVoyagerAccess(accessRole)

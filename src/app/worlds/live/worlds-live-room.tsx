@@ -21,7 +21,7 @@ import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import { submitSignalResponse, type PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
-import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
+import { DeferredDreamcatcherLiveVideo } from './deferred-dreamcatcher-live-video'
 import roomStyles from './worlds-room.module.css'
 import playerStyles from './dreamcatcher-live-video.module.css'
 import styles from '../../live-observation-room.module.css'
@@ -60,7 +60,7 @@ export function WorldsLiveRoom({
 }: {
   rooms: DreamcatcherRoom[]
   investigations: PublicInvestigation[]
-  liveVideoLibrary: DreamcatcherLiveVideoLibrary | null
+  liveVideoLibrary: DreamcatcherLiveVideoLibrary | null | Promise<DreamcatcherLiveVideoLibrary | null>
   liveVideoRoomSlug: string
   loggedIn: boolean
   canUseArray: boolean
@@ -184,7 +184,7 @@ export function WorldsLiveRoom({
       <div className={styles.workspace}><div className={styles.workspaceMedia}>
       <section className={`${styles.liveFrame} ${playerStyles.frame}`} aria-label={`${selected.city} Parallax Array state video`}>
         <div className={styles.liveImage}>
-          <DreamcatcherLiveVideo key={selected.id}
+          <DeferredDreamcatcherLiveVideo key={selected.id}
             fallbackImage={selected.cameraImagePath}
             label={`${selected.name} operating at ${selected.location}`}
             library={selected.slug === liveVideoRoomSlug ? liveVideoLibrary : null}

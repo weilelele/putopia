@@ -14,6 +14,7 @@ Core readiness: Worlds location/device state, queue and selected tabpanel; Feed 
 ## Findings and changes
 
 - The round feed loaded all published rounds, their assets, responses and authors before discarding closed investigations. A read-only production count found 186 published rounds and zero current public voting windows. Shortlist worlds with a possible public window or eligible original-submitter fallback before loading details. Keep every published day for shortlisted worlds; history reads remain complete. The final response-based eligibility check remains authoritative.
+- Video catalog metadata was awaited even for locations that only render their existing image. Start that read independently and resolve it inside a video-only Suspense boundary; room state, queue and dispatch can render with the existing image while it streams.
 - Room registry, jobs and round state had avoidable sequential queries. Share the request's verified user and load independent reads concurrently. The effective-access RPC is deduplicated only within a server render, never across users.
 - Load the legacy and round feeds concurrently, and load legacy task rows alongside world metadata.
 - Feed previously waited for browser hydration and client auth, then made a server-action round trip for its first page. Begin that existing authenticated read in the page's server render. Pass a timestamped snapshot to the existing account-scoped client cache. Reject snapshots for another account/role, prefer newer cached edits/ranges and revalidate stale router payloads.
