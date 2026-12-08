@@ -65,3 +65,15 @@ describe('confirmed writes outside the first page', () => {
     expect(removed.post?.reply_count).toBe(0)
   })
 })
+
+
+it('refreshes quoted context on edit and preserves replies when their target is deleted', () => {
+  const question={...entry('question'),parent_id:'root'}
+  const answer={...entry('answer'),parent_id:'root',reply_to_id:'question',reply_to_name:'Author',reply_to_body:'Original'}
+  const previous={...page([]),entries:[question,answer]}
+  const edited=editCachedFeedEntry(previous,'question','Edited')
+  expect(edited.entries[1].reply_to_body).toBe('Edited')
+  const removed=removeCachedFeedEntry(edited,question)
+  expect(removed.entries).toHaveLength(1)
+  expect(removed.entries[0]).toMatchObject({id:'answer',parent_id:'root',reply_to_id:'question',reply_to_body:null,reply_to_name:null})
+})

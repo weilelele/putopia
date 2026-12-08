@@ -1,14 +1,15 @@
-import { validFeedId } from './voyager-feed'
+import { type FeedReplyTarget, validFeedId } from './voyager-feed'
 export const FEED_DRAFT_PREFIX = 'mc:feed-draft:v1:'
 const OWNER = 'mc:feed-draft-owner:v1'
 const TTL = 24 * 60 * 60 * 1000
-export type FeedDraft = { id: string; body: string; authorId: string; updated: number; pending: boolean; attachment?: { name: string; size: number; hash: string }; original?: string }
+export type FeedDraft = { id: string; body: string; authorId: string; updated: number; pending: boolean; replyTo?: FeedReplyTarget; attachment?: { name: string; size: number; hash: string }; original?: string }
 export function parseFeedDraft(raw: string | null, now = Date.now()): FeedDraft | null {
   try {
     const value = JSON.parse(raw ?? 'null') as FeedDraft | null
     if (!value || !validFeedId(value.id) || !validFeedId(value.authorId) || typeof value.body !== 'string' || value.body.length > 500 || typeof value.pending !== 'boolean' || !Number.isFinite(value.updated) || value.updated > now + 60000) return null
     // An unresolved operation never silently becomes an unsubmitted/expired draft.
     if (!value.pending && now - value.updated > TTL) return null
+    if (value.replyTo !== undefined && (!value.replyTo || !validFeedId(value.replyTo.id) || typeof value.replyTo.display_name !== 'string' || value.replyTo.display_name.length > 500 || typeof value.replyTo.body !== 'string' || value.replyTo.body.length > 500)) return null
     if (value.attachment && (typeof value.attachment.name !== 'string' || !Number.isFinite(value.attachment.size) || !/^[a-f0-9]{64}$/.test(value.attachment.hash))) return null
     if (value.original !== undefined && typeof value.original !== 'string') return null
     return value

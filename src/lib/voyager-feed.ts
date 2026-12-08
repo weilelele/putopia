@@ -1,7 +1,9 @@
 import type { UserRole } from '@/types/database'
 
 export type FeedViewer = { id: string; account_kind?: 'human' | 'npc'; role: UserRole; registered_at: string | null; display_name: string; avatar_url: string | null }
+export type FeedReplyTarget = { id: string; display_name: string; body: string }
 export type FeedEntry = {
+  reply_to_id?: string | null; reply_to_author_id?: string | null; reply_to_name?: string | null; reply_to_body?: string | null
   id: string; author_id: string; parent_id: string | null; body: string; image_path: string | null
   created_at: string; updated_at: string; display_name: string; avatar_url: string | null
   can_manage?: boolean; author_role: UserRole; like_count: number; reply_count: number; liked: boolean; down_count: number; downvoted: boolean

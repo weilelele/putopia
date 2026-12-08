@@ -16,6 +16,7 @@ export type ReplyNotificationResult = {
 type ReplyRow = {
   id: string
   author_id: string | null
+  reply_to_id?: string | null
   parent_id: string | null
   body: string
   posted_by_id?: string | null
@@ -48,7 +49,7 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     const table = ref.kind === 'comment' ? 'comments' : 'voyager_feed_entries'
     const fields = ref.kind === 'comment'
       ? 'id,author_id,parent_id,body,posted_by_id,is_visible,subject_type,subject_id'
-      : 'id,author_id,parent_id,body,creator_id'
+      : 'id,author_id,parent_id,reply_to_id,body,creator_id'
     const read = async (id: string) => {
       const { data, error } = await (admin.from(table as never) as ReturnType<typeof admin.from>)
         .select(fields).eq('id', id).maybeSingle()
@@ -64,10 +65,18 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
       .select('role,account_kind').eq('id', publisherId).maybeSingle()
     if (publisherError) throw new Error('Publisher lookup failed')
     if (publisher?.role !== 'architect' || publisher.account_kind !== 'human') return skip('Not a human Architect reply')
-    const parent = await read(reply.parent_id)
+    let parent = await read(reply.parent_id)
     if (!parent?.author_id || parent.is_visible === false) return skip('No visible recipient')
     if (ref.kind === 'comment' && (parent.subject_type !== reply.subject_type || parent.subject_id !== reply.subject_id)) return skip('Thread mismatch')
     if (ref.kind === 'feed' && parent.parent_id) return skip('Invalid Feed parent')
+    const feedRootId = parent.id
+    if (ref.kind === 'feed' && reply.reply_to_id) {
+      const target = await read(reply.reply_to_id)
+      // A removed/invalid comment must never fall back to notifying the post author.
+      if (!target?.author_id || target.parent_id !== feedRootId) return skip('No matching Feed comment')
+      parent = target
+    }
+    const recipientId = parent.author_id!
     if (parent.author_id === reply.author_id || parent.author_id === publisherId) return skip('Self reply')
     const { data: recipientRaw, error: recipientError } = await (admin.from('voyager_profiles' as never) as ReturnType<typeof admin.from>)
       .select('email,display_name,account_kind').eq('id', parent.author_id).maybeSingle()
@@ -82,11 +91,11 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     const replier = author?.role === 'architect'
       ? authorName ? `Architect ${authorName}` : 'Architect'
       : authorName || 'Voyager'
-    const path = ref.kind === 'feed' ? `/voyagers/posts/${parent.id}` : commentPath(reply.subject_type!, reply.subject_id!)
+    const path = ref.kind === 'feed' ? `/voyagers/posts/${feedRootId}` : commentPath(reply.subject_type!, reply.subject_id!)
     if (!path) return skip('No active thread')
     const site = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org').replace(/\/$/, '')
     const link = `${site}${path}`
-    const where = ref.kind === 'feed' ? 'post' : 'comment'
+    const where = ref.kind === 'feed' && !reply.reply_to_id ? 'post' : 'comment'
     const snippet = reply.body.length > 280 ? `${reply.body.slice(0, 280)}…` : reply.body
     const greet = recipient.display_name ?? 'Voyager'
     const subject = `${replier} replied to your ${where}`
@@ -118,7 +127,7 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     }
     const [email, push] = await Promise.allSettled([
       emailTask(),
-      sendPushToUser(parent.author_id, {
+      sendPushToUser(recipientId, {
         eventType: 'comment_reply', title: `${replier} replied`, body: snippet,
         route: path, collapseId: `reply-${ref.kind}-${parent.id}`,
       }),
