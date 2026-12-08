@@ -30,6 +30,6 @@ The feed view's read-only privileged EXPLAIN completed in 0.688 ms (planning 12.
 - `npm test`: 129 files, 1178 tests passed; no live services used by tests.
 - `npm run build`: passed, production webpack build.
 - Regression coverage: empty dispatch avoids archive detail reads; active worlds keep earlier days; expired fallback remains owner/Voyager-only; complete history and >1000 response counts; server Feed snapshots reject logout/account/role changes; existing cache invalidation/edit tests.
-- Preview browser QA and post-release signed-in timing comparison: pending. The current production measurements above must not be presented as after-change timings.
+- Preview browser QA: results and the exact tested deployment are recorded in PR #360. Post-release signed-in timing comparison remains pending. The production measurements above must not be presented as after-change timings.
 
 Visual scope: existing layouts, type scale, controls and content rendering retained. Reference: `docs/design-system.md` and existing production Worlds / Feed. Browser QA should use 390×844 first, then desktop, and verify feed return, stale refresh and public visitor behavior without production writes. Production sign-in cookies must not be exported to a preview host.
