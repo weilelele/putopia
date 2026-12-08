@@ -3,7 +3,8 @@ import type { getRequestUser } from '@/lib/request-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import { initiationMemberStatus, initiationPurchaseKind, parseInitiationAvailability } from '@/lib/initiation-membership'
 import { initiationConfigurationError } from '@/lib/initiation-config'
-import { INITIATION_BATCH, INITIATION_CAPACITY, INITIAL_PACK_AMOUNT, INITIATION_UPGRADE_AMOUNT, type InitiationSnapshot, type InitiationPaymentStatus, type InitiationShipment } from '@/lib/initiation-types'
+import { INITIATION_BATCH, INITIATION_CAPACITY, INITIAL_PACK_AMOUNT, INITIATION_UPGRADE_AMOUNT, type InitiationSnapshot, type InitiationPaymentStatus } from '@/lib/initiation-types'
+import { initiationShipment } from '@/lib/initiation-shipping'
 import { VOYAGER_PROFILE_VERSION } from '@/lib/voyager-intake'
 import { hasActiveShopifyReservation } from './initiation-checkout-access'
 
@@ -39,7 +40,7 @@ export async function readInitiationSnapshot(session: ReturnType<typeof getReque
     if (!user) return snapshot
     const shipmentFields = 'id,position,title,scheduled_month,status,tracking_url,legacy_order_id'
     const readShipments = async () => {
-      const query = (fields: string) => admin.from('initiation_shipments').select(fields).eq('user_id', user.id).order('scheduled_month')
+      const query = (fields: string) => admin.from('initiation_shipments').select(fields).eq('user_id', user.id).order('position')
       const result = await query(`${shipmentFields},tracking_number`)
       // The production app can read existing packs before v116 is applied.
       return result.error?.code === '42703' && result.error.message.includes('tracking_number')
@@ -91,13 +92,7 @@ export async function readInitiationSnapshot(session: ReturnType<typeof getReque
     snapshot.paymentStatus = (newRecordsUnavailable ? 'unknown' : snapshot.hasCheckoutReservation ? 'pending'
       : latestStatus === 'canceled' && member?.active && member.source === 'paid' ? 'paid'
       : latestStatus ?? 'none') as InitiationPaymentStatus
-    snapshot.shipments = [
-      ...(shipments ?? []).map((s: { id: string; position: number; title: string; scheduled_month: string; status: InitiationShipment['status']; tracking_url: string | null; tracking_number?: string | null; legacy_order_id: string | null }) => ({
-        id: s.id, position: s.position, title: s.title, scheduledMonth: s.scheduled_month, status: s.status,
-        trackingUrl: s.tracking_url, trackingNumber: s.tracking_number ?? null, source: s.legacy_order_id ? 'legacy_pack' as const : 'initiation' as const,
-      })),
-
-    ]
+    snapshot.shipments = (shipments ?? []).map(initiationShipment)
     snapshot.consoleClaim = { eligible: !!entitlement?.active, claimed: !!entitlement?.console_claimed_at, href: entitlement?.active ? (entitlement.console_claimed_at ? '/devices/my-consoles' : '/devices') : null }
     if (entitlement?.console_order_id) {
       const { data: claim, error: claimError } = await admin.from('voyager_orders').select('device_batch_slug').eq('id', entitlement.console_order_id).eq('user_id', user.id).eq('product_type', 'initiation_console_claim').maybeSingle()
