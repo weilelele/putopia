@@ -47,6 +47,10 @@ describe('signal vote receipt state', () => {
     expect(signalVoteReceiptState(task)).toEqual({ received: false, selectedAssetId: null, distribution: null })
     expect(signalVoteReceiptState(task, { taskId: 'round-2', assetId: 'a' }).received).toBe(false)
   })
+  it('hides pre-vote counts even if historical or privileged aggregates were returned', () => {
+    expect(signalVoteReceiptState({ ...task, distribution: { a: 8, b: 3 } }).distribution).toBeNull()
+    expect(signalVoteReceiptState({ ...task, distribution: { a: 8 } }, { taskId: 'other-round', assetId: 'a' }).distribution).toBeNull()
+  })
   it('locks a confirmed vote before refresh without inventing counts', () => {
     expect(signalVoteReceiptState({ ...task, distribution: { a: 9 } }, { taskId: task.id, assetId: 'a' }))
       .toEqual({ received: true, selectedAssetId: 'a', distribution: null })

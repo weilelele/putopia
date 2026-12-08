@@ -24,4 +24,7 @@
 .receipt { margin: 0; color: var(--color-star); font-size: var(--fs-body); text-align: center; }
 .resultStatus { color: var(--color-star-dim); font-size: var(--fs-caption); text-align: center; }
 .resultStatus p { margin: 0; }
-.tileCount { position: absolute; top: 65%; left: 50%; transform: translate(-50%, -50%); padding: 2px 4px; background: var(--color-deep); color: var(--color-star); font-size: var(--fs-caption); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.tileCount { display: grid; justify-items: center; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 2px 4px; background: var(--color-deep); color: var(--color-star); font-size: var(--fs-caption); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+
+.tileCountValue { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.tileCountValue svg { color: var(--color-nucleus); }

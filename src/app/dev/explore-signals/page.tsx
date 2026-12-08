@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation'
 import { ExploreSignalFixture } from './preview'
 export const dynamic = 'force-dynamic'
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ counts?: string }> }) {
   if (process.env.NODE_ENV !== 'development') notFound()
-  return <ExploreSignalFixture />
+  const params = await searchParams
+  return <ExploreSignalFixture preVoteCounts={params.counts === 'preloaded'} />
 }

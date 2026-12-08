@@ -60,10 +60,10 @@ export function SignalVoteSheet({
   const rounds = investigation.exploreRules === 2 ? [1, 2, 3].slice(0, firstRoundOptions - 1)
     : [...new Set(investigation.days.map(item => item.task.roundNumber ?? item.dayIndex + 1))].slice(-3)
   const footer = result.received || error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
-    {result.received && <p className={styles.receipt} role="status">投票已接收</p>}
+    {result.received && <p className={styles.receipt} role="status">Vote received</p>}
     {result.received && result.distribution === null && <div className={styles.resultStatus}>
-      <p>{busy ? '正在更新票数…' : '票数暂时无法加载。'}</p>
-      {!busy && onRefreshResults && <ArchiveButton variant="ghost" size="compact" onClick={onRefreshResults}>刷新票数</ArchiveButton>}
+      <p>{busy ? 'Updating vote counts…' : 'Vote counts are temporarily unavailable.'}</p>
+      {!busy && onRefreshResults && <ArchiveButton variant="ghost" size="compact" onClick={onRefreshResults}>Refresh vote counts</ArchiveButton>}
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {unknown ? <ArchiveButton variant="primary" fullWidth onClick={() => window.location.reload()}>Reload and check vote</ArchiveButton>
@@ -94,13 +94,18 @@ export function SignalVoteSheet({
         {options.map((asset, index) => {
           const image = still(asset)
           const count = result.distribution === null ? null : result.distribution[asset.id] ?? 0
+          const unit = count === 1 ? 'vote' : 'votes'
+          const countLabel = count === null ? '' : `${count} ${unit}`
           const displayCount = count !== null && count >= 1000 ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count) : count
-          return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}${count !== null ? `, ${count} votes` : ''}`}
+          return <button key={asset.id} type="button" className={styles.tile} aria-label={`Preview signal ${index + 1}${count !== null ? `, ${countLabel}` : ''}`}
             aria-pressed={preview?.id === asset.id} disabled={busy} onClick={() => onChoose(asset.id)}>
             {image && <ExploreSignalStill src={image} sizes="96px" />}
             {count === null && <span className={styles.tileLabel}>{index + 1}</span>}
-            {count !== null && <span className={styles.tileCount} title={`${count} 票`}>{displayCount} 票</span>}
-            {result.selectedAssetId === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
+            {count !== null && <span className={styles.tileCount} title={countLabel}>
+              <span className={styles.tileCountValue}>{result.selectedAssetId === asset.id && <Check aria-label="Your vote" size={12} />}{displayCount}</span>
+              <span> {unit}</span>
+            </span>}
+            {count === null && result.selectedAssetId === asset.id && <span className={styles.check}><Check aria-label="Your vote" size={16} /></span>}
           </button>
         })}
       </div>
