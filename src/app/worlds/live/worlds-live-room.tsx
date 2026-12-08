@@ -160,23 +160,26 @@ export function WorldsLiveRoom({
   function closeVote() {
     setDetail(null)
     setPendingChoice('')
-    if (voteTaskId) router.replace('/worlds', { scroll: false })
+    if (voteTaskId || observationId) router.replace('/worlds', { scroll: false })
   }
 
   function closeObservation() {
     setObservation(null)
-    if (observationId) router.replace('/worlds', { scroll: false })
+    setPendingChoice('')
+    if (observationId || voteTaskId) router.replace('/worlds', { scroll: false })
   }
 
   function openObservationVote(investigationId: string, taskId: string) {
+    if (observation?.returnTaskId !== taskId) setPendingChoice('')
     setObservation(null)
-    if (observationId) {
-      router.replace(`/worlds?vote=${encodeURIComponent(taskId)}`, { scroll: false })
-      return
-    }
-    setPendingChoice('')
     setVoteError('')
     setDetail({ investigationId, taskId })
+  }
+
+  function openVoteObservation() {
+    if (!dispatch?.worldId) return
+    setDetail(null)
+    setObservation({ worldId: dispatch.worldId, title: dispatch.title, returnTaskId: dispatchDay?.task.id })
   }
 
   function confirmSignal() {
@@ -260,7 +263,8 @@ export function WorldsLiveRoom({
             {roomInvestigations.map((investigation) => {
               const day = investigation.days.findLast((item) => !item.task.closed) ?? investigation.days.at(-1)
               const options = day?.task.assets.filter((asset) => asset.asset_role === 'option') ?? []
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button"><span className={styles.dispatchMosaic}>{options.slice(0, 4).map((asset) => asset.display_url || (asset.media === 'image' && asset.processed_url) ? <span className={roomStyles.stillTile} key={asset.id}><ExploreSignalStill src={asset.display_url ?? asset.processed_url!} sizes="80px" /></span> : null)}</span><span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={investigation.discovererName || 'Unknown creator'} avatar={investigation.discovererAvatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span><ChevronRight aria-hidden size={18} /></ArchiveButton>
+              const creator = investigation.originalSubmitter
+              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button"><span className={styles.dispatchMosaic}>{options.slice(0, 4).map((asset) => asset.display_url || (asset.media === 'image' && asset.processed_url) ? <span className={roomStyles.stillTile} key={asset.id}><ExploreSignalStill src={asset.display_url ?? asset.processed_url!} sizes="80px" /></span> : null)}</span><span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span><ChevronRight aria-hidden size={18} /></ArchiveButton>
             })}
             {!roomInvestigations.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
           </div> : null}
@@ -291,6 +295,7 @@ export function WorldsLiveRoom({
       {detail && dispatch ? <SignalVoteSheet investigation={dispatch} day={dispatchDay} canUseArray={canUseArray} pendingChoice={pendingChoice}
         onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
         onConfirm={confirmSignal} onClose={closeVote}
+        onOpenObservation={dispatch.worldId ? openVoteObservation : undefined}
         busy={isPending} error={voteError} unknown={submissionUnknown} /> : null}
       {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
         signalsAvailable={signalsAvailable} onClose={closeObservation} onOpenVote={openObservationVote} />}

@@ -1,20 +1,21 @@
 'use client'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { useEffect, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { SIGNAL_DESCRIPTION_QUESTION } from '@/components/signal-description'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { formatTimeLeft } from '@/lib/signal-vote'
+import { ExploreSubmitterByline } from './explore-observation'
 import styles from './signal-vote-sheet.module.css'
 
 type Day = PublicInvestigation['days'][number]
 const still = (asset?: Day['task']['assets'][number]) => asset?.display_url || (asset?.media === 'image' ? asset.processed_url : null)
 
 export function SignalVoteSheet({
-  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, busy, error, unknown,
+  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown,
 }: {
   investigation: PublicInvestigation
   day: Day | undefined
@@ -24,6 +25,7 @@ export function SignalVoteSheet({
   onRound: (taskId: string) => void
   onConfirm: () => void
   onClose: () => void
+  onOpenObservation?: () => void
   busy: boolean
   error: string
   unknown: boolean
@@ -55,6 +57,11 @@ export function SignalVoteSheet({
 
   return <ArchiveSheet open onClose={onClose} title={investigation.title} dirty={editable && !!pendingChoice && !unknown} busy={busy} footer={footer}>
     <div className={styles.ballot}>
+      <div className={styles.ballotContext}>
+        <ExploreSubmitterByline submitter={investigation.originalSubmitter} />
+        {onOpenObservation && <ArchiveButton variant="ghost" size="compact" aria-label="Open Observation" aria-haspopup="dialog"
+          onClick={onOpenObservation} disabled={busy}>Observation <ChevronRight aria-hidden size={14} /></ArchiveButton>}
+      </div>
       <div className={styles.rounds} aria-label="Explore rounds">
         {rounds.map(number => {
           const item = investigation.days.find(value => (value.task.roundNumber ?? value.dayIndex + 1) === number)

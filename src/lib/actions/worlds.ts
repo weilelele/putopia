@@ -1,12 +1,14 @@
 'use server'
 
 import { revalidatePath, unstable_cache } from 'next/cache'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import type { WorldInsert, WorldUpdate, WorldFinalAsset, WorldFinalMedia } from '@/types/database'
 import { rollScanUntil } from '@/lib/signal/scan'
 import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
+import { readExploreSubmitters } from '@/lib/explore-submitters'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -394,11 +396,23 @@ export async function getWorldById(id: string) {
 
 /** Public report fields for the Explore disclosure and its observation dialog. */
 export async function getExploreObservationReport(worldId: string) {
-  const { data, error } = await createAdminClient().from('worlds')
-    .select('name,description,is_test').eq('id', worldId).not('submitted_by', 'is', null).maybeSingle()
+  const admin = createAdminClient()
+  const { data, error } = await admin.from('worlds')
+    .select('name,description,is_test,submitted_by').eq('id', worldId).maybeSingle()
   if (error) throw new Error('The original observation could not be loaded.')
   if (!data || data.is_test) return null
-  return { title: data.name, text: data.description }
+  let submitterId = data.submitted_by
+  if (!submitterId) {
+    // Historical worlds may have a published round predating the submission link.
+    const legacy = await (admin as SupabaseClient).from('dreamcatcher_rounds').select('initiator_id')
+      .eq('world_id', worldId).not('opened_at', 'is', null).not('task_id', 'is', null)
+      .order('opened_at').order('id').limit(1).maybeSingle<{ initiator_id: string }>()
+    if (legacy.error) throw new Error('The original observation could not be loaded.')
+    if (!legacy.data) return null
+    submitterId = legacy.data.initiator_id
+  }
+  const submitter = await readExploreSubmitters([submitterId]).then(profiles => profiles.get(submitterId) ?? null).catch(() => null)
+  return { title: data.name, text: data.description, submitter }
 }
 
 export async function createWorld(world: WorldInsert) {

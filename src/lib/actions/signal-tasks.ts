@@ -844,6 +844,7 @@ export async function submitSignalResponse(
 // add each day's puzzle by hand (no auto-generation, no auto-advance).
 
 export interface PublicInvestigation {
+  originalSubmitter?: import('@/lib/explore-submitters').ExploreSubmitter | null
   dreamcatcherId?: string
   roundBased?: boolean
   exploreRules?: number

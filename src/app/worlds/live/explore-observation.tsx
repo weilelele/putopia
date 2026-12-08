@@ -4,10 +4,12 @@ import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { CommentThread } from '@/components/comment-thread'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
+import { WorldByline } from '@/components/world-byline'
 import { getExploreObservationReport } from '@/lib/actions/worlds'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { stillImage } from '@/lib/dashboard-media'
 import type { DreamcatcherJob } from '@/lib/dreamcatchers'
+import type { ExploreSubmitter } from '@/lib/explore-submitters'
 import styles from './worlds-room.module.css'
 
 type Report = NonNullable<Awaited<ReturnType<typeof getExploreObservationReport>>>
@@ -16,6 +18,12 @@ export type ObservationTarget = {
   worldId: string
   title?: string
   report?: Report
+  returnTaskId?: string
+}
+
+export function ExploreSubmitterByline({ submitter }: { submitter?: ExploreSubmitter | null }) {
+  return <WorldByline label="Original submitter" byline={{ name: submitter?.name ?? 'Unknown submitter',
+    profileId: submitter?.profileId ?? null, pending: false }} avatar={submitter?.avatar} />
 }
 
 function useObservationReport(worldId: string, initial?: Report) {
@@ -67,6 +75,7 @@ function QueuedReport({ job, onOpen }: { job: DreamcatcherJob; onOpen: (target: 
   const loaded = useObservationReport(job.worldId)
   const report = loaded.report === 'error' ? null : loaded.report
   return <div className={styles.queueDetail}>
+    {report && <div className={styles.queueByline}><ExploreSubmitterByline submitter={report.submitter} /></div>}
     <ReportText {...loaded} />
     {report && <div className={styles.queueDetailActions}>
       <ArchiveButton variant="secondary" size="compact" onClick={() => onOpen({ worldId: job.worldId, title: job.title, report })} aria-haspopup="dialog">
@@ -86,7 +95,8 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
   onOpenVote: (investigationId: string, taskId: string) => void
 }) {
   const loaded = useObservationReport(target.worldId, target.report)
-  const title = (loaded.report && loaded.report !== 'error' && loaded.report.title) || target.title || 'Observation'
+  const report = loaded.report === 'error' ? null : loaded.report
+  const title = report?.title || target.title || 'Observation'
   const [composition, setComposition] = useState<Partial<Record<'comment' | 'reply', Composition>>>({})
   const updateComposition = useCallback((kind: 'comment' | 'reply', dirty: boolean, busy: boolean) => {
     setComposition(previous => ({ ...previous, [kind]: { dirty, busy } }))
@@ -94,12 +104,14 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
   const dirty = !!(composition.comment?.dirty || composition.reply?.dirty)
   const busy = !!(composition.comment?.busy || composition.reply?.busy)
   const latest = investigation?.days.at(-1)
+  const vote = investigation?.days.find(day => day.task.id === target.returnTaskId) ?? latest
   const stills = (latest?.task.assets ?? []).flatMap(asset => {
     const src = asset.asset_role === 'option' && stillImage(asset.media, asset.processed_url, asset.display_url)
     return src ? [{ id: asset.id, src }] : []
   })
 
   return <ArchiveSheet open onClose={onClose} title={title} dirty={dirty} busy={busy}>
+    {report || investigation?.originalSubmitter ? <ExploreSubmitterByline submitter={report ? report.submitter : investigation?.originalSubmitter} /> : null}
     <section aria-label="Original report">
       <ReportText {...loaded} />
     </section>
@@ -113,12 +125,12 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
           <ExploreSignalStill src={still.src} sizes="100px" />
         </span>)}
       </div> : <p className={styles.observationNote}>{latest || !signalsAvailable ? 'Signal previews are unavailable.' : 'No signals received yet.'}</p>}
-      {investigation && latest && (!latest.task.closed || latest.task.canRespond) &&
-        <ArchiveButton variant="ghost" size="compact" onClick={() => onOpenVote(investigation.id, latest.task.id)} disabled={dirty || busy}>
+      {investigation && vote &&
+        <ArchiveButton variant="ghost" size="compact" onClick={() => onOpenVote(investigation.id, vote.task.id)} disabled={dirty || busy}>
           View vote <ChevronRight aria-hidden size={14} />
         </ArchiveButton>}
     </section>
-    {loaded.report && loaded.report !== 'error' && <div className={styles.observationSection}>
+    {report && <div className={styles.observationSection}>
       <CommentThread subjectType="world" subjectId={target.worldId} subjectTitle={title} posthogEvent="world_comment_sent" compact
         loginRedirect={`/worlds?observation=${encodeURIComponent(target.worldId)}`} onCompositionChange={updateComposition} />
     </div>}
