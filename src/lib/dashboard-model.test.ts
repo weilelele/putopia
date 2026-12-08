@@ -19,9 +19,9 @@ describe('Dashboard Updates contract', () => {
     expect(dashboardIntelUpdate(source, null, true).image).toBe('/cover.jpg')
     expect(dashboardIntelUpdate(source, null, false).image).toBeNull()
   })
-  it('keeps the latest ten from the four approved types without reserving Intel subtypes', () => {
+  it('keeps the latest eight from the four approved types without reserving Intel subtypes', () => {
     const updates = Array.from({ length: 14 }, (_, index) => update(`intel-${index}`, 'Intel', index + 1))
-    expect(latestUpdates(updates, NOW).map(item => item.id)).toEqual(['intel-13','intel-12','intel-11','intel-10','intel-9','intel-8','intel-7','intel-6','intel-5','intel-4'])
+    expect(latestUpdates(updates, NOW).map(item => item.id)).toEqual(['intel-13','intel-12','intel-11','intel-10','intel-9','intel-8','intel-7','intel-6'])
   })
 
   it('caps Voyager at two and Established worlds at three', () => {
@@ -62,13 +62,13 @@ describe('Dashboard Updates contract', () => {
 })
 
 describe('Dashboard Events contract', () => {
-  it('shows guests up to three open Votes ordered by the nearest deadline', () => {
+  it('keeps eligible open Votes regardless of their deadline order', () => {
     const votes = [
       vote('later',{ends_at:'2026-09-12T00:00:00Z'}), vote('soon',{ends_at:'2026-09-11T00:00:00Z'}),
       vote('no-end'), vote('fourth',{ends_at:'2026-09-13T00:00:00Z'}),
       vote('closed',{is_active:false}), vote('expired',{ends_at:'2026-09-09T00:00:00Z'}),
     ]
-    expect(dashboardEventVotes(votes,'guest',[],NOW,true).map(item => item.id)).toEqual(['soon','later','fourth'])
+    expect(dashboardEventVotes(votes,'guest',[],NOW,true).map(item => item.id)).toEqual(['fourth','later','no-end','soon'])
   })
 
   it('removes completed and ineligible Votes for signed-in viewers', () => {
@@ -76,15 +76,15 @@ describe('Dashboard Events contract', () => {
     expect(dashboardEventVotes(votes,'voyager',[{vote_id:'done'}],NOW,false).map(item => item.id)).toEqual(['open'])
   })
 
-  it('shows the latest three open tuning worlds and only outstanding worlds after login', () => {
+  it('shows recent open tuning worlds and only outstanding worlds after login', () => {
     const worlds = [1,2,3,4].map(day => ({id:`world-${day}`,name:`World ${day}`,openedAt:`2026-09-0${day}T00:00:00Z`}))
-    expect(dashboardTuningWorlds(worlds,[],true).map(item => item.id)).toEqual(['world-4','world-3','world-2'])
+    expect(dashboardTuningWorlds(worlds,[],true).map(item => item.id)).toEqual(['world-4','world-3','world-2','world-1'])
     expect(dashboardTuningWorlds(worlds,['world-1','world-3'],false).map(item => item.id)).toEqual(['world-3','world-1'])
   })
 
-  it('alternates the two approved action types in the rail', () => {
-    const events = ['Vote Open','Vote Open','Signal Tuning','Signal Tuning'].map((kind,index)=>({id:String(index),kind,title:'Event',description:'',href:'/vote',action:'View'}))
-    expect(orderDashboardEvents(events).map(event=>event.id)).toEqual(['0','2','1','3'])
+  it('shows only the five newest events from both voting sources', () => {
+    const events = [2, 1, 5, 4, 6, 3, 7].map(day => ({ id: String(day), kind: day % 2 ? 'Vote Open' : 'Explore vote', title: 'Event', description: '', href: '/vote', action: 'View', openedAt: `2026-09-0${day}T00:00:00Z` }))
+    expect(orderDashboardEvents(events).map(event=>event.id)).toEqual(['7','6','5','4','3'])
   })
 })
 

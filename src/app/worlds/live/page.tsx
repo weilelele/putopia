@@ -3,41 +3,52 @@ import { WorldsLiveRoom } from './worlds-live-room'
 import { listDreamcatcherRooms } from '@/lib/dreamcatchers'
 import { getInvestigationFeed } from '@/lib/actions/signal-tasks'
 import { DREAMCATCHER_LIVE_VIDEO_SOURCE, getDreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live-source'
-import { getMyDigitalAccessRole } from '@/lib/actions/digital-access'
-import { hasVoyagerAccess } from '@/lib/digital-access'
+import { getActiveParallaxWorld, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Worlds Live Room — Multiverse Collective',
-  description: 'View Parallax Array feeds and Signal Dispatch. Voyagers can submit observations.',
+  description: 'View Parallax Array feeds and Signal Dispatch. Registered users can submit observations and vote.',
 }
 
 export default async function WorldsLivePage({ searchParams }: {
-  searchParams?: Promise<{ report?: string | string[] }>
+  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[]; observation?: string | string[] }>
 } = {}) {
-  const [rooms, feed, accessRole, liveVideoLibrary, params] = await Promise.all([
+  const [rooms, feed, viewer, liveVideoLibrary, params] = await Promise.all([
     listDreamcatcherRooms(),
-    getInvestigationFeed().catch(() => ({ investigations: [], role: null, loggedIn: false })),
-    getMyDigitalAccessRole().catch(() => null),
+    getInvestigationFeed(true).catch(() => null),
+    getRegisteredParallaxViewer(),
     getDreamcatcherLiveVideoLibrary().catch(() => {
       console.warn('[worlds/live] Console state video library unavailable')
       return null
     }),
     searchParams,
   ])
-  const canUseArray = hasVoyagerAccess(accessRole)
-  const reportSlug = canUseArray && rooms.find(room => room.slug === params?.report && room.status !== 'offline')?.slug || undefined
+  const activeWorld = viewer ? await getActiveParallaxWorld(viewer.id).catch(() => undefined) : null
+  const reportSlug = viewer && activeWorld === null
+    ? rooms.find(room => typeof params?.report === 'string' && room.status !== 'offline')?.slug
+    : undefined
+  const voteTaskId = typeof params?.vote === 'string' ? params.vote : undefined
+  const requestedObservation = typeof params?.observation === 'string' ? params.observation : undefined
+  const observationId = !reportSlug && !voteTaskId && requestedObservation && (
+    requestedObservation === activeWorld || rooms.some(room => [...room.queue, ...(room.myObservations ?? [])].some(job => job.worldId === requestedObservation))
+    || feed?.investigations.some(item => item.roundBased && item.worldId === requestedObservation)
+  ) ? requestedObservation : undefined
   return (
     <WorldsLiveRoom
-      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}`}
+      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}`}
       reportSlug={reportSlug}
-      investigations={feed.investigations}
+      investigations={feed?.investigations ?? []}
+      signalsAvailable={!!feed}
       liveVideoLibrary={liveVideoLibrary}
-      liveVideoRoomSlug={DREAMCATCHER_LIVE_VIDEO_SOURCE.roomSlug}
-      loggedIn={feed.loggedIn}
-      canUseArray={canUseArray}
+      liveVideoRoomSlugs={DREAMCATCHER_LIVE_VIDEO_SOURCE.roomSlugs}
+      loggedIn={feed?.loggedIn ?? !!viewer}
+      canUseArray={!!viewer}
+      activeWorld={activeWorld}
       rooms={rooms}
+      voteTaskId={voteTaskId}
+      observationId={observationId}
     />
   )
 }

@@ -1,6 +1,13 @@
 # Worlds · Dreamcatcher 梦境循环整合方案
 
 > Public name: **Parallax Array / 视差阵列**. User submissions are **Observations / 观测记录**. `dreamcatcher` remains an internal identifier.
+
+> **当前迭代** 把三轮决选留在 Explore，确认世界进入 Observe。每轮分别有四、三、两个候选，投票窗口 24 小时，零票时暂停并提醒作者。旧投递复跑和新界面见 [Explore 到 Observe](../releases/explore-to-observe.md)。下方记录保留历史决策。
+
+> **注册账号开放与三轮结算（实现见 schema_v136）**：完成注册即可提交或参与开放投票。每个账号在全站同时只可有一项未结束的观测，排队、设备处理、等待素材、36 小时投票及返回队列都占用该名额。第三轮有效结算时，以该轮得票最高的画面发布最终结果后释放名额；平票按选项原顺序。零票仍由原发起者补投。已有观测继续进行，已超过第三轮的旧记录在下一次有效结算时结束。下文的 24 小时与无限续轮为历史规则。
+
+> **WorldLab 生成接入（实现见 schema_v137）**：Putopia 为每轮指定四个候选，请求 WorldLab 生成并轮询结果，归档视频与封面后继续走设备等待、公开投票和邮件召回。后续轮次按投票顺序引用已完成的 WorldLab 素材。已下发的旧 Cosmo 请求保留，仍可接收迟到结果。失败记录可由值班人员逐条迁移。部署配置和恢复流程见 [WorldLab 上线说明](../releases/dreamcatcher-worldlab.md)。下文的旧 Cosmo 生成流程为历史实现。
+
 日期：2026-09-27。状态：产品规则已明确，本站轮次、队列、权限与展示已有本地实现；Cosmo 通信和取图沿用旧 Dispatch 链路，旧积压清理与停用保护已在生产完成，新轮次迁移与真实环境验收尚未完成。实现范围、验证结果及上线前置条件见[迭代记录](../releases/dreamcatcher-rounds.md)。下文保留设计依据，不能将本地实现视为已上线。
 
 ## 1. 产品目标与文档优先级

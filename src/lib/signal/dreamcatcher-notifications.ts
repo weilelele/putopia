@@ -4,7 +4,7 @@ import { sendEmail } from '@/lib/email'
 import { resolveUserEmail } from './world-confirmed-email'
 import { buildDreamcatcherEmail } from './dreamcatcher-email'
 
-/** Only publication queues this email. No recall, participant broadcast or backfill. */
+/** Send a publication notice or a single owner reminder after a zero-vote close. */
 export async function sendDreamcatcherNotifications() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminClient() as any
@@ -19,10 +19,10 @@ export async function sendDreamcatcherNotifications() {
     try {
       const to = await resolveUserEmail(admin, notice.initiatorId)
       if (!to) throw new Error('Original submitter has no deliverable email')
-      if (Date.parse(notice.closesAt) <= Date.now()) throw new Error('Feedback window closed before delivery')
+      if (notice.kind !== 'owner_reminder' && Date.parse(notice.closesAt) <= Date.now()) throw new Error('Feedback window closed before delivery')
       const copy = buildDreamcatcherEmail({ ...notice, siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org' })
       const sent = await sendEmail({
-        to, ...copy, idempotencyKey: `dreamcatcher-ready/${notice.roundId}`, timeoutMs: 15_000,
+        to, ...copy, idempotencyKey: `dreamcatcher-${notice.kind === 'owner_reminder' ? 'owner-reminder' : 'ready'}/${notice.roundId}`, timeoutMs: 15_000,
       })
       failure = sent.error
       provider = sent.id ?? null

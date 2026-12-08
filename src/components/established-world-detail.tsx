@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { History, Info } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { ReportBlockActions } from '@/components/report-block-actions'
 import { LazyImage } from '@/components/lazy-image'
 import { ArchiveButton } from '@/components/archive-button'
@@ -9,10 +9,8 @@ import { ArchiveSheet } from '@/components/archive-sheet'
 import { ArchiveTabs } from '@/components/archive-tabs'
 import { CommentThread } from '@/components/comment-thread'
 import { WorldReportSheet } from '@/components/world-report-sheet'
-import { getArchiveReel } from '@/lib/actions/signal-tasks'
-import type { ArchiveReel } from '@/lib/actions/signal-tasks'
 import { WorldByline } from '@/components/world-byline'
-import { getDiscovererAvatars } from '@/lib/actions/worlds'
+import { getDiscovererAvatars, getLatestWorldSignals } from '@/lib/actions/worlds'
 import { getCommentCountsBulk } from '@/lib/actions/comments'
 import { isFuzzyWorld, isOfficialWorld, worldByline, worldTags } from '@/lib/world-presentation'
 import { useDeviceReporter } from '@/lib/use-device-reporter'
@@ -68,40 +66,12 @@ function ReportList({ reports, empty, onDesignate, onChanged }: {
   )
 }
 
-/** Tuning history: the signal chosen each day, ending in the final form. Loaded on demand. */
-function TuningProcessSheet({ reel, onClose }: { reel: ArchiveReel; onClose: () => void }) {
-  const days = (reel?.days ?? []).filter((d) => d.winner)
-  return (
-    <ArchiveSheet open onClose={onClose} title="Tuning process">
-      <div className="world-tuning">
-        {days.map((d) => (
-          <figure key={d.dayIndex} className="world-tuning__step">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={d.winner!.display_url || d.winner!.processed_url || ''} alt={`Day ${d.dayIndex + 1} chosen signal`} />
-            <figcaption>DAY {d.dayIndex + 1}{d.dispatchAt ? ` · ${d.dispatchAt.slice(0, 10)}` : ''}</figcaption>
-          </figure>
-        ))}
-        {reel.finalAssets.map((f) => (
-          <figure key={f.id} className="world-tuning__step world-tuning__step--final">
-            {f.media === 'video'
-              ? <video src={f.url} poster={f.posterUrl ?? undefined} autoPlay loop muted playsInline />
-              // eslint-disable-next-line @next/next/no-img-element
-              : <img src={f.url} alt="Final form" />}
-            <figcaption>FINAL FORM</figcaption>
-          </figure>
-        ))}
-      </div>
-    </ArchiveSheet>
-  )
-}
-
 export function EstablishedWorldDetail({ world }: { world: World }) {
   const name = world.name_en || world.name
   const canReport = useDeviceReporter()
   const [tab, setTab] = useState<Tab>('observed')
   const [infoOpen, setInfoOpen] = useState(false)
-  const [tuningOpen, setTuningOpen] = useState(false)
-  const [tuningReel, setTuningReel] = useState<ArchiveReel | null>(null)
+  const [confirmedSignal, setConfirmedSignal] = useState<Awaited<ReturnType<typeof getLatestWorldSignals>>[string] | null>(null)
   const [reportKind, setReportKind] = useState<ReportKind | null>(null)
   const [designating, setDesignating] = useState<WorldReportView | null>(null)
   const [designateBusy, setDesignateBusy] = useState(false)
@@ -135,7 +105,7 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
   }
   const avatar = isOfficialWorld(world.id) ? observer?.avatar ?? null : discovererAvatar
   // The first observer's photo becomes the world's picture until it has its own.
-  const heroImage = world.image_path ?? observer?.image ?? null
+  const heroImage = confirmedSignal?.poster_url ?? (confirmedSignal?.media === 'image' ? confirmedSignal.url : null) ?? world.image_path ?? observer?.image ?? null
 
   const load = useCallback(async () => {
     const [obs, ano, first] = await Promise.all([
@@ -162,11 +132,10 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
     if (target) router.push(`/worlds/${encodeURIComponent(target)}`)
   })
 
-  // The tuning-process entry only exists once tuning is complete, i.e. the world has a final form.
   useEffect(() => {
     let live = true
-    getArchiveReel(world.id)
-      .then((r) => { if (live && r.finalAssets.length > 0) setTuningReel(r) })
+    getLatestWorldSignals([world.id])
+      .then(signals => { if (live) setConfirmedSignal(signals[world.id] ?? null) })
       .catch(() => {})
     return () => { live = false }
   }, [world.id])
@@ -188,7 +157,9 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
     <>
       {/* The first discoverer's photo leads the page, full width. */}
       <div className="world-detail__hero">
-        {heroImage
+        {confirmedSignal?.media === 'video'
+          ? <video autoPlay muted playsInline loop preload="metadata" poster={heroImage ?? undefined} src={confirmedSignal.url} className="world-confirmed-clip" aria-label={`Confirmed signal for ${name}`} />
+          : heroImage
           ? <LazyImage src={heroImage} alt={name} sizes="(min-width: 768px) 720px, 100vw" style={{ objectFit: 'cover', display: 'block' }} />
           : <div className="world-fuzzy"><strong>FUZZY SIGNAL</strong><span>Nobody has resolved this world yet. Be the first to observe it.</span></div>}
       </div>
@@ -197,7 +168,6 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
         <span className="world-row__id">{world.id}</span>
         <div className="world-detail__heading">
           <h1>{name}</h1>
-          {tuningReel && <ArchiveButton variant="ghost" size="compact" className="world-detail__icon" aria-label="View tuning process" onClick={() => setTuningOpen(true)}><History aria-hidden size={22} /></ArchiveButton>}
         </div>
         <span className="world-tags">{tags.map((t) => <span key={t} className="world-tag">{t}</span>)}</span>
       </header>
@@ -210,6 +180,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
         <p>{summary}</p>
         <ArchiveButton variant="ghost" size="compact" className="world-detail__icon" aria-label="All observation details" onClick={() => setInfoOpen(true)}><Info aria-hidden size={20} /></ArchiveButton>
       </div>
+
+      <p className="world-detail__notice">Use your device to search for this confirmed world. Record any clues as an observation or anomaly, or share them in Discussion.</p>
 
       <div className="world-actions world-detail__actions">
         <ArchiveButton variant="secondary" size="compact" onClick={() => setReportKind('observation')}>REPORT OBSERVATION</ArchiveButton>
@@ -260,7 +232,6 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
           </div>
         </ArchiveSheet>
       )}
-      {tuningOpen && tuningReel && <TuningProcessSheet reel={tuningReel} onClose={() => setTuningOpen(false)} />}
       {reportKind && (
         <WorldReportSheet key={reportKind} open kind={reportKind} worldId={world.id} worldName={name} canReport={canReport}
           onClose={() => setReportKind(null)}

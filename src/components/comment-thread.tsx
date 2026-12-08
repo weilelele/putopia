@@ -25,6 +25,7 @@ const SUBJECT_BASE: Record<CommentSubjectType, string> = {
 }
 
 const MAX_IMAGES = 3
+type CompositionChange = (kind: 'comment' | 'reply', dirty: boolean, busy: boolean) => void
 
 function getInitials(name: string) {
   return name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -80,12 +81,18 @@ export function CommentThread({
   subjectTitle,
   posthogEvent,
   allowImages = false,
+  compact = false,
+  loginRedirect,
+  onCompositionChange,
 }: {
   subjectType: CommentSubjectType
   subjectId: string
   subjectTitle?: string
   posthogEvent?: string
   allowImages?: boolean
+  compact?: boolean
+  loginRedirect?: string
+  onCompositionChange?: CompositionChange
 }) {
   const { user } = useAuth()
   const isGuest = user.role === 'guest'
@@ -217,6 +224,7 @@ export function CommentThread({
               identities={identities}
               placeholder={`Reply to ${c.author_name}...`}
               onSubmit={(body, asProfileId, imagePaths) => submit(body, c.id, asProfileId, imagePaths)}
+              onCompositionChange={onCompositionChange}
             />
           </div>
         )}
@@ -231,8 +239,8 @@ export function CommentThread({
   }
 
   return (
-    <section className={styles.thread} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.heading}>Discussion{loadState === 'ready' && <span> ({comments.length})</span>}</h2>
+    <section className={compact ? `${styles.thread} ${styles.compactThread}` : styles.thread} aria-labelledby={headingId}>
+      <h2 id={headingId} className={styles.heading}>Discussion{loadState === 'ready' && (!compact || comments.length > 0) && <span> ({comments.length})</span>}</h2>
       {loadState === 'loading' && <p className={styles.feedback} role="status">Loading comments…</p>}
       {loadState === 'error' && <div className={styles.feedback} role="alert">
         <p>Comments could not be loaded.</p>
@@ -240,16 +248,17 @@ export function CommentThread({
       </div>}
       {deleteError && <p className={styles.feedback} role="alert">{deleteError}</p>}
       {roots.length > 0 && <div>{roots.map(c => renderComment(c, 0))}</div>}
-      {loadState === 'ready' && comments.length === 0 && <p className={styles.feedback}>No comments yet. Start the discussion.</p>}
+      {loadState === 'ready' && comments.length === 0 && <p className={styles.feedback}>{compact ? 'No comments yet.' : 'No comments yet. Start the discussion.'}</p>}
       <div className={styles.composer}>
         {isGuest ? <>
-          <p className={styles.feedback}>Log in to join the discussion.</p>
-          <ArchiveLinkButton href={`/login?redirect=${subjectType === 'dreamcatcher' ? '/worlds/live' : `${SUBJECT_BASE[subjectType]}/${subjectId}`}`}>Log in to comment</ArchiveLinkButton>
+          {!compact && <p className={styles.feedback}>Log in to join the discussion.</p>}
+          <ArchiveLinkButton variant={compact ? 'ghost' : 'secondary'} href={`/login?redirect=${encodeURIComponent(loginRedirect ?? (subjectType === 'dreamcatcher' ? '/worlds/live' : `${SUBJECT_BASE[subjectType]}/${subjectId}`))}`}>Log in to comment</ArchiveLinkButton>
         </> : <Composer
           identities={identities}
           allowImages={allowImages}
           placeholder="Add to the discussion…"
           onSubmit={(body, asProfileId, imagePaths) => submit(body, null, asProfileId, imagePaths)}
+          onCompositionChange={onCompositionChange}
         />}
       </div>
       {profileId && <MemberProfileSheet key={profileId} profileId={profileId} onClose={() => setProfileId(null)} />}
@@ -279,12 +288,14 @@ function Composer({
   onSubmit,
   compact,
   allowImages,
+  onCompositionChange,
 }: {
   identities: ImpersonatableProfile[]
   placeholder: string
   onSubmit: (body: string, asProfileId: string | null, imagePaths: string[]) => Promise<{ error: string | null }>
   compact?: boolean
   allowImages?: boolean
+  onCompositionChange?: CompositionChange
 }) {
   const commentFieldId = useId()
   const [text, setText] = useState('')
@@ -294,6 +305,13 @@ function Composer({
   const [staged, setStaged] = useState<StagedImage[]>([])
   const [uploadErr, setUploadErr] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const kind = compact ? 'reply' : 'comment'
+  const dirty = !!text.trim() || staged.length > 0
+
+  useEffect(() => {
+    onCompositionChange?.(kind, dirty, sending)
+  }, [onCompositionChange, kind, dirty, sending])
+  useEffect(() => () => onCompositionChange?.(kind, false, false), [onCompositionChange, kind])
 
   const canAddMore = staged.length < MAX_IMAGES
 

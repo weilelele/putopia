@@ -13,13 +13,20 @@ export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false
   useEffect(() => {
     const element = dialog.current
     if (!element) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (open && !element.open) element.showModal()
     if (!open && element.open) element.close()
     if (!open) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     window.postMessage({ type: 'sheet-open' }, location.origin)
-    return () => { document.body.style.overflow = previousOverflow; window.postMessage({ type: 'sheet-close' }, location.origin); element.close() }
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.postMessage({ type: 'sheet-close' }, location.origin)
+      element.close()
+      // Removing a controlled dialog can clear focus before the browser restores its opener.
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+    }
   }, [open])
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
@@ -32,15 +39,15 @@ export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false
     if (confirmExit) keepEditing.current?.focus()
   }, [confirmExit])
   return <dialog ref={dialog} tabIndex={-1} onKeyDown={event => {
-    if (event.key !== 'Tab') return
+    if (event.key !== 'Tab' || !(event.target instanceof Element) || event.target.closest('dialog') !== event.currentTarget) return
     const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
-      .filter(element => !element.matches(':disabled') && element.tabIndex >= 0 && element.getClientRects().length > 0)
+      .filter(element => element.closest('dialog') === event.currentTarget && !element.matches(':disabled') && element.tabIndex >= 0 && element.getClientRects().length > 0)
     const first = items[0]
     const last = items.at(-1)
     if (!first) { event.preventDefault(); event.currentTarget.focus(); return }
     if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus() }
     else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) { event.preventDefault(); first.focus() }
-  }} onClose={() => setConfirmExit(false)} className={`archive-sheet archive-sheet--${size}${headerless ? ' archive-sheet--headerless' : ''}${className ? ` ${className}` : ''}`} aria-label={headerless && !confirmExit ? title : undefined} aria-labelledby={!headerless || confirmExit ? titleId : undefined} aria-modal="true" onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close() } }}>
+  }} onClose={event => { if (event.target === event.currentTarget) setConfirmExit(false) }} className={`archive-sheet archive-sheet--${size}${headerless ? ' archive-sheet--headerless' : ''}${className ? ` ${className}` : ''}`} aria-label={headerless && !confirmExit ? title : undefined} aria-labelledby={!headerless || confirmExit ? titleId : undefined} aria-modal="true" onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); close() } }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close() } }}>
     <header className={headerless && !confirmExit ? 'archive-sheet__header--minimal' : undefined}>
       <span className="archive-sheet__accent" aria-hidden />
       <ArchiveButton ref={closeButton} className="archive-sheet__close" variant="ghost" aria-label="Close" disabled={busy} onClick={close} type="button"><X size={22} /></ArchiveButton>

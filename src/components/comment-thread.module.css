@@ -16,6 +16,9 @@ button.author:focus-visible { outline: 2px solid var(--color-nucleus); outline-o
 .replies { padding-left: 12px; border-left: 1px solid var(--bd-faint); }
 .replyComposer { padding: 16px 0 16px 12px; }
 .composer { padding-top: 24px; }
+.compactThread .heading { font-size: var(--fs-body); }
+.compactThread .composer { padding-top: var(--s-2); }
+.compactThread .textarea { min-height: 80px; }
 .feedback { color: var(--color-star-dim); font-size: var(--fs-body); line-height: 1.5; margin: 12px 0; }
 .form { min-width: 0; }
 .postAs { display: grid; gap: 8px; margin-bottom: 16px; font-size: var(--fs-label); }

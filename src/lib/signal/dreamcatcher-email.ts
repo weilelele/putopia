@@ -1,16 +1,25 @@
+import { PARALLAX_FINAL_ROUND } from '@/lib/dreamcatcher-round-model'
 import { parallaxArrayName } from '@/lib/parallax-brand'
 
 /** One publication notification, addressed only to the original observer. */
-export function buildDreamcatcherEmail(input: { worldName: string; worldId: string; arrayName?: string; roundNumber: number; closesAt: string; siteUrl: string }) {
+export function buildDreamcatcherEmail(input: { worldName: string; worldId: string; arrayName?: string; roundNumber: number; closesAt: string; siteUrl: string; kind?: 'signals_ready' | 'owner_reminder'; taskId?: string }) {
   const name = input.worldName.replace(/[\r\n]/g, ' ').slice(0, 120)
   const array = parallaxArrayName(input.arrayName ?? 'Parallax Array')
-  const url = `${input.siteUrl.replace(/\/$/, '')}/worlds/${encodeURIComponent(input.worldId)}`
+  const root = input.siteUrl.replace(/\/$/, '')
+  const url = input.taskId ? `${root}/worlds?vote=${encodeURIComponent(input.taskId)}` : `${root}/worlds/${encodeURIComponent(input.worldId)}`
   const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const closes = new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
-  const subject = `A new signal from your world — Round ${input.roundNumber}`
-  const introduction = `The ${array} has received a new set of images linked to “${name}”.`
-  const guidance = 'Look through the images and choose the one that feels closest to what you experienced. Your response will guide the next observation.'
-  const text = `Your observation has returned a signal.\n\n${introduction}\n\n${guidance}\n\nCommunity feedback is open until ${closes}.\n\nView the signals: ${url}\n\nMultiverse Collective`
+  const reminder = input.kind === 'owner_reminder'
+  const subject = reminder ? `Your world is waiting for your vote — Round ${input.roundNumber}` : `A new signal from your world — Round ${input.roundNumber}`
+  const headline = reminder ? 'Your world is waiting for your vote.' : 'Your observation has returned a signal.'
+  const introduction = reminder ? `Voting closed with no responses for “${name}”.` : `The ${array} has received a new set of signals linked to “${name}”.`
+  const choice = 'Look through the images and choose the one that feels closest to what you experienced.'
+  const guidance = reminder ? (input.roundNumber >= PARALLAX_FINAL_ROUND
+    ? 'Your vote will confirm the world so others can look for it in Observe.'
+    : 'Your exploration is paused. Your choice will move it into the next search.') : input.roundNumber >= PARALLAX_FINAL_ROUND
+    ? `${choice} This vote decides the final result.`
+    : `${choice} Your response will guide the next observation.`
+  const text = `${headline}\n\n${introduction}\n\n${guidance}\n\n${reminder ? '' : `Community feedback is open until ${closes}.\n\n`}View the signals: ${url}\n\nMultiverse Collective`
   const site = escape(input.siteUrl.replace(/\/$/, ''))
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="dark"/></head>
 <body style="margin:0;padding:0;background-color:#080C20;color:#F5F5F5;font-family:'Courier Prime','Courier New',Courier,monospace;">
@@ -22,10 +31,10 @@ export function buildDreamcatcherEmail(input: { worldName: string; worldId: stri
 </tr></table></td></tr>
 <tr><td bgcolor="#10162D" style="background-color:#10162D;padding:28px 24px;">
 <p style="margin:0 0 20px;font-size:12px;line-height:1.5;color:#E35205;">PARALLAX ARRAY · ROUND ${input.roundNumber}</p>
-<h1 style="margin:0 0 24px;font-size:28px;line-height:1.2;font-weight:700;color:#F5F5F5;">Your observation has returned a signal.</h1>
+<h1 style="margin:0 0 24px;font-size:28px;line-height:1.2;font-weight:700;color:#F5F5F5;">${headline}</h1>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;color:#F5F5F5;">${escape(introduction)}</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#F5F5F5;">${guidance}</p>
-<p style="margin:0 0 24px;font-size:13px;line-height:1.6;color:#F5F5F5;">Community feedback is open until<br/><strong>${escape(closes)}</strong>.</p>
+${reminder ? '' : `<p style="margin:0 0 24px;font-size:13px;line-height:1.6;color:#F5F5F5;">Community feedback is open until<br/><strong>${escape(closes)}</strong>.</p>`}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center" bgcolor="#E35205" style="background-color:#E35205;"><a href="${escape(url)}" style="display:block;padding:16px 12px;font-size:14px;line-height:1.4;font-weight:700;color:#10162D;text-decoration:none;">VIEW THE SIGNALS</a></td></tr></table>
 </td></tr>
 <tr><td style="padding-top:24px;text-align:center;"><p style="margin:0;font-size:12px;line-height:1.8;color:#F5F5F5;">EXPLORING PARALLEL WORLDS, TOGETHER<br/><a href="${site}" style="color:#F5F5F5;text-decoration:none;">Multiverse Collective</a></p></td></tr>

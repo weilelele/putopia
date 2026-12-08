@@ -19,7 +19,7 @@ import playerStyles from './dreamcatcher-live-video.module.css'
 type Props = {
   library: DreamcatcherLiveVideoLibrary | null
   working: boolean
-  fallbackImage: string
+  fallbackImage: string | null
   label: string
 }
 
@@ -43,6 +43,7 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
   const { phase } = synced
   const pool = library?.[phase] ?? []
   const asset = pool.length ? pool[synced.index % pool.length] : null
+  const poster = asset?.posterUrl ?? library?.resting[0]?.posterUrl ?? fallbackImage
   const steady = phase === 'resting' || phase === 'working'
   const poolSignature = pool.map((item) => item.assetId).join(':')
   const nextUrl = steady && pool.length > 1 ? pool[(synced.index + 1) % pool.length].url : null
@@ -81,12 +82,16 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
       data-reconnecting={reconnectingPhase === phase ? 'true' : 'false'}
       data-signal-filter="analog-interference" data-signal-phase={phase}>
       {asset ? (
-        <StateClip key={`${phase}:${asset.assetId}:${synced.sequence}`} url={asset.url} poster={fallbackImage}
-          label={label} loop={steady} fallbackImage={fallbackImage}
+        <StateClip key={`${phase}:${asset.assetId}:${synced.sequence}`} url={asset.url} poster={poster}
+          label={label} loop={steady}
           onEnded={() => setCursor((current) => advanceDreamcatcherPlayback(current, working, library))} />
       ) : (
-        <Image alt={label} fill loading="eager" sizes="(max-width: 640px) 100vw, 1200px" src={fallbackImage} />
+        <>
+          {poster && <Image alt={label} fill unoptimized loading="eager" sizes="(max-width: 640px) 100vw, 1200px" src={poster} />}
+          <span className={playerStyles.unavailable} role="status">SIGNAL UNAVAILABLE</span>
+        </>
       )}
+      {(asset || poster) && <span className={playerStyles.interference} aria-hidden />}
       <span aria-live="polite" className={styles.signalNotice}>
         {reconnectingPhase === phase ? 'SIGNAL REACQUIRING' : null}
       </span>
@@ -94,12 +99,13 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
   )
 })
 
-function StateClip({ url, label, loop, poster, fallbackImage, onEnded }: {
-  url: string; label: string; loop: boolean; poster: string; fallbackImage: string; onEnded: () => void
+function StateClip({ url, label, loop, poster, onEnded }: {
+  url: string; label: string; loop: boolean; poster: string | null; onEnded: () => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
   const [blocked, setBlocked] = useState(false)
+  const [playing, setPlaying] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -125,16 +131,16 @@ function StateClip({ url, label, loop, poster, fallbackImage, onEnded }: {
     <>
       {failed ? (
         <>
-          <Image alt={label} fill sizes="(max-width: 640px) 100vw, 1200px" src={fallbackImage} />
+          {poster && <Image alt={label} fill unoptimized sizes="(max-width: 640px) 100vw, 1200px" src={poster} />}
           <span className={playerStyles.unavailable} role="status">VIDEO COULD NOT LOAD</span>
         </>
       ) : (
         <SurveillanceVideo key={attempt} preset="worlds-b" mediaRef={videoRef} label={label} className={`${styles.liveVideo} ${playerStyles.video}`}
-          loop={loop} poster={poster} src={url}
+          loop={loop} poster={poster ?? undefined} src={url}
           onEnded={loop ? undefined : onEnded} onError={() => setFailed(true)}
-          onPlaying={() => setBlocked(false)} />
+          onPlaying={() => { setBlocked(false); setPlaying(true) }} />
       )}
-      {!failed && !blocked ? <span className={playerStyles.liveBadge}><span aria-hidden className={playerStyles.liveDot} />LIVE</span> : null}
+      {playing && !failed && !blocked ? <span className={playerStyles.liveBadge}><span aria-hidden className={playerStyles.liveDot} />LIVE</span> : null}
       {failed || blocked ? <div className={playerStyles.controls}>
         <ArchiveButton variant="secondary" onClick={failed
           ? () => { setFailed(false); setAttempt((value) => value + 1) }

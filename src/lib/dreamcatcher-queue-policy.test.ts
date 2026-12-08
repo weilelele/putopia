@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceQueueOrder, isDeviceQueueEntry } from './dreamcatcher-queue-policy'
+import { deviceQueueOrder, isActiveDeviceSearch, isDeviceQueueEntry } from './dreamcatcher-queue-policy'
 describe('public device queue', () => {
   it('keeps device work, including subsequent rounds', () => {
     for (const roundStatus of ['queued', 'processing']) expect(isDeviceQueueEntry({status: 'queued', roundStatus})).toBe(true)
@@ -11,6 +11,12 @@ describe('public device queue', () => {
     expect(isDeviceQueueEntry({status:'returning'})).toBe(true)
     expect(isDeviceQueueEntry({status:'awaiting_dispatch'})).toBe(false)
     expect(isDeviceQueueEntry({status:'awaiting_vote'})).toBe(false)
+  })
+  it('keeps a shared search active while its signals are outstanding', () => {
+    const head = { status: 'awaiting_dispatch', roundStatus: 'awaiting_assets', sharedQueue: true }
+    expect(isDeviceQueueEntry(head)).toBe(true)
+    expect(isActiveDeviceSearch(head)).toBe(true)
+    expect(isActiveDeviceSearch({ ...head, roundStatus: 'waiting_capacity' })).toBe(false)
   })
 })
 
