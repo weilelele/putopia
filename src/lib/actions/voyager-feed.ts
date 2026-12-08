@@ -102,7 +102,7 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
     attemptedWrite = true
     const result = await db.from('voyager_feed_entries').insert({ id, author_id: authorId, creator_id: viewer.id, parent_id: parentId, reply_to_id: replyToId, body, image_path: imagePath }).select('id').single()
     if (result.error) return { outcome: ['42501','23514','P0001'].includes(result.error.code) ? 'rejected' : 'unknown', error: 'Publishing could not be confirmed. Retry this post; duplicate posts will not be created.' }
-    if (parentId && viewer.role === 'architect') {
+    if (parentId) {
       after(() => notifyArchitectReply({ kind: 'feed', id }))
     }
     revalidatePath('/voyagers')
