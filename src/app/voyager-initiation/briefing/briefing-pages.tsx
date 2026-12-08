@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import SmartImage from '@/components/smart-image'
@@ -26,26 +26,22 @@ const LONDON_CLIP = `${MEDIA}/london-device.mp4`
 const PRESS_CLIP = `${MEDIA}/console-press.mp4`
 export const FOLLOWING_CLIPS = [LONDON_CLIP, PRESS_CLIP]
 
-export function DevicePage({ state }: { state: PageState }) {
-  const film = useRef<HTMLVideoElement>(null)
-  useScene(state.active, (scene, reduced) => {
+export function DevicePage({ state, film, preparing }: { state: PageState; film: RefObject<HTMLVideoElement | null>; preparing: boolean }) {
+  useScene(state.active && !preparing, (scene, reduced) => {
     const video = film.current!
-    const show = () => { video.dataset.show = '' }
-    releaseVideo(video)
-    delete video.dataset.show
+    const show = () => video.setAttribute('data-show', '')
     // The film's lamp pulses, so reduced motion keeps to its still poster.
     if (reduced) { show(); return }
-    // The film starts and loops in the dark, so it is revealed once playing: the lit poster would flash first. The poster
-    // takes over only if the film cannot start promptly (still streaming, or autoplay refused).
+    // ReceivingScreen has prepared this exact element. Keep its source and playback across the handover.
     scene.listen(video, 'playing', show)
-    scene.later(show, 800)
-    attachVideo(video)
-    void video.play().catch(() => { if (scene.alive()) show() })
+    if (!video.getAttribute('src')) attachVideo(video)
+    if (!video.paused) show()
+    else void video.play().catch(() => { /* The receiving screen handles the initial playback permission. */ })
     // Browsers suspend a muted film while the page is hidden and may not resume it, and nothing else restarts this loop.
     scene.listen(document, 'visibilitychange', () => { if (!document.hidden) void video.play().catch(() => {}) })
     return () => releaseVideo(video)
   })
-  return <BriefingPage state={state} className={s.p1} label="The device">
+  return <BriefingPage state={state} className={s.p1} label="The device" preparing={preparing}>
     <div className={s.film} data-briefing-target="media" role="img" aria-label="Under a slow, pulsing light, each time it goes dark the screen cuts to another moment of Multiverse Console footage: a dial tuned from static to a robot reading in a forest, hands holding a real Console tuned into a world, a forest fairy and a starry hillside.">
       <video ref={film} data-src={OPENING_FILM} poster={`${MEDIA}/console-real.jpg`} muted playsInline loop preload="auto" />
     </div>

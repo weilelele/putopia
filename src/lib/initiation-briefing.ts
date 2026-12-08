@@ -84,15 +84,14 @@ export function briefingTapTarget(page: number, blocked: boolean): number | null
 }
 
 /**
- * The briefing opens on the wordmark shuffling until page 1's film is downloaded. It never strands a slow connection:
- * after `hardMs`, or if the download fails, the briefing opens on the film's poster while the film streams.
+ * Downloading the film is not enough: the same video element must be playing and have presented a frame.
+ * A slow connection offers a retry after `hardMs`; it never automatically opens on a frozen poster.
  */
 export const BRIEFING_RECEIVE = { hardMs: 12000 } as const
-export type BriefingReceiveOutcome = 'ready' | 'failed' | 'timeout'
+export type BriefingReceiveOutcome = 'ready' | 'timeout'
 
-export function briefingReceiveOutcome(input: { elapsedMs: number; ready: boolean; settled: boolean }): BriefingReceiveOutcome | null {
-  if (input.ready) return 'ready'
-  if (input.settled) return 'failed'
+export function briefingReceiveOutcome(input: { elapsedMs: number; ready: boolean; playing: boolean; presented: boolean }): BriefingReceiveOutcome | null {
+  if (input.ready && input.playing && input.presented) return 'ready'
   return input.elapsedMs >= BRIEFING_RECEIVE.hardMs ? 'timeout' : null
 }
 

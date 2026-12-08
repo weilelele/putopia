@@ -82,9 +82,9 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 export type PageState = { active: boolean; leaving: boolean; dir: number; visit: number }
 
-export function BriefingPage({ state, className, label, children }: { state: PageState; className: string; label: string; children: ReactNode }) {
+export function BriefingPage({ state, className, label, children, preparing = false }: { state: PageState; className: string; label: string; children: ReactNode; preparing?: boolean }) {
   return <section className={`${s.page} ${className}`} data-active={state.active || undefined} data-leaving={state.leaving || undefined}
-    style={{ '--dir': state.dir } as CSSProperties} aria-label={label} aria-hidden={!state.active} inert={!state.active}>
+    data-preparing={preparing || undefined} style={{ '--dir': state.dir } as CSSProperties} aria-label={label} aria-hidden={!state.active} inert={!state.active}>
     {children}
   </section>
 }
