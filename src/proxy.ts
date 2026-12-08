@@ -128,9 +128,8 @@ export async function proxy(request: NextRequest) {
   // /voyager-pack is a public product page — accessible to all users including guests.
   // Auth + purchase gating is handled inside /api/checkout.
 
-  // Device claims require a signed-in account. Applicant eligibility and
-  // payment authorization are enforced again by /api/device-checkout.
-  if (pathname.startsWith('/devices/claim')) {
+  // Keep historical device order confirmations private.
+  if (pathname === '/devices/claim/success') {
     if (!user) {
       const loginUrl = request.nextUrl.clone()
       const returnTo = `${pathname}${request.nextUrl.search}`

@@ -18,8 +18,6 @@ import { ONBOARDING_REEL } from '@/lib/onboarding-video'
 import { rememberPostRegisterRedirect } from '@/lib/post-register-redirect'
 import { OnboardingSuccessScreen } from '@/components/onboarding-success-screen'
 import { useAuth } from '@/lib/auth-context'
-import { evaluateOnboardingSuccessExperiment } from '@/lib/onboarding-success-experiment-client'
-import { ONBOARDING_SUCCESS_FLAG, onboardingSuccessExposureProperties, type OnboardingSuccessVariant } from '@/lib/onboarding-success-experiment'
 
 /* ─── Onboarding Version ─────────────────────────── */
 const ONBOARDING_VERSION = 'v3'
@@ -53,7 +51,6 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
   const [submitError, setSubmitError]     = useState('')
   const [showTransition, setShowTransition] = useState(false)
   const [pendingEmail, setPendingEmail]   = useState<string | null>(null)
-  const [successVariant, setSuccessVariant] = useState<OnboardingSuccessVariant | null>(null)
 
   /* ── UTM-driven content variant ──
      Resolved from first-touch utm_content (ad group), with ?variant= override
@@ -70,7 +67,7 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
     try { rememberPostRegisterRedirect(localStorage, params.get('redirect'), window.location.origin, Date.now()) } catch { /* Storage is a convenience only. */ }
   }, [params])
 
-  /* The experiment is shown only immediately after a successful submission.
+  /* The invitation is email-first after both a fresh submission and a return visit.
      Returning visits (including browser back/forward cache) always restore the inbox screen. */
   useEffect(() => {
     if (params.get('preview') !== null) {
@@ -79,7 +76,6 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
       return
     }
     function restoreInbox() {
-      setSuccessVariant(null)
       setPendingEmail(localStorage.getItem('putopia_pending_email'))
     }
     // Hydrate the saved address, without restoring experiment presentation.
@@ -173,12 +169,7 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
       setSubmitting(false)
       return
     }
-    const experimentVariant = await evaluateOnboardingSuccessExperiment({
-      environment: analyticsEnvironment, qa: sp.get('qa') === '1' || sp.has('preview'), internal: user.role === 'architect', userId: user.id,
-    })
-    setSuccessVariant(experimentVariant)
     posthog.capture('waitlist_submitted', {
-      ...onboardingSuccessExposureProperties(experimentVariant),
       is_test: analyticsEnvironment !== 'production',
       is_internal_qa: user.role === 'architect' || sp.get('qa') === '1' || sp.has('preview'),
       utm_source:   utm.utm_source   ?? undefined,
@@ -215,7 +206,7 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
     setPendingEmail(normalizedEmail)
   }
 
-  /* Fresh success may show B; restored pending-email visits always show control. */
+  /* The retired experiment never controls presentation: fresh and returning users activate by email. */
   if (pendingEmail) {
     return (
       <div className="onboarding-archive" style={{
@@ -223,20 +214,11 @@ function OnboardingInner({ variants, analyticsEnvironment }: { variants: Onboard
         background: 'var(--color-deep-2)',
         overflowY: 'auto',
         display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: successVariant === 'test' ? 'flex-start' : 'center',
+        alignItems: 'center', justifyContent: 'flex-start',
       }}>
-        <div className="onboarding-shell" style={{ width: '100%', maxWidth: successVariant === 'test' ? undefined : 480, padding: successVariant === 'test' ? 0 : '0 1.5rem', flexShrink: successVariant === 'test' ? 0 : undefined, display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-          {successVariant !== 'test' && <VideoSection key={v.videoCta} src={v.videoCta} />}
+        <div className="onboarding-shell" style={{ width: '100%', padding: 0, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
           <OnboardingSuccessScreen
             email={pendingEmail}
-            variant={successVariant ?? 'control'}
-            onInitiation={() => {
-              try {
-                posthog.capture('onboarding_initiation_clicked', { experiment: ONBOARDING_SUCCESS_FLAG, onboarding_success_variant: successVariant,
-                  is_test: analyticsEnvironment !== 'production', is_internal_qa: user.role === 'architect' || params.get('qa') === '1' }, { transport: 'sendBeacon' })
-              } catch { /* Analytics cannot block the next step. */ }
-              window.location.assign('/voyager-initiation?briefing=1')
-            }}
             onStartOver={() => {
               localStorage.removeItem('putopia_pending_email')
               setPendingEmail(null)

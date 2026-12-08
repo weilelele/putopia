@@ -11,13 +11,6 @@ export const INITIATION_FAQ_GROUPS = [
     },
     { question: 'What is the Antenna, and what does it do?', answer: 'Antenna for Multiverse Console. An emblem of the Collective. A connection to the unknown. It receives a particular category of parallel-world signals when installed on top of the Console. We are still learning what those signals contain. Explore them together.' },
     { question: 'Can I add a Console later?', answer: `Yes. Initial Pack members can add Console + Pack 4 for ${initiationPriceLabel('legacy_upgrade')}. Buying Complete upfront saves $10 compared with the current Initial + upgrade.` },
-    {
-      question: 'How do I claim a Console?',
-      answer: 'If you purchased the Complete Voyager Pack or upgraded your Initial Voyager Pack with Console + Pack 4, go to the ',
-      claimLink: '/devices',
-      afterClaimLink: ' page and choose an available batch to claim your Console.',
-    },
-    { question: 'Can I change my Console batch?', answer: 'Before shipment, subject to availability. Once shipped, the batch cannot be changed.' },
   ] },
   { id: 'membership', title: 'Membership & payment', items: [
     { question: 'What is the difference between the bundles?', answer: 'Both include Voyager membership and remote access to the Parallax Array. Initial includes Packs 1–2; Complete adds the Console and Pack 4.' },
@@ -50,7 +43,7 @@ export const MEMBERSHIP_FAQ_GROUPS = [
   { id: 'membership', title: 'Membership & payment', items: [
     {
       question: 'What does Voyager Membership include?',
-      answer: 'All three options include Voyager access to Mission Briefings, Parallax Array observation submissions, Classified Intel and Member Votes. The $12 Membership includes no physical Packs or Console claim.',
+      answer: 'All three options include Voyager access to Mission Briefings, Parallax Array observation submissions, Classified Intel and Member Votes. The $12 Membership covers digital access. Physical Packs are available separately.',
       paragraphs: ['Initial Voyager Pack includes Packs 1–2. Complete Voyager Pack includes all four Packs, including the Multiverse Console.'],
     },
     {

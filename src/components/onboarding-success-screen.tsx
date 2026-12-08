@@ -1,7 +1,5 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ArchiveButton } from './archive-button'
 import { OnboardingInvitation } from './onboarding-invitation'
 import type { OnboardingSuccessVariant } from '@/lib/onboarding-success-experiment'
 
@@ -32,128 +30,15 @@ function getEmailProvider(email: string) {
   return domain ? (EMAIL_PROVIDERS[domain] ?? null) : null
 }
 
-export function OnboardingSuccessScreen({
-  email,
-  onStartOver,
-  onEnter,
-  variant = 'control',
-  onInitiation,
-}: {
+/** Email activation for production; the test variant is retained only for historical dev previews. */
+export function OnboardingSuccessScreen({ email, onStartOver, onEnter, variant = 'control', onInitiation }: {
   email: string
   onStartOver: () => void
   onEnter: () => void
   variant?: OnboardingSuccessVariant
-  onInitiation: () => void
+  onInitiation?: () => void
 }) {
-  const [visible, setVisible] = useState(false)
-  const provider = getEmailProvider(email)
-  const test = variant === 'test'
-
-  useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 60)
-    return () => clearTimeout(t)
-  }, [])
-
-  const fadeIn: React.CSSProperties = {
-    opacity:   visible ? 1 : 0,
-    transform: visible ? 'translateY(0)' : 'translateY(12px)',
-    transition: 'opacity 0.5s ease, transform 0.5s ease',
-  }
-
-  if (test) return <OnboardingInvitation email={email} provider={provider} onInitiation={onInitiation} onStartOver={onStartOver} />
-
-  // Preserve the inbox-first control, including return visits from either group.
-  return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', gap: 'var(--s-5)',
-      ...fadeIn,
-    }}>
-
-      {/* Status + what to do */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-        <div style={{
-          fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-caption)', fontWeight: 700,
-          letterSpacing: '0.04em', color: 'var(--color-nucleus-2)',
-        }}>
-          SIGNAL TRANSMITTED
-        </div>
-        <h2 style={{
-          fontFamily: 'var(--font-body)', fontWeight: 700,
-          fontSize: 'var(--fs-h3)', lineHeight: 1.2,
-          color: 'var(--color-star)', margin: 0,
-        }}>
-          Check your inbox.
-        </h2>
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-body)',
-          color: 'var(--color-star-dim)', lineHeight: 1.5, margin: 0,
-        }}>
-          Open the email from Multiverse Collective to activate your access.
-        </p>
-      </div>
-
-      {/* Where it went — the correction lives next to the address it corrects */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          gap: 'var(--s-3)',
-          borderTop: '1px solid var(--bd-faint)', borderBottom: '1px solid var(--bd-faint)',
-          padding: 'var(--s-1) 0 var(--s-1) 0',
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-1)', minWidth: 0, padding: 'var(--s-2) 0' }}>
-            <span style={{
-              fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-caption)',
-              color: 'var(--color-star-dim)',
-            }}>
-              Sent to
-            </span>
-            <span style={{
-              fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-body)', fontWeight: 700,
-              color: 'var(--color-star)', overflowWrap: 'anywhere',
-            }}>
-              {email}
-            </span>
-          </div>
-          <ArchiveButton
-            onClick={onStartOver}
-            variant="ghost"
-            size="compact"
-            aria-label="Change email"
-            style={{ flexShrink: 0, marginRight: '-0.5rem' }}
-          >
-            Change
-          </ArchiveButton>
-        </div>
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-caption)',
-          color: 'var(--color-star-dim)', lineHeight: 1.4, margin: 0,
-        }}>
-          Not there in a minute? Check spam or promotions.
-        </p>
-      </div>
-
-      {/* Actions */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-3)' }}>
-        {provider && (
-          <a
-            href={provider.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="archive-button archive-button--primary archive-button--full"
-          >
-            Open {provider.name} <span aria-hidden>↗</span>
-          </a>
-        )}
-
-        <ArchiveButton
-          onClick={onEnter}
-          variant="secondary"
-          fullWidth
-        >
-          Explore before activating <span aria-hidden>→</span>
-        </ArchiveButton>
-      </div>
-
-    </div>
-  )
+  return <OnboardingInvitation email={email} provider={getEmailProvider(email)}
+    mode={variant === 'test' ? 'initiation' : 'activation'}
+    onInitiation={onInitiation ?? onEnter} onStartOver={onStartOver} onEnter={onEnter} />
 }
