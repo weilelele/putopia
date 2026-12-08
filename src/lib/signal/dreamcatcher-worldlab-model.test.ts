@@ -33,9 +33,30 @@ describe('WorldLab rounds', () => {
     }, ids)
     expect(first.targets).toHaveLength(4)
     expect(narrow(2, [1, 3, 0]).targets.map(target => target.referenceVideoIds?.[0])).toEqual([videoId(1), videoId(3), videoId(0)])
+    expect(narrow(2, [1, 3])).toMatchObject({ worldDescriptionCount: 2, shotCount: 2 })
     expect(narrow(3, [0, 3])).toMatchObject({ worldDescriptionCount: 2, shotCount: 2 })
     expect(() => narrow(3, [1])).toThrow('Explore survivors are incomplete')
-    expect(planWorldLabResult(partialBatch(), request, true, true)).toMatchObject({ status: 'blocked' })
+    expect(() => narrow(2, [1, 1])).toThrow('Explore survivors are incomplete')
+    expect(planWorldLabResult(partialBatch(), request, true, true)).toMatchObject({ status: 'ready' })
+  })
+
+  it('opens Explore with three opening candidates from a terminal batch without retrying the fourth', () => {
+    const batch = partialBatch()
+    batch.videos[3] = fullyGenerated.videos[3]
+    const remaining = [batch.videos[0], batch.videos[1], batch.videos[3]]
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: remaining })
+    expect(planWorldLabResult({ ...batch, status: 'running' }, request, false, true)).toEqual({ status: 'poll' })
+    expect(planWorldLabResult({ ...batch, roundNumber: 2 }, { ...request, roundNumber: 2 }, true, true))
+      .toMatchObject({ status: 'blocked' })
+  })
+
+  it('opens a two-option final ballot or regenerates if only one option is usable', () => {
+    const batch = partialBatch()
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: batch.videos.slice(0, 2) })
+    batch.videos[1].status = 'failed'
+    expect(planWorldLabResult(batch, request, true, true)).toEqual({ status: 'regenerate' })
+    batch.videos[0].status = 'failed'
+    expect(planWorldLabResult(batch, request, true, true)).toMatchObject({ status: 'blocked' })
   })
 
   it('assigns four distinct candidates and keeps the request deterministic', () => {

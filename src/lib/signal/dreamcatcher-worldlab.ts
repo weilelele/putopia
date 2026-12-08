@@ -14,6 +14,7 @@ type State = {
   batchId?: string
   retry?: { id: string; videoIds?: string[]; sent?: boolean }
   receipt?: WorldLabBatch
+  regeneratedFrom?: string
 }
 type Work = { id: string; lease: string; input: RoundInput; state: State }
 type WorldLabClient = Awaited<ReturnType<typeof connectWorldLab>>
@@ -105,6 +106,14 @@ export async function syncDreamcatcherWorldLab(token: string) {
     const plan = planWorldLabResult(batch, payload, !!job.state.retry?.sent, job.input.exploreRules === 2)
     if (plan.status !== 'poll') job.state.receipt = batch
     if (plan.status === 'blocked') return await release(job, 'failed', plan.error, null) ? 'needs-attention' : 'superseded'
+    if (plan.status === 'regenerate') {
+      if (job.state.regeneratedFrom) {
+        return await release(job, 'failed', 'Explore needs two playable candidates after regeneration', null) ? 'needs-attention' : 'superseded'
+      }
+      const { data, error } = await db.rpc('regenerate_dreamcatcher_worldlab', { p_request: job.id, p_lease: job.lease, p_batch: batchId })
+      if (error) throw new Error('Could not restart WorldLab opening batch')
+      return data ? 'regenerating' : 'superseded'
+    }
 
     // Save the exact retry call before sending it. Replay only that call after a lost response.
     if (plan.status === 'retry' && !job.state.retry) {
@@ -112,7 +121,7 @@ export async function syncDreamcatcherWorldLab(token: string) {
       if (!await save(job, null)) return 'superseded'
     }
     const retry = job.state.retry
-    if (retry && !retry.sent) {
+    if (retry && !retry.sent && plan.status !== 'ready') {
       await client.retryFailed(batchId, retry.id, retry.videoIds)
       retry.sent = true
       return await release(job, 'running', null, 25_000) ? 'retried' : 'superseded'

@@ -1,7 +1,7 @@
 .ballot { display: flex; flex-direction: column; gap: var(--s-3); }
 .ballotContext { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
 .ballotContext :global(.world-byline__name) { white-space: normal; overflow-wrap: anywhere; }
-.rounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--bd-faint); }
+.rounds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--bd-faint); }
 .rounds button[aria-current] { color: var(--color-nucleus); border-bottom: 2px solid var(--color-nucleus); }
 .meta { margin: 2px 0 0; font-size: var(--fs-caption); color: var(--color-star-dim); text-align: center; }
 .preview { position: relative; flex: none; width: min(100%, 212px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; border: 1px solid var(--bd-faint); background: #080C20; }
