@@ -10,6 +10,8 @@
  *   RESEND_FROM     — optional; defaults to the Multiverse Collective no-reply
  */
 
+import { isInvalidEmailError } from '@/lib/email-validation'
+
 const RESEND_ENDPOINT = 'https://api.resend.com/emails'
 const DEFAULT_FROM = 'Multiverse Collective <noreply@multiverseco.org>'
 
@@ -25,7 +27,7 @@ type SendEmailInput = {
 
 export async function sendEmail(
   input: SendEmailInput,
-): Promise<{ error: string | null; id?: string }> {
+): Promise<{ error: string | null; id?: string; errorCode?: 'invalid_email' }> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {
     // Soft-fail: a missing key must never break the user action that triggered
@@ -61,7 +63,10 @@ export async function sendEmail(
     if (!res.ok) {
       const detail = payload?.message ?? payload?.name ?? ''
       console.error('[email] Resend send failed', res.status, detail)
-      return { error: `Resend ${res.status}` }
+      return {
+        error: `Resend ${res.status}`,
+        ...(isInvalidEmailError({ status: res.status, message: detail }) ? { errorCode: 'invalid_email' as const } : {}),
+      }
     }
     return { error: null, id: payload?.id }
   } catch (e) {

@@ -82,7 +82,7 @@ export function activationLink(userId: string, next?: string | null): string {
   return link.href
 }
 
-export async function sendActivationEmail(input: { userId: string; email: string; purpose: ActivationPurpose; next?: string | null; timeoutMs?: number }): Promise<{ error: string | null }> {
+export async function sendActivationEmail(input: { userId: string; email: string; purpose: ActivationPurpose; next?: string | null; timeoutMs?: number }): ReturnType<typeof sendEmail> {
   return sendEmail({ to: input.email, timeoutMs: input.timeoutMs, ...activationEmail(activationLink(input.userId, input.next), input.purpose) })
 }
 
