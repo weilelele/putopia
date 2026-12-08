@@ -265,42 +265,85 @@ export function FrequencyDemo() {
   )
 }
 
-const antennaViews = [
-  { id: 'mounted', alt: 'The warm gray X / HELIX Antenna mounted on the Multiverse Console' },
-  { id: 'standalone', alt: 'The X / HELIX Antenna on its own, showing its recessed spiral' },
-] as const
+// U–AF from the team catalog. U, X and Z use the matching gray design and mounted views.
+const antennaDesigns: ReadonlyArray<{ code: string; name: string; hasMountedView?: boolean }> = [
+  { code: 'U', name: 'Sector', hasMountedView: true },
+  { code: 'V', name: 'Cassette' },
+  { code: 'W', name: 'Quadrant' },
+  { code: 'X', name: 'Helix', hasMountedView: true },
+  { code: 'Y', name: 'Louver' },
+  { code: 'Z', name: 'Iris', hasMountedView: true },
+  { code: 'AA', name: 'Gate' },
+  { code: 'AB', name: 'Helio' },
+  { code: 'AC', name: 'Relay' },
+  { code: 'AD', name: 'Archive' },
+  { code: 'AE', name: 'Paradox' },
+  { code: 'AF', name: 'Vector' },
+]
+
+const mountedAntennaFrames = antennaDesigns.filter(design => design.hasMountedView).map((design, index, designs) => ({
+  ...design,
+  src: `${assets}/antennas/${design.code.toLowerCase()}-mounted.webp`,
+  mounted: true,
+  duration: index === designs.length - 1 ? 3000 : 1800,
+}))
+
+const antennaSequence = [
+  ...antennaDesigns.map(design => ({
+    ...design,
+    src: `${assets}/antennas/${design.code.toLowerCase()}.webp`,
+    mounted: false,
+    duration: 550,
+  })),
+  ...mountedAntennaFrames,
+]
 
 export function AntennaDemo() {
   const motion = useContext(DemoMotion)
   const stageRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [active, setActive] = useState(0)
+  const [playlist, setPlaylist] = useState<typeof antennaSequence | null>(null)
   useVisibleDemo(stageRef, motion, setVisible)
 
   useEffect(() => {
-    if (!motion || !visible) return
-    const interval = window.setInterval(() => setActive(index => (index + 1) % antennaViews.length), 5200)
-    return () => window.clearInterval(interval)
-  }, [motion, visible])
+    if (!motion || !visible || playlist) return
+    let stopped = false
 
-  const shown = motion ? active : 0
+    // Decode the small local frames ahead of time so the rapid cuts don't reveal empty images.
+    void Promise.all(antennaSequence.map(frame => {
+      const image = new window.Image()
+      image.src = frame.src
+      return image.decode().then(() => frame, () => null)
+    })).then(frames => {
+      if (!stopped) setPlaylist(frames.filter(frame => frame !== null))
+    })
+
+    return () => { stopped = true }
+  }, [motion, visible, playlist])
+
+  useEffect(() => {
+    if (!motion || !visible || !playlist || playlist.length < 2) return
+    const timer = window.setTimeout(() => setActive((active + 1) % playlist.length), playlist[active].duration)
+    return () => window.clearTimeout(timer)
+  }, [active, motion, visible, playlist])
+
+  const shown = motion ? playlist?.[active] ?? antennaSequence[0] : mountedAntennaFrames[0]
 
   return (
     <figure className={styles.demo}>
       <div ref={stageRef} className={styles.antennaImages}>
-        {antennaViews.map((view, index) => (
-          <Image
-            key={view.id}
-            src={`${assets}/antenna-helix-${view.id}.jpg`}
-            alt={view.alt}
-            aria-hidden={shown !== index}
-            data-current={shown === index}
-            data-view={view.id}
-            fill
-            sizes="(min-width: 1100px) 690px, calc(100vw - 32px)"
-          />
-        ))}
+        <Image
+          src={shown.src}
+          alt={`${shown.name} Antenna ${shown.mounted ? 'mounted on the Multiverse Console' : 'design study shown on its own'}`}
+          fill
+          unoptimized
+        />
       </div>
+      <figcaption className={styles.antennaCaption}>
+        <strong>{shown.code} / {shown.name}</strong>
+        {shown.mounted && <span>Mounted on the Console</span>}
+      </figcaption>
     </figure>
   )
 }
