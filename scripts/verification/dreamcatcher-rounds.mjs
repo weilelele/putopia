@@ -389,6 +389,7 @@ assert.equal((await one('select count(*)::int n from explore_replay_queue where 
 const newReporter = '00000000-0000-4000-8000-000000000007'
 const submissionKey = '10000000-0000-4000-8000-000000000017'
 await db.query("insert into voyager_profiles(id,display_name,role,registered_at) values($1,'New operative','applicant',now())", [newReporter])
+await db.query('insert into auth.users(id,is_anonymous) values($1,false)', [newReporter])
 const hold = async (user, key) => (await one("select stage_registered_parallax_observation($1,'New signal','A signal passed slowly across the dark water',$2) id", [user,key])).id
 const held = await hold(newReporter, submissionKey)
 assert.equal(await hold(newReporter, submissionKey), held, 'Retry reuses its pre-staged report')
@@ -403,16 +404,32 @@ assert.ok(heldSearch >= 30 && heldSearch <= 60)
 assert.equal((await one("select has_function_privilege('authenticated','stage_registered_parallax_observation(uuid,text,text,uuid)','execute') allowed")).allowed,false)
 await db.exec(await readFile('supabase/schema_v139.sql','utf8'))
 assert.equal((await one("select is_public from dreamcatchers where slug='london-01'")).is_public, false)
+await db.exec(`create schema membership_private;
+  create function membership_private.access_role_for(p_user uuid) returns text
+    language sql as $$select role from public.voyager_profiles where id = p_user$$;
+  create function public.has_bound_console(uuid) returns boolean language sql as $$select false$$;
+  create table public.mission_acceptances(user_id uuid);
+`)
+await db.exec(await readFile('supabase/schema_v124.sql','utf8'))
+await assert.rejects(db.query('select advance_dreamcatcher_rounds()'), /Voyager membership is required/)
+assert.equal((await one('select admitted_at from explore_replay_queue where world_id=$1', [oldest])).admitted_at, null)
+await db.exec(await readFile('supabase/schema_v144.sql','utf8'))
+await assert.rejects(db.query(`insert into dreamcatcher_jobs(dreamcatcher_id,world_id,submitted_by,status,orchestration)
+  select id,$1,$2,'awaiting_dispatch','dreamcatcher_rounds' from dreamcatchers where slug='bay-area-01'`,
+  [ordinary, newReporter]), /Voyager membership is required/)
+await assert.rejects(db.query('insert into mission_acceptances(user_id) values($1)', [newReporter]), /bound Multiverse Console/)
 await db.exec('select advance_dreamcatcher_rounds()')
 const head = await one('select r.*,d.slug from dreamcatcher_rounds r join dreamcatchers d on d.id=r.dreamcatcher_id where r.world_id=$1', [oldest])
 assert.equal(head.slug,'bay-area-01')
 assert.equal(head.status,'processing')
 assert.equal(head.search_minutes, (await one('select search_minutes from explore_replay_queue where world_id=$1', [oldest])).search_minutes)
 assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [nextOld]), undefined)
+await db.exec('begin')
 await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '2 days' where id=$1", [head.id])
 await db.exec('select advance_dreamcatcher_rounds();select advance_dreamcatcher_rounds();')
 assert.equal((await one('select status from dreamcatcher_rounds where id=$1',[head.id])).status, 'awaiting_assets')
 assert.equal((await one('select admitted_at from explore_replay_queue where world_id=$1',[nextOld])).admitted_at,null, 'Elapsed timer does not skip missing WorldLab signals')
+await db.exec('rollback')
 const hq = await one('select * from claim_dreamcatcher_worldlab(1)')
 const hTargets = Array.from({length:4},(_,i)=>({candidateId:`queued-${i}`}))
 const hPayload = {requestId:`putopia-dreamcatcher-${hq.id}`,worldId:oldest,roundNumber:1,targets:hTargets}
@@ -422,7 +439,22 @@ await db.query('select save_dreamcatcher_worldlab($1,$2,$3,null,null,null)',[hq.
 const hAssets = hTargets.map(({candidateId},order)=>({assetId:`vid_50000000000${order}`,candidateId,media:'video',order,url:'https://example.com/clip.mp4',processedUrl:'https://example.com/archive.mp4',posterUrl:'https://example.com/cover.png'}))
 await db.query('select complete_dreamcatcher_worldlab($1,$2,$3,$4)',[hq.id,hq.lease,{payload:hPayload,batchId:hBatchId},{sessionId:`explore-r1-${hPayload.requestId}`,assets:hAssets}])
 await db.exec('select advance_dreamcatcher_rounds()')
-assert.equal((await one('select status from dreamcatcher_rounds where id=$1',[head.id])).status, 'voting_open')
+assert.equal((await one('select status from dreamcatcher_rounds where id=$1',[head.id])).status, 'processing')
+assert.equal(await one('select round_id from dreamcatcher_notifications where round_id=$1', [head.id]), undefined, 'Ready media alone must not send a notification')
+await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '1 minute' where id=$1", [head.id])
+await db.exec('select advance_dreamcatcher_rounds()')
+const openHead = await one('select status,task_id from dreamcatcher_rounds where id=$1', [head.id])
+assert.equal(openHead.status, 'voting_open')
 assert.equal((await one('select status from dreamcatcher_rounds where world_id=$1',[nextOld])).status,'processing')
-console.log('PASS: pre-staging protects archives and creates no requests, Bay Area is the only lane, and the oldest item holds its slot until WorldLab publishes')
+const firstVoteAsset = await one('select id from signal_task_assets where task_id=$1 order by display_order limit 1', [openHead.task_id])
+await assert.rejects(db.query('select respond_registered_parallax_round($1,$2,$3)', [openHead.task_id, firstVoteAsset.id, unregistered]), /Complete your registration/)
+await db.query('update auth.users set is_anonymous=true where id=$1', [newReporter])
+await assert.rejects(db.query('select respond_registered_parallax_round($1,$2,$3)', [openHead.task_id, firstVoteAsset.id, newReporter]), /Complete your registration/)
+await db.query('select respond_registered_parallax_round($1,$2,$3)', [openHead.task_id, firstVoteAsset.id, registeredVoter])
+assert.equal((await one('select count(*)::int n from signal_responses where task_id=$1 and user_id=$2', [openHead.task_id, registeredVoter])).n, 1)
+const firstNotice = (await one('select claim_dreamcatcher_notification() notice')).notice
+assert.equal(firstNotice.initiatorId, applicant)
+assert.equal(firstNotice.taskId, openHead.task_id)
+assert.equal(firstNotice.kind, 'signals_ready')
+console.log('PASS: registered reporters and voters pass the Explore guards; legacy membership and missions remain gated; Round 1 mail waits for publication')
 await db.close()
