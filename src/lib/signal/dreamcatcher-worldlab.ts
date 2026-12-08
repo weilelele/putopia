@@ -4,7 +4,7 @@ import {
   assertWorldLabBatch, buildWorldLabRequest, planWorldLabResult, WORLDLAB_BATCH_ID,
   type RoundInput, type WorldLabBatch, type WorldLabRequest,
 } from './dreamcatcher-worldlab-model'
-import { downloadWorldLabMedia, type WorldLabMediaSource } from './dreamcatcher-worldlab-media'
+import { downloadWorldLabMedia, makeWorldLabStill, type WorldLabMediaSource } from './dreamcatcher-worldlab-media'
 import { connectWorldLab, WorldLabToolError } from './worldlab-client'
 
 const TERMINAL_ERRORS = new Set(['INVALID_ARGUMENT', 'REFERENCE_NOT_AVAILABLE', 'REQUEST_CONFLICT', 'RETRY_CONFLICT', 'INVALID_TOOL_RESPONSE', 'INVALID_BATCH_RESPONSE'])
@@ -21,7 +21,8 @@ type SignalBucket = ReturnType<ReturnType<typeof createAdminClient>['storage']['
 type Candidate = Extract<ReturnType<typeof planWorldLabResult>, { status: 'ready' }>['videos'][number]
 
 async function archiveFile(bucket: SignalBucket, basePath: string, source: WorldLabMediaSource) {
-  const { data, extension, contentType } = await downloadWorldLabMedia(source)
+  const downloaded = await downloadWorldLabMedia(source)
+  const { data, extension, contentType } = source.kind === 'cover' ? await makeWorldLabStill(downloaded.data) : downloaded
   const path = `${basePath}.${extension}`
   const { error } = await bucket.upload(path, data, { contentType, upsert: true, cacheControl: '31536000' })
   if (error) throw new Error('Could not archive WorldLab media')
@@ -33,7 +34,7 @@ async function archiveCandidate(bucket: SignalBucket, worldId: string, candidate
   const root = `worldlab/${candidate.videoId}`
   const [video, cover] = await Promise.all([
     archiveFile(bucket, `${root}/video`, { ...identity, url: candidate.videoUrl, kind: 'video' }),
-    archiveFile(bucket, `${root}/frame`, { ...identity, url: candidate.coverUrl, kind: 'cover' }),
+    archiveFile(bucket, `${root}/still`, { ...identity, url: candidate.coverUrl, kind: 'cover' }),
   ])
   return {
     assetId: candidate.videoId, candidateId: candidate.candidateId, media: 'video', url: candidate.videoUrl,

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import sharp from 'sharp'
 import { buildWorldLabRequest, type RoundInput } from './dreamcatcher-worldlab-model'
 import { downloadWorldLabMedia } from './dreamcatcher-worldlab-media'
 import { syncDreamcatcherWorldLab } from './dreamcatcher-worldlab'
@@ -66,29 +67,40 @@ describe('Parallax WorldLab worker', () => {
       const videoId = `vid_12345678900${index}`
       const folder = `https://cosmo-o1.oss-cn-hongkong.aliyuncs.com/putopia-explore/PROP-TEST/${videoId}/att_123456789000/`
       const coverExt = index === 0 ? 'png' : 'webp'
-      return { candidateId, videoId, status: 'done', videoUrl: `${folder}video.mp4`, coverUrl: `${folder}original.${coverExt}`, coverExt }
+      return { candidateId, videoId, status: 'done', videoUrl: `${folder}video.mp4`, coverUrl: `${folder}original.${coverExt}` }
     })
     mock.getBatch.mockResolvedValueOnce({ batchId, sessionId, status: 'partial', requestId: payload.requestId,
       worldId: input.worldId, roundNumber: 1, descriptions: [], videos,
       candidateIdByVideoId: Object.fromEntries(videos.map(video => [video.videoId, video.candidateId])), batchError: null,
     })
-    const bodies = new Map([
-      [videos[0].coverUrl, Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])],
-      [videos[1].coverUrl, Uint8Array.from(Buffer.from('RIFF\x1a\x00\x00\x00WEBPVP8 '))],
-    ])
+    const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#e35205' } }).png().toBuffer()
+    const frameBytes = 12 * 12 * 3
+    const frames = Buffer.concat([Buffer.alloc(frameBytes, 35), Buffer.alloc(frameBytes, 180)])
+    const animated = await sharp(frames, { raw: { width: 12, height: 24, channels: 3, pageHeight: 12 } })
+      .webp({ delay: [100, 100], loop: 0 }).toBuffer()
+    expect((await sharp(animated).metadata()).pages).toBe(2)
+    const bodies = new Map([[videos[0].coverUrl, new Uint8Array(png)], [videos[1].coverUrl, new Uint8Array(animated)]])
     const mp4 = Uint8Array.from([0, 0, 0, 12, 102, 116, 121, 112, 0, 0, 0, 0])
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(bodies.get(url) ?? mp4)))
     mock.upload.mockResolvedValue({ error: null })
     expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'ready' }])
-    expect(mock.upload.mock.calls.map(([path, data, options]) => [path, data.type, options.contentType]).sort()).toEqual(videos.flatMap(({ videoId, coverExt }) => [
-      [`worldlab/${videoId}/frame.${coverExt}`, `image/${coverExt}`, `image/${coverExt}`],
+    expect(mock.upload.mock.calls.map(([path, data, options]) => [path, data.type, options.contentType]).sort()).toEqual(videos.flatMap(({ videoId }) => [
+      [`worldlab/${videoId}/still.webp`, 'image/webp', 'image/webp'],
       [`worldlab/${videoId}/video.mp4`, 'video/mp4', 'video/mp4'],
     ]).sort())
+    const coverSizes = [[320, 240], [12, 12]]
+    for (const [index, video] of videos.entries()) {
+      const cover = mock.upload.mock.calls.find(([path]) => path === `worldlab/${video.videoId}/still.webp`)?.[1] as Blob
+      const metadata = await sharp(Buffer.from(await cover.arrayBuffer())).metadata()
+      expect(metadata.format).toBe('webp')
+      expect(metadata.pages ?? 1).toBe(1)
+      expect([metadata.width, metadata.height]).toEqual(coverSizes[index])
+    }
     const saved = mock.rpc.mock.calls.find(([name]) => name === 'complete_dreamcatcher_worldlab')?.[1]
     expect(saved).toMatchObject({ p_request: 'observatory', p_lease: 'lease', p_result: { sessionId, assets: videos.map((video, order) => ({
       assetId: video.videoId, candidateId: video.candidateId, order,
       processedUrl: `https://storage.example.com/worldlab/${video.videoId}/video.mp4`,
-      posterUrl: `https://storage.example.com/worldlab/${video.videoId}/frame.${video.coverExt}`,
+      posterUrl: `https://storage.example.com/worldlab/${video.videoId}/still.webp`,
     })) } })
   })
 

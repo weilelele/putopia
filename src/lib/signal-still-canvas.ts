@@ -7,20 +7,24 @@ const SETTINGS = {
 }
 
 /** Sample one frame. This only changes the displayed copy of the image. */
-export function paintSignalStill(canvas: HTMLCanvasElement, image: HTMLImageElement, treatment: SignalStillTreatment) {
+export function paintSignalStill(canvas: HTMLCanvasElement, image: HTMLImageElement, treatment: SignalStillTreatment, aspectRatio = 1) {
   if (!image.naturalWidth || !image.naturalHeight) return
   const { pixels, bars, shift, alpha } = SETTINGS[treatment]
+  const height = Math.max(1, Math.round(pixels / aspectRatio))
   const sample = document.createElement('canvas')
-  sample.width = sample.height = pixels
+  sample.width = pixels
+  sample.height = height
   const source = sample.getContext('2d')
   const target = canvas.getContext('2d')
   if (!source || !target) return
-  const side = Math.min(image.naturalWidth, image.naturalHeight)
-  source.drawImage(image, (image.naturalWidth-side)/2, (image.naturalHeight-side)/2, side, side, 0, 0, pixels, pixels)
-  canvas.width = canvas.height = pixels
+  const cropWidth = Math.min(image.naturalWidth, image.naturalHeight * aspectRatio)
+  const cropHeight = cropWidth / aspectRatio
+  source.drawImage(image, (image.naturalWidth - cropWidth) / 2, (image.naturalHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, pixels, height)
+  canvas.width = pixels
+  canvas.height = height
   target.drawImage(sample, 0, 0)
   for (let i = 0; i < bars; i++) {
-    const y = Math.floor(pixels * (.13 + i * .73 / bars))
+    const y = Math.floor(height * (.13 + i * .73 / bars))
     const x = Math.floor(pixels * (.09 + (i * 19 % 42) / 100))
     const width = Math.floor(pixels * (.36 + (i * 13 % 18) / 100))
     const offset = (i % 2 ? -1 : 1) * shift

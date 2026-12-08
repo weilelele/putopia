@@ -1,3 +1,5 @@
+import sharp from 'sharp'
+
 const MEDIA_ORIGIN = 'https://cosmo-o1.oss-cn-hongkong.aliyuncs.com'
 const ARCHIVE_LIMIT = 20 * 1024 * 1024
 
@@ -37,4 +39,15 @@ export async function downloadWorldLabMedia({ url, worldId, videoId, kind }: Wor
   const format = mediaFormat(Buffer.from(await data.slice(0, 16).arrayBuffer()), kind)
   if (!format) throw new Error('WorldLab media does not match its format')
   return { data: data.slice(0, data.size, format.contentType), ...format }
+}
+
+/** Keep one small frame for the public cover, including when the source is animated. */
+export async function makeWorldLabStill(data: Blob) {
+  const frame = await sharp(Buffer.from(await data.arrayBuffer()), { page: 0, pages: 1 })
+    .autoOrient()
+    .resize({ width: 320, height: 240, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 60 })
+    .toBuffer()
+  const contentType = 'image/webp'
+  return { data: new Blob([new Uint8Array(frame)], { type: contentType }), contentType, extension: 'webp' }
 }
