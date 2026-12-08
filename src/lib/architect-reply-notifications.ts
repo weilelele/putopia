@@ -19,8 +19,6 @@ type ReplyRow = {
   reply_to_id?: string | null
   parent_id: string | null
   body: string
-  posted_by_id?: string | null
-  creator_id?: string | null
   is_visible?: boolean
   subject_type?: CommentSubjectType
   subject_id?: string
@@ -48,8 +46,8 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     const admin = createAdminClient()
     const table = ref.kind === 'comment' ? 'comments' : 'voyager_feed_entries'
     const fields = ref.kind === 'comment'
-      ? 'id,author_id,parent_id,body,posted_by_id,is_visible,subject_type,subject_id'
-      : 'id,author_id,parent_id,reply_to_id,body,creator_id'
+      ? 'id,author_id,parent_id,body,is_visible,subject_type,subject_id'
+      : 'id,author_id,parent_id,reply_to_id,body'
     const read = async (id: string) => {
       const { data, error } = await (admin.from(table as never) as ReturnType<typeof admin.from>)
         .select(fields).eq('id', id).maybeSingle()
@@ -59,12 +57,12 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     const reply = await read(ref.id)
     if (!reply?.parent_id || !reply.author_id || reply.is_visible === false) return skip('No visible reply')
     if (reply.subject_type && isRetiredChatSubject(reply.subject_type)) return skip('Archived chat')
-    const publisherId = ref.kind === 'comment' ? reply.posted_by_id ?? reply.author_id : reply.creator_id
-    if (!publisherId) return skip('Missing publisher')
-    const { data: publisher, error: publisherError } = await admin.from('voyager_profiles')
-      .select('role,account_kind').eq('id', publisherId).maybeSingle()
-    if (publisherError) throw new Error('Publisher lookup failed')
-    if (publisher?.role !== 'architect' || publisher.account_kind !== 'human') return skip('Not a human Architect reply')
+    // Notification eligibility follows the persisted public author, regardless
+    // of human/NPC kind or the actor who was authorized to publish the reply.
+    const { data: author, error: authorError } = await admin.from('voyager_profiles')
+      .select('display_name,role').eq('id', reply.author_id).maybeSingle()
+    if (authorError) throw new Error('Author lookup failed')
+    if (author?.role !== 'architect') return skip('Public author is not an Architect')
     let parent = await read(reply.parent_id)
     if (!parent?.author_id || parent.is_visible === false) return skip('No visible recipient')
     if (ref.kind === 'comment' && (parent.subject_type !== reply.subject_type || parent.subject_id !== reply.subject_id)) return skip('Thread mismatch')
@@ -77,20 +75,14 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
       parent = target
     }
     const recipientId = parent.author_id!
-    if (parent.author_id === reply.author_id || parent.author_id === publisherId) return skip('Self reply')
+    if (parent.author_id === reply.author_id) return skip('Self reply')
     const { data: recipientRaw, error: recipientError } = await (admin.from('voyager_profiles' as never) as ReturnType<typeof admin.from>)
       .select('email,display_name,account_kind').eq('id', parent.author_id).maybeSingle()
     if (recipientError) throw new Error('Recipient lookup failed')
     const recipient = recipientRaw as { email: string | null; display_name: string | null; account_kind: string } | null
     if (!recipient || recipient.account_kind === 'npc') return skip('No human recipient')
-    const { data: author, error: authorError } = await admin.from('voyager_profiles')
-      .select('display_name,role').eq('id', reply.author_id).maybeSingle()
-    if (authorError) throw new Error('Author lookup failed')
-    // Label the public author, independently of the human publishing actor.
-    const authorName = author?.display_name?.trim()
-    const replier = author?.role === 'architect'
-      ? authorName ? `Architect ${authorName}` : 'Architect'
-      : authorName || 'Voyager'
+    const authorName = author.display_name?.trim()
+    const replier = authorName ? `Architect ${authorName}` : 'Architect'
     const path = ref.kind === 'feed' ? `/voyagers/posts/${feedRootId}` : commentPath(reply.subject_type!, reply.subject_id!)
     if (!path) return skip('No active thread')
     const site = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org').replace(/\/$/, '')

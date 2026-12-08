@@ -60,7 +60,14 @@ describe('Feed reply action boundaries (no external services)', () => {
     state.viewer!.role='applicant'
     expect((await createVoyagerPost(form({replyToId:''}))).error).toBeNull()
     expect(state.writes[0]).toMatchObject({parent_id:root,reply_to_id:null,author_id:actor})
-    expect(state.after).not.toHaveBeenCalled()
+    // The shared notifier re-reads the persisted author and skips non-Architects.
+    expect(state.after).toHaveBeenCalledOnce()
+  })
+  it('queues a direct NPC Architect reply without changing its public or creator identity', async () => {
+    state.viewer!.account_kind='npc'
+    expect((await createVoyagerPost(form())).error).toBeNull()
+    expect(state.writes[0]).toMatchObject({author_id:actor,creator_id:actor})
+    expect(state.after).toHaveBeenCalledOnce()
   })
   it('rejects guests and incomplete registration', async () => {
     state.viewer!.registered_at=null

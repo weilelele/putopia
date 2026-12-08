@@ -417,7 +417,7 @@ Feed 分享入口修订（用户确认）：右下浮动入口使用「＋ Share
 
 ### Explore 信号媒体 · 2026-12-09
 
-用户确认：投票大圆播放当前候选的视频，相关信号缩略图保持静态，统一圆形中心裁切，不以方形缩略图展示额外角落信息。共享 `ExploreSignalStill` 默认32px采样、固定颗粒；视频104px采样、4条轻微断带，轮廓略清楚，保留中等故障感。该颗粒/断带仅属于信号媒体处理，不推广到UI背景或其他图片。Dashboard相关事件与Established world更新、Explore/Observation、World Archive采用同一孔径。
+用户确认：投票大圆播放当前候选的视频，相关信号缩略图保持静态，统一圆形中心裁切，不以方形缩略图展示额外角落信息。共享 `ExploreSignalStill` 默认32px采样、固定颗粒；视频104px采样、4条轻微断带，轮廓略清楚，保留中等故障感。动态干扰由解码后的画布统一添加：亮度颗粒±8/255、断带纵向漂移±3px、横向位移最多3px，随视频时钟以最多12fps更新，不依赖源片是否自带故障处理；暂停时干扰一同冻结。该颗粒/断带仅属于信号媒体处理，不推广到UI背景或其他图片。Dashboard相关事件与Established world更新、Explore/Observation、World Archive采用同一孔径。
 
 视频由服务端生成并缓存320×320、12fps、最多4秒、无音轨的H.264/MP4副本，仅加载选中的候选；静态封面兜底。提供播放/暂停/重试，减少动态默认静态；离屏、后台、关闭时暂停或释放。保留原投票权限、流程和独立Dialog外壳。实现与本地验证见[接入记录](design/explore-signal-integration-20261209/README.md)。已于2026-12-09随 [PR #374](https://github.com/weilelele/putopia/pull/374) 上线；无数据库迁移。
 
