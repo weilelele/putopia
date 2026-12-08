@@ -118,10 +118,14 @@ describe('Voyager briefing receiving screen', () => {
     expect(at(500, true, false, true)).toBeNull()
   })
 
-  it('signals slow playback without reporting readiness, and recovers once playing', () => {
+  it('chooses a still after the deadline when playback has not started', () => {
     expect(at(BRIEFING_RECEIVE.hardMs - 1)).toBeNull()
     expect(at(BRIEFING_RECEIVE.hardMs)).toBe('timeout')
     expect(at(BRIEFING_RECEIVE.hardMs + 500, true)).toBe('timeout')
     expect(at(BRIEFING_RECEIVE.hardMs + 500, true, true, true)).toBe('ready')
+  })
+
+  it('keeps the timed-out still when a late download or autoplay recovery arrives', () => {
+    expect(briefingReceiveOutcome({ elapsedMs: 15000, ready: true, playing: true, presented: true, timedOut: true })).toBe('timeout')
   })
 })

@@ -20,5 +20,7 @@ Media for the first-visit Voyager Initiation briefing (`src/app/voyager-initiati
 using the existing `console-workshop.jpg` (900×675, 4:3): the newer sticker-free
 Console with a forest world and both side screens illuminated. This replaces
 `console-real.jpg` as the default/reduced-motion poster. The same cached JPEG
-also appears beside playback-failure and retry prompts; original media stays
-available for historical use. No new image was generated or original overwritten.
+is shown in page 1's original video region if opening playback is unavailable
+after 12 seconds. It never appears inside the opening wordmark animation.
+Original media stays available for historical use. No new image was generated
+or original overwritten.

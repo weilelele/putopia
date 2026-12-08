@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import Link from 'next/link'
+import NextImage from 'next/image'
 import { ArrowRight } from 'lucide-react'
 import SmartImage from '@/components/smart-image'
 import { ANTENNA } from '@/lib/antenna-copy'
@@ -21,15 +22,16 @@ const ORANGE = '227,82,5'
 const STAR = '245,245,245'
 
 /* 1 · The device: one film of Console footage, cut and lit by a slow lamp in the edit (see the media README). */
-/** Page 1 opens only once this is downloaded; page 2's clips follow in the background. */
+/** Shared opening film; the receiving screen chooses playback or an in-place still after its deadline. */
 export const OPENING_FILM = ONBOARDING_REEL.src
 const LONDON_CLIP = `${MEDIA}/london-device.mp4`
 const PRESS_CLIP = `${MEDIA}/console-press.mp4`
 export const FOLLOWING_CLIPS = [LONDON_CLIP, PRESS_CLIP]
 
-export function DevicePage({ state, film, preparing }: { state: PageState; film: RefObject<HTMLVideoElement | null>; preparing: boolean }) {
+export function DevicePage({ state, film, preparing, posterOnly }: { state: PageState; film: RefObject<HTMLVideoElement | null>; preparing: boolean; posterOnly: boolean }) {
   useScene(state.active && !preparing, (scene, reduced) => {
     const video = film.current!
+    if (posterOnly) { releaseVideo(video); return }
     const show = () => video.setAttribute('data-show', '')
     // The film's lamp pulses, so reduced motion keeps to its still poster.
     if (reduced) { show(); return }
@@ -43,8 +45,9 @@ export function DevicePage({ state, film, preparing }: { state: PageState; film:
     return () => releaseVideo(video)
   })
   return <BriefingPage state={state} className={s.p1} label="The device" preparing={preparing}>
-    <div className={s.film} data-briefing-target="media" role="img" aria-label="Under a slow, pulsing light, each time it goes dark the screen cuts to another moment of Multiverse Console footage: a dial tuned from static to a robot reading in a forest, hands holding a real Console tuned into a world, a forest fairy and a starry hillside.">
-      <video ref={film} data-src={OPENING_FILM} poster={ONBOARDING_REEL.poster} muted playsInline loop preload="auto" />
+    <div className={s.film} data-poster={posterOnly || undefined} data-briefing-target="media" role="img" aria-label={posterOnly ? 'Multiverse Console on a workbench, with a forest world and both side screens illuminated' : 'Under a slow, pulsing light, each time it goes dark the screen cuts to another moment of Multiverse Console footage: a dial tuned from static to a robot reading in a forest, hands holding a real Console tuned into a world, a forest fairy and a starry hillside.'}>
+      <video ref={film} data-src={OPENING_FILM} poster={preparing ? undefined : ONBOARDING_REEL.poster} muted playsInline loop preload="auto" />
+      {posterOnly && <NextImage src={ONBOARDING_REEL.poster} alt="" width={900} height={675} className={s.openingPoster} unoptimized loading="eager" />}
     </div>
     <div className={`${s.copy} ${s.p1Copy} ${s.gut}`} data-briefing-target="copy">
       <Kicker text="THE DEVICE" />

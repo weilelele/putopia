@@ -85,12 +85,14 @@ export function briefingTapTarget(page: number, blocked: boolean): number | null
 
 /**
  * Downloading the film is not enough: the same video element must be playing and have presented a frame.
- * A slow connection offers a retry after `hardMs`; it never automatically opens on a frozen poster.
+ * After `hardMs`, page 1 opens with its separate device still in the video region.
+ * Once timed out, late media readiness cannot swap that still for a video during this visit.
  */
 export const BRIEFING_RECEIVE = { hardMs: 12000 } as const
 export type BriefingReceiveOutcome = 'ready' | 'timeout'
 
-export function briefingReceiveOutcome(input: { elapsedMs: number; ready: boolean; playing: boolean; presented: boolean }): BriefingReceiveOutcome | null {
+export function briefingReceiveOutcome(input: { elapsedMs: number; ready: boolean; playing: boolean; presented: boolean; timedOut?: boolean }): BriefingReceiveOutcome | null {
+  if (input.timedOut) return 'timeout'
   if (input.ready && input.playing && input.presented) return 'ready'
   return input.elapsedMs >= BRIEFING_RECEIVE.hardMs ? 'timeout' : null
 }

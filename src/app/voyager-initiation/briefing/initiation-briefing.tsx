@@ -38,10 +38,11 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   })
   const emit = useEffectEvent(track)
   const [nav, setNav] = useState<NavState>(() => ({ page: 0, leaving: -1, dir: 1, visits: BRIEFING_PAGES.map((_, i) => i === 0 ? 1 : 0), maxPage: 0 }))
-  // Keep navigation closed until the prepared, playing video has survived the entire handover.
+  // The opening chooses a playing video or, after 12 seconds, the in-place device still.
   const [gate, setGate] = useState<'receiving' | 'leaving' | 'open'>('receiving')
   const openingFilm = useRef<HTMLVideoElement>(null)
-  const [playable, setPlayable] = useState(false)
+  const [available, setAvailable] = useState(false)
+  const [openingMode, setOpeningMode] = useState<'video' | 'poster'>('video')
   const receiving = gate !== 'open'
   const openedAt = useRef(0)
   const sound = useBriefingSound(dialog)
@@ -66,10 +67,10 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   }, [nav.leaving, nav.page])
 
   useEffect(() => {
-    if (gate !== 'leaving' || !playable) return
+    if (gate !== 'leaving' || !available) return
     const timer = setTimeout(() => setGate('open'), RECEIVE_LEAVE_MS)
     return () => clearTimeout(timer)
-  }, [gate, playable])
+  }, [gate, available])
 
   useEffect(() => {
     openedAt.current = performance.now()
@@ -79,6 +80,7 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   }, [])
 
   function received(details: BriefingReceived) {
+    setOpeningMode(details.mode)
     setGate('leaving')
     if (gate === 'receiving') {
       track('initiation_brief_media_received', details)
@@ -173,7 +175,7 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
     }}>
     <div className={s.stage} data-cinematic={nav.page < 2 || ['brief_06_parallax_array', 'brief_09_join'].includes(BRIEFING_PAGES[nav.page]) || undefined}>
       <div ref={content} tabIndex={-1} className={`${s.pages} ${last ? '' : s.withContinue}`}>
-        <DevicePage state={state(0)} film={openingFilm} preparing={gate !== 'open'} />
+        <DevicePage state={state(0)} film={openingFilm} preparing={gate !== 'open'} posterOnly={openingMode === 'poster'} />
         <CollectivePage state={state(1)} />
         <MembersPage state={state(2)} members={members} onProfile={() => track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[2], topic: 'member_profile' })} />
         <RecruitingPage state={state(3)} batch={seats.batch} capacity={seats.capacity} initiated={seats.initiated} />
@@ -185,7 +187,7 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
           onExplore={() => { track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[8], topic: 'explore_collective' }); close('explore_collective') }}
           onPacks={() => { track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[8], topic: 'view_packs' }); close('view_packs') }} />
       </div>
-      {gate !== 'open' && <ReceivingScreen leaving={gate === 'leaving' && playable} videoRef={openingFilm} onPlayable={setPlayable} onReceived={received} />}
+      {gate !== 'open' && <ReceivingScreen leaving={gate === 'leaving' && available} videoRef={openingFilm} onAvailable={setAvailable} onReceived={received} />}
       <div className={s.top}>
         {first
           ? <button type="button" className={s.iconButton} aria-label="Close briefing" onClick={() => close('closed')}><X size={20} aria-hidden /></button>
