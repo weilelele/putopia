@@ -11,6 +11,7 @@ export interface InitiationShipment {
   status: 'planned' | 'preparing' | 'dispatched' | 'delivered' | 'canceled'
   trackingUrl: string | null
   trackingNumber?: string | null
+  carrier?: string | null
   source: 'initiation' | 'legacy_pack'
 }
 export interface InitiationSnapshot {
