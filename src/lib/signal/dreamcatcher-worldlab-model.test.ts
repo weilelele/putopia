@@ -85,4 +85,21 @@ describe('WorldLab rounds', () => {
     duplicate.candidateIdByVideoId[videoId(1)] = duplicate.videos[0].candidateId
     expect(planWorldLabResult(duplicate, request, false)).toMatchObject({ status: 'blocked' })
   })
+
+  it('accepts cover file names independently of their extension within the candidate media directory', () => {
+    const batch = structuredClone(fullyGenerated)
+    batch.videos[0].coverUrl = assetUrl(videoId(0), 'original.png')
+    batch.videos[1].coverUrl = assetUrl(videoId(1), 'poster.webp')
+    batch.videos[2].coverUrl = assetUrl(videoId(2), 'cover')
+    expect(planWorldLabResult(batch, request, false, true)).toMatchObject({ status: 'ready', videos: batch.videos })
+
+    for (const unsafeUrl of [
+      'https://example.com/original.png',
+      assetUrl(videoId(0), 'original.png').replace('https:', 'http:'),
+      assetUrl(videoId(1), 'original.png'),
+    ]) {
+      batch.videos[0].coverUrl = unsafeUrl
+      expect(planWorldLabResult(batch, request, false, true)).toMatchObject({ status: 'blocked' })
+    }
+  })
 })
