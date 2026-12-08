@@ -126,5 +126,53 @@ await denied(`insert into voyager_feed_likes(entry_id,user_id,direction) values(
 await as(2)
 await count(`delete from voyager_feed_likes where entry_id='${votedPost}' returning *`,1)
 await count(`select * from voyager_feed_view where id='${votedPost}' and like_count=0 and down_count=0 and not liked and not downvoted`,1)
+
+// v147: same discussion targets without changing ownership or cascading others' replies.
+await db.exec('reset role')
+await db.exec(`insert into voyager_feed_entries(id,author_id,creator_id,parent_id,body) values('20000000-0000-4000-8000-000000000070','${ids[1]}','${ids[1]}','${votedPost}','Legacy comment')`)
+const policiesBefore=(await db.query(`select * from pg_policies where tablename like 'voyager_feed_%' order by tablename,policyname`)).rows
+await db.exec(await readFile(new URL('../supabase/schema_v147.sql', import.meta.url),'utf8'))
+assert.deepEqual((await db.query(`select * from pg_policies where tablename like 'voyager_feed_%' order by tablename,policyname`)).rows,policiesBefore);checks++
+await count(`select * from voyager_feed_view where id='20000000-0000-4000-8000-000000000070' and body='Legacy comment' and reply_to_id is null`,1)
+const comment='20000000-0000-4000-8000-000000000071', targeted='20000000-0000-4000-8000-000000000072'
+const otherPost='20000000-0000-4000-8000-000000000073', otherComment='20000000-0000-4000-8000-000000000074'
+await as(2)
+await db.exec(`insert into voyager_feed_entries(id,author_id,parent_id,body) values('${comment}','${ids[1]}','${votedPost}','Question')`)
+await as(3)
+await db.exec(`insert into voyager_feed_entries(id,author_id,parent_id,reply_to_id,body) values('${targeted}','${ids[2]}','${votedPost}','${comment}','Architect answers this comment')`)
+await count(`select * from voyager_feed_view where id='${targeted}' and reply_to_id='${comment}' and reply_to_name='Applicant' and reply_to_body='Question' and can_manage`,1)
+await db.exec(`insert into voyager_feed_entries(id,author_id,body) values('${otherPost}','${ids[2]}','Other post'); insert into voyager_feed_entries(id,author_id,parent_id,body) values('${otherComment}','${ids[2]}','${otherPost}','Other comment')`)
+await denied(`insert into voyager_feed_entries(author_id,parent_id,reply_to_id,body) values('${ids[2]}','${votedPost}','${otherComment}','Cross discussion')`)
+await denied(`insert into voyager_feed_entries(author_id,reply_to_id,body) values('${ids[2]}','${comment}','Target on root')`)
+await denied(`insert into voyager_feed_entries(author_id,parent_id,reply_to_id,body) values('${ids[2]}','${votedPost}','${votedPost}','Root is not a comment')`)
+await denied(`insert into voyager_feed_entries(id,author_id,parent_id,reply_to_id,body) values('20000000-0000-4000-8000-000000000075','${ids[2]}','${votedPost}','20000000-0000-4000-8000-000000000075','Self target')`)
+await denied(`insert into voyager_feed_entries(author_id,parent_id,reply_to_id,body) values('${ids[4]}','${votedPost}','${comment}','NPC publishing scope unchanged')`)
+await denied(`update voyager_feed_entries set reply_to_id='${otherComment}' where id='${targeted}'`)
+await db.exec(`update voyager_feed_entries set body='Updated answer' where id='${targeted}'`)
+await as(2)
+await count(`delete from voyager_feed_entries where id='${targeted}' returning id`,0)
+await db.exec(`update voyager_feed_entries set body='Edited question' where id='${comment}'`)
+await count(`select * from voyager_feed_view where id='${targeted}' and reply_to_body='Edited question' and not can_manage`,1)
+await db.exec(`delete from voyager_feed_entries where id='${comment}'`)
+await count(`select * from voyager_feed_view where id='${targeted}' and reply_to_id='${comment}' and reply_to_body is null`,1)
+await denied(`insert into voyager_feed_entries(author_id,parent_id,reply_to_id,body) values('${ids[1]}','${votedPost}','${comment}','Deleted target')`)
+await as(4)
+await denied(`insert into voyager_feed_entries(author_id,parent_id,reply_to_id,body) values('${ids[3]}','${votedPost}','${targeted}','Unregistered')`)
+await as(0)
+await denied(`select * from voyager_feed_view`)
+// Audited editorial writes use the service connection: public author and real
+// human creator remain separate; no real sessions or profile kinds are forged.
+await db.exec('reset role')
+await db.exec(`insert into voyager_feed_entries(id,author_id,creator_id,parent_id,reply_to_id,body) values('20000000-0000-4000-8000-000000000076','${ids[4]}','${ids[2]}','${votedPost}','${targeted}','Editorial answer')`)
+assert.deepEqual((await db.query(`select author_id,creator_id from voyager_feed_entries where id='20000000-0000-4000-8000-000000000076'`)).rows[0],{author_id:ids[4],creator_id:ids[2]});checks++
+await as(3)
+await count(`select * from voyager_feed_view where id='20000000-0000-4000-8000-000000000076' and author_id='${ids[4]}' and can_manage`,1)
+await count(`select * from voyager_feed_view where id='${votedPost}' and reply_count=3`,1)
+await db.exec('reset role')
+await denied(`update voyager_feed_entries set reply_to_id='${otherComment}' where id='${targeted}'`)
+await denied(`insert into voyager_feed_entries(author_id,creator_id,parent_id,reply_to_id,body) values('${ids[4]}','${ids[2]}','${votedPost}','${otherComment}','Editorial cross-post denied')`)
+await as(3)
+await db.exec(`delete from voyager_feed_entries where id='${votedPost}'`)
+await count(`select * from voyager_feed_entries where id='${targeted}' or parent_id='${votedPost}'`,0)
 await db.close()
 console.log(`Passed ${checks} isolated PostgreSQL authorization assertions.`)

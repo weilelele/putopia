@@ -16,7 +16,7 @@ import { mergeFeedPage, editCachedFeedEntry, removeCachedFeedEntry, addCachedFee
 import { boundedFeedRequest, readFeedDraft, writeFeedDraft, type FeedDraft } from '@/lib/feed-recovery'
 import { getRouteScrollContainer } from '@/lib/route-scroll-container'
 import * as liveFeed from '@/lib/actions/voyager-feed'
-import { withFeedVote, canInteractWithVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, canManageFeedEntry, type FeedEntry, type FeedPage } from '@/lib/voyager-feed'
+import { withFeedVote, canInteractWithVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, canManageFeedEntry, type FeedEntry, type FeedReplyTarget, type FeedPage } from '@/lib/voyager-feed'
 import { VoyagerHeader } from './voyager-header'
 import guestStyles from '../console/guest-intro.module.css'
 import s from './feed.module.css'
@@ -78,6 +78,7 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
   const draftKey = `${baseHref}:${page?.viewer?.id ?? user.id ?? 'guest'}:${postId ? `reply:${postId}` : 'compose'}`
   const composeKey = `${baseHref}:${page?.viewer?.id ?? user.id ?? 'guest'}:compose`
   const [reply, setReplyState] = useState('')
+  const [replyTo, setReplyTo] = useState<FeedReplyTarget | null>(null)
   const [replyPending, setReplyPending] = useState(false)
   const replyId = useRef('')
   const [replyTouched, setReplyTouched] = useState(false)
@@ -110,10 +111,10 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
       const saved = writeFeedDraft(key, body || attachment || submitted ? draft : null)
       setStorageFailed(!saved)
     } else if (postId && replyTouched) {
-      const saved = writeFeedDraft(draftKey, reply || replyPending ? {id: replyId.current, body: reply, authorId: page.viewer.id, updated:Date.now(), pending:replyPending} : null)
+      const saved = writeFeedDraft(draftKey, reply || replyPending || replyTo ? {replyTo: replyTo ?? undefined, id: replyId.current, body: reply, authorId: page.viewer.id, updated:Date.now(), pending:replyPending} : null)
       setStorageFailed(!saved)
     }
-  }, [body, attachment, authorId, submitted, modal, page, recovery, composeKey, postId, replyTouched, reply, replyPending, draftKey, uncertainEdit])
+  }, [body, attachment, authorId, submitted, modal, page, recovery, composeKey, postId, replyTouched, reply, replyTo, replyPending, draftKey, uncertainEdit])
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const load = useCallback(async (more = false, previous = page) => {
@@ -181,11 +182,19 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
     if (!replyId.current) replyId.current = crypto.randomUUID()
     setReplyTouched(true); setReplyState(text)
   }
+  const chooseReply = (entry: FeedEntry | null) => {
+    if (!canInteract) { openJoin(); return }
+    if (busyRef.current || replyPending || recovery) return
+    confirmed.current = false
+    setReplyTo(entry ? { id: entry.id, display_name: entry.display_name, body: entry.body } : null)
+    replyId.current = crypto.randomUUID(); setReplyTouched(true)
+    requestAnimationFrame(() => document.getElementById('feed-reply')?.focus())
+  }
   const recoverDraft = () => {
     if (!recovery) return
     const {draft,kind} = recovery
     confirmed.current = false
-    if (kind === 'reply') { replyId.current = draft.id; setReplyState(draft.body); setReplyPending(draft.pending); setReplyTouched(true) }
+    if (kind === 'reply') { setReplyTo(draft.replyTo ?? null); replyId.current = draft.id; setReplyState(draft.body); setReplyPending(draft.pending); setReplyTouched(true) }
     else {
       requestId.current = draft.id; setBody(draft.body); setAuthorId(draft.authorId); setSubmitted(draft.pending); setAttachment(draft.attachment); setImage(null)
       if (kind === 'edit') setUncertainEdit(draft.pending)
@@ -262,21 +271,24 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
     if (!canInteract) { openJoin(); return }
     if (!replyId.current) replyId.current = crypto.randomUUID()
     setReplyTouched(true); setReplyPending(true)
-    setStorageFailed(!writeFeedDraft(draftKey, {id:replyId.current,body:reply,authorId:viewer!.id,updated:Date.now(),pending:true}))
-    const form = new FormData(); form.set('id', replyId.current); form.set('body', reply); form.set('parentId', postId!)
+    setStorageFailed(!writeFeedDraft(draftKey, {id:replyId.current,body:reply,replyTo:replyTo ?? undefined,authorId:viewer!.id,updated:Date.now(),pending:true}))
+    const form = new FormData(); form.set('id', replyId.current); form.set('body', reply); form.set('parentId', postId!); if (replyTo) form.set('replyToId', replyTo.id)
     const result = await call(services.createVoyagerPost(form))
     if (!alive.current) return
     if (result.error) { setError(result.error); if (result.outcome === 'rejected') { setReplyPending(false); replyId.current = crypto.randomUUID() }; return }
-    confirmed.current = true; writeFeedDraft(draftKey, null); setReplyState(''); setReplyPending(false); setReplyTouched(false); replyId.current = ''; setNotice('Reply added.'); store.update(value => addCachedFeedReply(value, postId!)); await load()
+    confirmed.current = true; writeFeedDraft(draftKey, null); setReplyState(''); setReplyTo(null); setReplyPending(false); setReplyTouched(false); replyId.current = ''; setNotice('Reply added.'); store.update(value => addCachedFeedReply(value, postId!)); await load()
   })
   const checkSubmission = (kind: 'compose' | 'reply') => run(async () => {
     const id = kind === 'compose' ? requestId.current : replyId.current
     const result = await call(services === liveFeed ? fetch(`/api/voyager-feed/submissions/${id}`, {cache:'no-store'}).then(async response => { if (!response.ok) throw new Error('Result unavailable'); return response.json() as Promise<Awaited<ReturnType<typeof liveFeed.getVoyagerSubmission>>> }) : services.getVoyagerSubmission(id))
     if (!alive.current) return
     if (!result) { setError('No published content is visible yet. The earlier request may still be processing. Check again or retry with the same request.'); return }
+    if (result.parent_id !== (kind === 'reply' ? postId : null) || (result.reply_to_id ?? null) !== (kind === 'reply' ? replyTo?.id ?? null : null) || result.body !== (kind === 'reply' ? reply.trim() : body.trim())) {
+      setError('The saved request belongs to different content or a different discussion. Your draft has been kept.'); return
+    }
     confirmed.current = true; writeFeedDraft(kind === 'compose' ? composeKey : draftKey, null)
     if (kind === 'compose') { closeModal(); setBody(''); setSubmitted(false); setAttachment(undefined) }
-    else { setReplyState(''); setReplyPending(false); setReplyTouched(false); replyId.current = '' }
+    else { setReplyState(''); setReplyTo(null); setReplyPending(false); setReplyTouched(false); replyId.current = '' }
     setNotice('Publication confirmed.'); await load()
   })
   const save = () => run(async () => {
@@ -327,13 +339,16 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
   const closeModal = () => { setModal(null); setImage(null); setError(''); requestAnimationFrame(() => dialogTrigger.current?.focus({ preventScroll: true })) }
   const remember = (id: string) => feedPositions.set(user.id ?? '', { id })
   const renderEntry = (entry: FeedEntry, detail = false) => {
-    return <article key={entry.id} className={`${entry.parent_id ? s.reply : s.post} ${detail ? s.detailPost : ''}`}>
+    return <article key={entry.id} id={entry.parent_id ? `feed-${entry.id}` : undefined} tabIndex={entry.parent_id ? -1 : undefined} className={`${entry.parent_id ? s.reply : s.post} ${detail ? s.detailPost : ''}`}>
       <button className={s.avatarLink} aria-label={`View ${entry.display_name}'s profile`} onClick={() => setProfileId(entry.author_id)}><span className={s.avatar}>{entry.avatar_url ?  <img src={entry.avatar_url} alt="" loading="lazy" /> : <UserRound size={24} aria-hidden />}</span></button>
       <div className={s.postMain}><div className={s.postHeader}><strong className={s.identity}>{entry.display_name}</strong><small className={s.timestamp}><time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</time>{entry.updated_at !== entry.created_at && ' · Edited'}</small>
         {(entry.can_manage ?? canManageFeedEntry(viewer, entry.author_id)) && <button className={s.iconButton} aria-label={`Options for your ${entry.parent_id ? 'reply' : 'post'}`} onClick={event => { dialogTrigger.current = event.currentTarget; setError(''); setModal({ type: 'menu', entry }) }}><MoreHorizontal size={18} /></button>}</div>
         {detail && <small className={s.detailRole}>{entry.author_role.toUpperCase()}</small>}
+        {entry.reply_to_id && <aside className={s.replyContext} aria-label="Reply context">{entry.reply_to_body != null
+          ? <><p>Replying to {entry.reply_to_name || 'Voyager'}</p><blockquote>{entry.reply_to_body}</blockquote></>
+          : <p>Replying to a comment that is no longer available.</p>}</aside>}
         {!entry.parent_id && !detail ? <Link id={`feed-${entry.id}`} className={s.postLink} href={`${baseHref}/posts/${entry.id}`} onClick={() => remember(entry.id)} aria-label={`Read post by ${entry.display_name}: ${entry.body}`}><p className={s.body}>{entry.body}</p>{entry.image_path &&  <img className={s.photo} src={mediaSource(entry)} alt={`Image shared by ${entry.display_name}`} loading="lazy" />}</Link> : <><p className={s.body}>{entry.body}</p>{entry.image_path &&  <img className={s.photo} src={mediaSource(entry)} alt={`Image shared by ${entry.display_name}`} />}</>}
-        <div className={s.postActions}><button disabled={busy} aria-pressed={Boolean(entry.liked)} title="Upvote" aria-label={`${entry.liked ? 'Remove ' : ''}upvote ${entry.display_name}'s ${entry.parent_id ? 'reply' : 'post'}`} onClick={() => void vote(entry, 1)}><ThumbsUp size={18} fill={entry.liked ? 'currentColor' : 'none'} aria-hidden="true" /><span>{entry.like_count ?? 0}</span></button><button disabled={busy} aria-pressed={Boolean(entry.downvoted)} title="Downvote" aria-label={`${entry.downvoted ? 'Remove ' : ''}downvote ${entry.display_name}'s ${entry.parent_id ? 'reply' : 'post'}`} onClick={() => void vote(entry, -1)}><ThumbsDown size={18} fill={entry.downvoted ? 'currentColor' : 'none'} aria-hidden="true" /><span>{entry.down_count ?? 0}</span></button>{!entry.parent_id && (detail ? <button aria-label="Write a reply" onClick={() => { if (canInteract) document.getElementById('feed-reply')?.focus(); else openJoin() }}><MessageCircle size={18} /><span>{entry.reply_count}</span></button> : <Link href={`${baseHref}/posts/${entry.id}`} onClick={() => remember(entry.id)} aria-label={`View ${entry.reply_count} replies to ${entry.display_name}'s post`}><MessageCircle size={18} /><span>{entry.reply_count}</span></Link>)}</div>
+        <div className={s.postActions}><button disabled={busy} aria-pressed={Boolean(entry.liked)} title="Upvote" aria-label={`${entry.liked ? 'Remove ' : ''}upvote ${entry.display_name}'s ${entry.parent_id ? 'reply' : 'post'}`} onClick={() => void vote(entry, 1)}><ThumbsUp size={18} fill={entry.liked ? 'currentColor' : 'none'} aria-hidden="true" /><span>{entry.like_count ?? 0}</span></button><button disabled={busy} aria-pressed={Boolean(entry.downvoted)} title="Downvote" aria-label={`${entry.downvoted ? 'Remove ' : ''}downvote ${entry.display_name}'s ${entry.parent_id ? 'reply' : 'post'}`} onClick={() => void vote(entry, -1)}><ThumbsDown size={18} fill={entry.downvoted ? 'currentColor' : 'none'} aria-hidden="true" /><span>{entry.down_count ?? 0}</span></button>{!entry.parent_id && (detail ? <button aria-label="Write a reply" disabled={busy || replyPending || Boolean(recovery)} onClick={() => chooseReply(null)}><MessageCircle size={18} /><span>{entry.reply_count}</span></button> : <Link href={`${baseHref}/posts/${entry.id}`} onClick={() => remember(entry.id)} aria-label={`View ${entry.reply_count} replies to ${entry.display_name}'s post`}><MessageCircle size={18} /><span>{entry.reply_count}</span></Link>)}{entry.parent_id && <button disabled={busy || replyPending || Boolean(recovery)} aria-label={`Reply to ${entry.display_name}'s comment`} onClick={() => chooseReply(entry)}><MessageCircle size={18} aria-hidden="true" /><span>Reply</span></button>}</div>
       </div>
     </article>
   }
@@ -349,7 +364,7 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
     {error && !modal && <div role="alert" className={s.error}>{error}<ArchiveButton variant="secondary" onClick={() => void load()}>Retry</ArchiveButton></div>}
     {notice && <p role="status" className={s.notice}>{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={18} /></button></p>}
     {locked ? <section className={s.gate} aria-label="Join Multiverse Collective"><h2>Join the conversation</h2><p className={s.gateDescription}>{viewer ? 'Complete your registration to read and join Voyager conversations.' : 'Create an account or log in to read and join Voyager conversations.'}</p><div className={guestStyles.actions}><ArchiveLinkButton href={viewer ? '/register?redirect=%2Fvoyagers' : REQUEST_ACCESS_HREF} variant="primary">CREATE ACCOUNT</ArchiveLinkButton><ArchiveLinkButton href="/login?redirect=%2Fvoyagers">LOG IN</ArchiveLinkButton></div></section> : page && <>
-      {postId ? page.post ? <section aria-label="Post detail" className={s.thread}>{renderEntry(page.post, true)}{canInteract ? <div className={s.replyComposer}><label htmlFor="feed-reply">Reply to {page.post.display_name}</label><ArchiveTextarea id="feed-reply" maxLength={500} value={reply} disabled={busy || replyPending || Boolean(recovery)} placeholder="Add your perspective…" onChange={event => setReply(event.target.value)} /><div><small>{reply.length}/500</small>{replyPending && <ArchiveButton variant="secondary" disabled={busy} onClick={() => void checkSubmission('reply')}>CHECK RESULT</ArchiveButton>}{reply && <button disabled={busy || replyPending} className={s.clear} onClick={() => { writeFeedDraft(draftKey, null); setReplyState('') }}>Clear</button>}<ArchiveButton disabled={busy || Boolean(recovery) || !reply.trim()} onClick={() => void sendReply()}>{busy ? 'SAVING…' : replyPending ? 'RETRY REPLY' : 'REPLY'}</ArchiveButton></div></div> : <div className={s.replyComposer}><p>{viewer ? 'Complete your registration to reply.' : 'Log in to reply and join the conversation.'}</p>{joinActions}</div>}<h2 className={s.replyHeading}>Replies <span>{page.post.reply_count}</span></h2>{page.entries.map(entry => renderEntry(entry))}{page.entries.length === 0 && <p className={s.empty}>No replies yet. Start the conversation.</p>}</section> : <section className={s.empty}><h2>Post unavailable</h2><p>It may have been deleted.</p><ArchiveLinkButton href={baseHref}>BACK TO FEED</ArchiveLinkButton></section> : <section aria-label="Voyager feed">{page.entries.map(entry => renderEntry(entry))}{page.entries.length === 0 && <p className={s.empty}>No posts yet. Share the first discovery.</p>}</section>}
+      {postId ? page.post ? <section aria-label="Post detail" className={s.thread}>{renderEntry(page.post, true)}{canInteract ? <div className={s.replyComposer}><label htmlFor="feed-reply">Reply to {replyTo?.display_name ?? page.post.display_name}</label>{replyTo && <aside className={s.replyTarget} aria-label="Selected comment"><blockquote>{replyTo.body}</blockquote><button className={s.clear} disabled={busy || replyPending || Boolean(recovery)} onClick={() => chooseReply(null)}>Cancel reply</button></aside>}<ArchiveTextarea id="feed-reply" maxLength={500} value={reply} disabled={busy || replyPending || Boolean(recovery)} placeholder="Add your perspective…" onChange={event => setReply(event.target.value)} /><div><small>{reply.length}/500</small>{replyPending && <ArchiveButton variant="secondary" disabled={busy} onClick={() => void checkSubmission('reply')}>CHECK RESULT</ArchiveButton>}{reply && <button disabled={busy || replyPending} className={s.clear} onClick={() => { writeFeedDraft(draftKey, null); setReplyState(''); setReplyTo(null); replyId.current = ''; setReplyTouched(false) }}>Clear</button>}<ArchiveButton disabled={busy || Boolean(recovery) || !reply.trim()} onClick={() => void sendReply()}>{busy ? 'SAVING…' : replyPending ? 'RETRY REPLY' : 'REPLY'}</ArchiveButton></div></div> : <div className={s.replyComposer}><p>{viewer ? 'Complete your registration to reply.' : 'Log in to reply and join the conversation.'}</p>{joinActions}</div>}<h2 className={s.replyHeading}>Replies <span>{page.post.reply_count}</span></h2>{page.entries.map(entry => renderEntry(entry))}{page.entries.length === 0 && <p className={s.empty}>No replies yet. Start the conversation.</p>}</section> : <section className={s.empty}><h2>Post unavailable</h2><p>It may have been deleted.</p><ArchiveLinkButton href={baseHref}>BACK TO FEED</ArchiveLinkButton></section> : <section aria-label="Voyager feed">{page.entries.map(entry => renderEntry(entry))}{page.entries.length === 0 && <p className={s.empty}>No posts yet. Share the first discovery.</p>}</section>}
       {page.next && <div className={s.more}><ArchiveButton variant="secondary" disabled={loading || busy} onClick={() => void load(true)}>{loading ? 'LOADING…' : 'LOAD MORE'}</ArchiveButton></div>}
       <ArchiveButton className={s.floatingPost} data-floating-feed-compose onClick={openCompose} aria-label="Share an update"><Plus size={20} strokeWidth={1.75} aria-hidden="true" /><span>Share an update</span></ArchiveButton>
     </>}

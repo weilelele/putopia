@@ -15,7 +15,7 @@ export async function getVoyagerFeed(parentId?: string, cursor?: FeedCursor): Pr
   if (parentId && !validFeedId(parentId)) throw new Error('Post unavailable.')
   const page = validateFeedCursor(cursor)
   // Explicit DTO: never expose creator attribution or private profile fields.
-  const fields = 'id,author_id,parent_id,body,image_path,created_at,updated_at,display_name,avatar_url,author_role,like_count,reply_count,liked,can_manage,down_count,downvoted' as const
+  const fields = 'id,author_id,parent_id,body,image_path,created_at,updated_at,display_name,avatar_url,author_role,like_count,reply_count,liked,can_manage,down_count,downvoted,reply_to_id,reply_to_author_id,reply_to_name,reply_to_body' as const
   const publicEntry = (entry: FeedEntry): FeedEntry => canInteractWithVoyagerFeed(viewer)
     ? entry
     : { ...entry, liked: false, downvoted: false, can_manage: false }
@@ -46,7 +46,7 @@ export async function getFeedPublishingIdentities() {
 export async function getVoyagerSubmission(id: string) {
   const { db, viewer } = await feedSession()
   if (!viewer || !canInteractWithVoyagerFeed(viewer) || !validFeedId(id)) throw new Error('Your access could not be verified. Log in and try again.')
-  const { data, error } = await db.from('voyager_feed_entries').select('id,body,parent_id').eq('id', id).eq('creator_id', viewer.id).maybeSingle()
+  const { data, error } = await db.from('voyager_feed_entries').select('id,body,parent_id,reply_to_id').eq('id', id).eq('creator_id', viewer.id).maybeSingle()
   if (error) throw new Error('The result could not be checked. Please try again.')
   return data
 }
@@ -58,12 +58,9 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
     const { db, viewer } = await feedSession()
     if (!canInteractWithVoyagerFeed(viewer) || !viewer) return { outcome: 'rejected', error: 'Register or log in to participate.' }
     const parentId = form.get('parentId') || null
+    const replyToId = form.get('replyToId') || null
     const id = form.get('id')
-    if (!validFeedId(id) || (parentId !== null && !validFeedId(parentId))) return { outcome: 'rejected', error: 'Invalid post request.' }
-    // Stable client request IDs make a retry after an unknown network result safe.
-    const existing = await db.from('voyager_feed_entries').select('id,creator_id').eq('id', id).maybeSingle()
-    if (existing.error) return { outcome: 'unknown', error: 'The feed is unavailable. Please retry.' }
-    if (existing.data) return existing.data.creator_id === viewer.id ? { error: null, id } : { error: 'Invalid post request.' }
+    if (!validFeedId(id) || (parentId !== null && !validFeedId(parentId)) || (replyToId !== null && (!parentId || !validFeedId(replyToId) || replyToId === id))) return { outcome: 'rejected', error: 'Invalid post request.' }
     if (!parentId && !canPublishVoyagerFeed(viewer)) return { outcome: 'rejected', error: 'Become a Voyager to publish posts.' }
     const selected = form.get('authorId')
     let authorId = viewer.id
@@ -72,6 +69,18 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
       authorId = (await resolvePublishingIdentity(selected, { id: viewer.id, name: viewer.display_name, role: viewer.role })).id
     }
     const body = validateFeedBody(form.get('body'))
+    // A stable ID only confirms this exact identity, text and discussion target.
+    const existing = await db.from('voyager_feed_entries').select('id,creator_id,author_id,parent_id,reply_to_id,body').eq('id', id).maybeSingle()
+    if (existing.error) return { outcome: 'unknown', error: 'The feed is unavailable. Please retry.' }
+    if (existing.data) {
+      const row = existing.data
+      return row.creator_id === viewer.id && row.author_id === authorId && row.parent_id === parentId && row.reply_to_id === replyToId && row.body === body
+        ? { error: null, id } : { outcome: 'rejected', error: 'This request belongs to different content or a different discussion.' }
+    }
+    if (replyToId) {
+      const target = await db.from('voyager_feed_entries').select('id').eq('id', replyToId).eq('parent_id', parentId!).maybeSingle()
+      if (target.error || !target.data) return { outcome: 'rejected', error: 'This comment is no longer available. Cancel the reply or choose another comment.' }
+    }
     if (parentId) {
       const parent = await db.from('voyager_feed_entries').select('id').eq('id', parentId).is('parent_id', null).maybeSingle()
       if (parent.error || !parent.data) return { outcome: 'rejected', error: 'This post is no longer available.' }
@@ -91,7 +100,7 @@ export async function createVoyagerPost(form: FormData): Promise<Result> {
       if (uploaded.error && !['409','Duplicate'].includes(String(uploaded.error.statusCode))) return { outcome: 'unknown', error: 'Image upload could not be confirmed. Retry this post.' }
     }
     attemptedWrite = true
-    const result = await db.from('voyager_feed_entries').insert({ id, author_id: authorId, creator_id: viewer.id, parent_id: parentId, body, image_path: imagePath }).select('id').single()
+    const result = await db.from('voyager_feed_entries').insert({ id, author_id: authorId, creator_id: viewer.id, parent_id: parentId, reply_to_id: replyToId, body, image_path: imagePath }).select('id').single()
     if (result.error) return { outcome: ['42501','23514','P0001'].includes(result.error.code) ? 'rejected' : 'unknown', error: 'Publishing could not be confirmed. Retry this post; duplicate posts will not be created.' }
     if (parentId && viewer.role === 'architect') {
       after(() => notifyArchitectReply({ kind: 'feed', id }))

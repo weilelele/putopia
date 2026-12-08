@@ -18,12 +18,12 @@ export function mergeFeedPage(previous: FeedPage | undefined, fresh: FeedPage, a
 
 /** Apply confirmed writes to every loaded range before background revalidation. */
 export function editCachedFeedEntry(page: FeedPage, id: string, body: string): FeedPage {
-  const update = (entry: FeedPage['entries'][number]) => entry.id === id ? { ...entry, body } : entry
+  const update = (entry: FeedPage['entries'][number]) => entry.id === id ? { ...entry, body } : entry.reply_to_id === id ? { ...entry, reply_to_body: body } : entry
   return { ...page, entries: page.entries.map(update), post: page.post ? update(page.post) : page.post }
 }
 
 export function removeCachedFeedEntry(page: FeedPage, removed: FeedPage['entries'][number]): FeedPage {
-  const update = (entry: FeedPage['entries'][number]) => entry.id === removed.parent_id ? { ...entry, reply_count: Math.max(0, entry.reply_count - 1) } : entry
+  const update = (entry: FeedPage['entries'][number]) => entry.id === removed.parent_id ? { ...entry, reply_count: Math.max(0, entry.reply_count - 1) } : entry.reply_to_id === removed.id ? { ...entry, reply_to_author_id: null, reply_to_name: null, reply_to_body: null } : entry
   return { ...page, entries: page.entries.filter(entry => entry.id !== removed.id && entry.parent_id !== removed.id).map(update), post: page.post?.id === removed.id ? null : page.post ? update(page.post) : page.post }
 }
 

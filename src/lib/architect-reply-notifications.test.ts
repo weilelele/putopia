@@ -126,3 +126,29 @@ describe('independent Architect reply notifications', () => {
     expect(state.email).not.toHaveBeenCalled()
   })
 })
+
+
+describe('Feed comment recipient binding', () => {
+  beforeEach(() => {
+    state.rows.voyager_feed_entries = [
+      { id:'reply',author_id:'npc',creator_id:'architect',parent_id:'post',reply_to_id:'question',body:'Specific answer.' },
+      { id:'post',author_id:'architect',parent_id:null },
+      { id:'question',author_id:'member',parent_id:'post',body:'Specific question.' },
+    ]
+  })
+  it('uses the comment author even when the Architect owns the root post', async () => {
+    expect(await notifyArchitectReply({kind:'feed',id:'reply'})).toEqual({email:'sent',push:'sent'})
+    expect(state.email).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({userId:'member',subject:'Architect Ryo replied to your comment',text:expect.stringContaining('/voyagers/posts/post')}))
+    expect(state.push).toHaveBeenCalledWith('member',expect.objectContaining({route:'/voyagers/posts/post'}))
+  })
+  it.each(['deleted','different-post','root','self','publisher'])('never falls back to the root recipient for %s targets', async kind => {
+    state.rows.voyager_feed_entries[1].author_id='member'
+    if(kind==='deleted') state.rows.voyager_feed_entries.pop()
+    if(kind==='different-post') state.rows.voyager_feed_entries[2].parent_id='other-post'
+    if(kind==='root') state.rows.voyager_feed_entries[2].parent_id=null
+    if(kind==='self') state.rows.voyager_feed_entries[2].author_id='npc'
+    if(kind==='publisher') state.rows.voyager_feed_entries[2].author_id='architect'
+    expect((await notifyArchitectReply({kind:'feed',id:'reply'})).email).toBe('skipped')
+    expect(state.email).not.toHaveBeenCalled();expect(state.push).not.toHaveBeenCalled()
+  })
+})
