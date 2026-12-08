@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTimeLeft, voteCta } from './signal-vote'
+import { formatTimeLeft, voteCta, signalVoteReceiptState } from './signal-vote'
 
 const base = { loggedIn: true, canRespond: true, closed: false, initiatorOnly: false, mySelection: null, selectedNumber: null }
 
@@ -37,5 +37,30 @@ describe('formatTimeLeft', () => {
     expect(formatTimeLeft('2026-10-05T00:00:00Z', now)).toBe('CLOSING')
     expect(formatTimeLeft(null, now)).toBeNull()
     expect(formatTimeLeft('nope', now)).toBeNull()
+  })
+})
+
+
+describe('signal vote receipt state', () => {
+  const task = { id: 'round-1', mySelection: null, distribution: null }
+  it('does not turn browsing into a receipt or expose hidden results', () => {
+    expect(signalVoteReceiptState(task)).toEqual({ received: false, selectedAssetId: null, distribution: null })
+    expect(signalVoteReceiptState(task, { taskId: 'round-2', assetId: 'a' }).received).toBe(false)
+  })
+  it('locks a confirmed vote before refresh without inventing counts', () => {
+    expect(signalVoteReceiptState({ ...task, distribution: { a: 9 } }, { taskId: task.id, assetId: 'a' }))
+      .toEqual({ received: true, selectedAssetId: 'a', distribution: null })
+  })
+  it('uses authoritative counts including the confirmed vote once refreshed', () => {
+    const distribution = { a: 10, b: 0 }
+    expect(signalVoteReceiptState({ ...task, mySelection: 'a', distribution }, { taskId: task.id, assetId: 'a' }))
+      .toEqual({ received: true, selectedAssetId: 'a', distribution })
+  })
+  it('restores recorded results on reopen and preserves a real zero', () => {
+    expect(signalVoteReceiptState({ ...task, mySelection: 'b', distribution: { b: 1, a: 0 } }))
+      .toEqual({ received: true, selectedAssetId: 'b', distribution: { b: 1, a: 0 } })
+  })
+  it('does not make a failed result read look like zero votes', () => {
+    expect(signalVoteReceiptState({ ...task, mySelection: 'b' }).distribution).toBeNull()
   })
 })

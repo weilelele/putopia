@@ -37,7 +37,7 @@ export default async function WorldsLivePage({ searchParams }: {
   ) ? requestedObservation : undefined
   return (
     <WorldsLiveRoom
-      key={`${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}`}
+      key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}`}
       reportSlug={reportSlug}
       investigations={feed?.investigations ?? []}
       signalsAvailable={!!feed}
