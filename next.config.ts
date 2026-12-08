@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  serverExternalPackages: ['ffmpeg-static'],
+  outputFileTracingIncludes: {
+    '/api/signals/playback': ['node_modules/ffmpeg-static/ffmpeg'],
+  },
   async rewrites() {
     return [
       // Dreamcatcher scenes prototype: a static page exported into

@@ -1,0 +1,9 @@
+.page { padding: 24px 16px 120px; width: 100%; max-width: 720px; margin: 0 auto; }
+.page h1 { font-size: var(--fs-title); }
+.page h2 { font-size: var(--fs-body); }
+.page p { font-size: var(--fs-caption); color: var(--color-star-dim); }
+.page section { margin-top: 24px; }
+.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.slot { position: relative; aspect-ratio: 16 / 9; }
+.mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.thumb { position: relative; aspect-ratio: 1; }
