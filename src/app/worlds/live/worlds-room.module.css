@@ -145,6 +145,17 @@
 .queueByline { margin-bottom: var(--s-2); }
 .queueDetailActions { display: flex; justify-content: flex-end; margin-top: var(--s-3); }
 .observationText { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: var(--fs-body); line-height: 1.5; }
+.observationDialog > :global(.archive-sheet__body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+.observationDialog > :global(.archive-sheet__body) > * { flex: 0 0 auto; }
+.observationDialog > :global(.archive-sheet__body:focus-visible) { outline-offset: -2px; }
 .observationNote { margin: 0; color: var(--color-star-dim); font-size: var(--fs-compact); line-height: 1.5; }
 .observationSection { padding-top: var(--s-3); border-top: 1px solid var(--bd-faint); }
 .signalHeading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardEventVotes, dashboardIntelUpdate, dashboardTuningWorlds, latestUpdates, orderDashboardEvents } from './dashboard-model'
-import type { Vote } from '@/types/database'
+import { dashboardIntelUpdate, latestDashboardWorldVotes, latestUpdates } from './dashboard-model'
 
 const NOW = Date.parse('2026-09-10T00:00:00Z')
-const vote = (id: string, patch: Partial<Vote> = {}): Vote => ({ id, title: id, description: '', type: 'single', scope: ['voyager'], is_active: true, ends_at: null, created_at: '2026-09-01T00:00:00Z', ...patch } as Vote)
 const update = (id: string, category: string, day: number, entityKey?: string) => ({ id, category, entityKey, occurredAt:`2026-09-${String(day).padStart(2,'0')}T00:00:00Z`, title:id, href:'/intel' })
 
 describe('Dashboard Updates contract', () => {
@@ -61,30 +59,32 @@ describe('Dashboard Updates contract', () => {
   })
 })
 
-describe('Dashboard Events contract', () => {
-  it('keeps eligible open Votes regardless of their deadline order', () => {
-    const votes = [
-      vote('later',{ends_at:'2026-09-12T00:00:00Z'}), vote('soon',{ends_at:'2026-09-11T00:00:00Z'}),
-      vote('no-end'), vote('fourth',{ends_at:'2026-09-13T00:00:00Z'}),
-      vote('closed',{is_active:false}), vote('expired',{ends_at:'2026-09-09T00:00:00Z'}),
+describe('Dashboard Voting contract', () => {
+  const ballot = (day: number) => ({
+    id: `world-${day}`, name: `World ${day}`, taskId: `task-${day}`,
+    openedAt: `2026-09-0${day}T00:00:00Z`, endsAt: '2026-09-11T00:00:00Z',
+  })
+
+  it('keeps the newest five distinct worlds even when a legacy task also exists', () => {
+    const newest = ballot(8)
+    const worlds = [
+      ballot(3), ballot(4), ballot(6), ballot(5), ballot(7), newest,
+      { ...newest, taskId: undefined, openedAt: '2026-09-09T00:00:00Z' },
+      { ...newest, taskId: 'older-round', openedAt: '2026-09-07T00:00:00Z' },
     ]
-    expect(dashboardEventVotes(votes,'guest',[],NOW,true).map(item => item.id)).toEqual(['fourth','later','no-end','soon'])
+    expect(latestDashboardWorldVotes(worlds, NOW).map(world => world.taskId))
+      .toEqual(['task-8', 'task-7', 'task-6', 'task-5', 'task-4'])
   })
 
-  it('removes completed and ineligible Votes for signed-in viewers', () => {
-    const votes = [vote('open'),vote('done'),vote('architects',{scope:['architect']})]
-    expect(dashboardEventVotes(votes,'voyager',[{vote_id:'done'}],NOW,false).map(item => item.id)).toEqual(['open'])
-  })
-
-  it('shows recent open tuning worlds and only outstanding worlds after login', () => {
-    const worlds = [1,2,3,4].map(day => ({id:`world-${day}`,name:`World ${day}`,openedAt:`2026-09-0${day}T00:00:00Z`}))
-    expect(dashboardTuningWorlds(worlds,[],true).map(item => item.id)).toEqual(['world-4','world-3','world-2','world-1'])
-    expect(dashboardTuningWorlds(worlds,['world-1','world-3'],false).map(item => item.id)).toEqual(['world-3','world-1'])
-  })
-
-  it('shows only the five newest events from both voting sources', () => {
-    const events = [2, 1, 5, 4, 6, 3, 7].map(day => ({ id: String(day), kind: day % 2 ? 'Vote Open' : 'Explore vote', title: 'Event', description: '', href: '/vote', action: 'View', openedAt: `2026-09-0${day}T00:00:00Z` }))
-    expect(orderDashboardEvents(events).map(event=>event.id)).toEqual(['7','6','5','4','3'])
+  it('omits expired, future, legacy and author-only tasks', () => {
+    const worlds = [
+      ballot(5),
+      { ...ballot(4), endsAt: '2026-09-10T00:00:00Z' },
+      { ...ballot(3), openedAt: '2026-09-10T01:00:00Z' },
+      { ...ballot(2), endsAt: null },
+      { ...ballot(1), taskId: undefined },
+    ]
+    expect(latestDashboardWorldVotes(worlds, NOW)).toEqual([ballot(5)])
   })
 })
 

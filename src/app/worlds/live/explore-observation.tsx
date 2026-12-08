@@ -110,7 +110,7 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
     return src ? [{ id: asset.id, src }] : []
   })
 
-  return <ArchiveSheet open onClose={onClose} title={title} dirty={dirty} busy={busy}>
+  return <ArchiveSheet open onClose={onClose} title={title} dirty={dirty} busy={busy} className={styles.observationDialog} bodyLabel="Observation content">
     {report || investigation?.originalSubmitter ? <ExploreSubmitterByline submitter={report ? report.submitter : investigation?.originalSubmitter} /> : null}
     <section aria-label="Original report">
       <ReportText {...loaded} />

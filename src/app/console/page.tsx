@@ -12,7 +12,7 @@ import ConsoleClient from './console-client'
 export const dynamic = 'force-dynamic'
 
 export default async function ConsolePage({ searchParams }: {
-  searchParams: Promise<{ mission?: string | string[] }>
+  searchParams: Promise<{ mission?: string | string[]; vote?: string | string[] }>
 }) {
   const overview = getDashboardOverview()
   const updates = getDashboardUpdates()
@@ -34,7 +34,7 @@ export default async function ConsolePage({ searchParams }: {
 
   return (
     <ConsoleClient key={`${initial.viewerId ?? 'guest'}:${initial.voyager?.role ?? 'guest'}`}
-      initial={initial} overview={overview} updates={updates} events={events}>
+      initial={initial} overview={overview} updates={updates} events={events} voteTaskId={typeof params.vote === 'string' ? params.vote : undefined}>
       <MissionBoard key={`${edition.startsAt}:${initialMission ?? ''}`}
         edition={{ ...edition, missions: edition.missions.map(forViewer) }} signedIn={!!initial.viewerId}
         initialMission={initialMission} archivedMission={archivedMission ? forViewer(archivedMission) : undefined} />

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
 import SmartImage from './smart-image'
 import { ExploreSignalStill } from './explore-signal-still'
+import { ExploreSignalMosaic } from './explore-signal-mosaic'
 import { ArchiveButton } from './archive-button'
 import { ArchiveLinkButton } from './archive-link-button'
 import type { DashboardUpdate, DashboardEvent } from '@/lib/dashboard-model'
@@ -24,7 +25,7 @@ export function UpdateTimeline({ updates, actions }: { updates: DashboardUpdate[
     </li>
   })}</ol>
 }
-export function EventRail({ events }: { events: DashboardEvent[] }) {
+export function EventRail({ events, onOpenVote }: { events: DashboardEvent[]; onOpenVote?: (event: DashboardEvent, opener: HTMLButtonElement) => void }) {
   const rail = useRef<HTMLUListElement>(null)
   const [position, setPosition] = useState(0)
   const move = (direction: number) => {
@@ -36,10 +37,15 @@ export function EventRail({ events }: { events: DashboardEvent[] }) {
     {events.length > 1 && <div className="event-rail-controls"><ArchiveButton variant="ghost" size="compact" aria-label="Previous vote" disabled={position === 0} onClick={() => move(-1)}><ChevronLeft aria-hidden size={20} /></ArchiveButton><span aria-live="polite">{position + 1} / {events.length}</span><ArchiveButton variant="ghost" size="compact" aria-label="Next vote" disabled={position === events.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden size={20} /></ArchiveButton></div>}
     <ul className="event-rail" ref={rail} onScroll={() => { const el=rail.current; if(!el) return; const cards=[...el.children] as HTMLElement[]; let nearest=0; cards.forEach((card,i)=>{if(Math.abs(card.offsetLeft-cards[0].offsetLeft-el.scrollLeft)<Math.abs(cards[nearest].offsetLeft-cards[0].offsetLeft-el.scrollLeft)) nearest=i});setPosition(el.scrollLeft >= el.scrollWidth - el.clientWidth - 2 ? events.length - 1 : nearest) }}>
       {events.map(event => <li className="event-card" key={event.id}>
-        {event.image && (['Explore vote', 'Signal Tuning'].includes(event.kind)
+        {event.images?.length ? <ExploreSignalMosaic images={event.images} sizes="(min-width: 768px) 176px, 40vw" className="event-signal-cover" />
+          : event.image && (['Explore vote', 'Signal Tuning'].includes(event.kind)
           ? <span className="event-signal-cover"><ExploreSignalStill src={event.image} sizes="320px" /></span>
           : <SmartImage src={event.image} alt="" width={480} height={270} sizes="(min-width:768px) 340px, 85vw" />)}
-        <div className="event-copy"><span className="update-category">{event.kind}</span><h3>{event.title}</h3><p>{event.description}</p>{event.endsAt && <time dateTime={event.endsAt}>Closes {new Date(event.endsAt).toISOString().slice(0,16).replace('T',' ')} UTC</time>}<ArchiveLinkButton href={event.href} variant="primary" fullWidth>{event.action}<ArrowRight aria-hidden size={18} /></ArchiveLinkButton></div>
+        <div className="event-copy"><span className="update-category">{event.kind}</span><h3>{event.title}</h3><p>{event.description}</p>{event.endsAt && <time dateTime={event.endsAt}>Closes {new Date(event.endsAt).toISOString().slice(0,16).replace('T',' ')} UTC</time>}
+          {event.voteTaskId && onOpenVote ? <ArchiveButton variant="primary" fullWidth aria-haspopup="dialog"
+            onClick={click => onOpenVote(event, click.currentTarget)}>{event.action}<ArrowRight aria-hidden size={18} /></ArchiveButton>
+            : <ArchiveLinkButton href={event.href} variant="primary" fullWidth>{event.action}<ArrowRight aria-hidden size={18} /></ArchiveLinkButton>}
+        </div>
       </li>)}
     </ul>
   </div>

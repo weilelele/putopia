@@ -1,6 +1,6 @@
 'use client'
 import { PublisherIdentity } from '@/components/news-content'
-import { SignalVoteSheet } from './signal-vote-sheet'
+import { ExploreVoteDialog } from '@/components/explore-vote-dialog'
 import { deviceQueueOrder, isActiveDeviceSearch } from '@/lib/dreamcatcher-queue-policy'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { ArchiveTabs } from '@/components/archive-tabs'
@@ -10,8 +10,7 @@ import { useSessionPreference } from '@/lib/use-session-preference'
 
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
-import { ExploreSignalStill } from '@/components/explore-signal-still'
-import type { SignalVoteReceipt } from '@/lib/signal-vote'
+import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
@@ -19,7 +18,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
-import { submitSignalResponse, type PublicInvestigation } from '@/lib/actions/signal-tasks'
+import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
@@ -93,9 +92,6 @@ export function WorldsLiveRoom({
   const [submissionKey, setSubmissionKey] = useState('')
   const [submissionUnknown, setSubmissionUnknown] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
-  const [pendingChoice, setPendingChoice] = useState('')
-  const [voteError, setVoteError] = useState('')
-  const [voteReceipts, setVoteReceipts] = useState<Record<string, { receipt: SignalVoteReceipt; investigation: PublicInvestigation }>>({})
   const [isPending, startTransition] = useTransition()
   const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
@@ -165,54 +161,21 @@ export function WorldsLiveRoom({
     setStatusMessage('')
   }
 
-  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId)
-    ?? Object.values(voteReceipts).find(item => item.investigation.id === detail.investigationId)?.investigation ?? null : null
-  const dispatchDay = dispatch?.days.find(day => day.task.id === detail?.taskId)
-    ?? dispatch?.days.findLast(day => !day.task.closed) ?? dispatch?.days.at(-1)
+  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) : undefined
 
   function closeVote() {
     setDetail(null)
-    setPendingChoice('')
     if (voteTaskId || observationId) router.replace('/worlds', { scroll: false })
   }
 
   function closeObservation() {
     setObservation(null)
-    setPendingChoice('')
     if (observationId || voteTaskId) router.replace('/worlds', { scroll: false })
   }
 
   function openObservationVote(investigationId: string, taskId: string) {
-    if (observation?.returnTaskId !== taskId) setPendingChoice('')
     setObservation(null)
-    setVoteError('')
     setDetail({ investigationId, taskId })
-  }
-
-  function openVoteObservation() {
-    if (!dispatch?.worldId) return
-    setDetail(null)
-    setObservation({ worldId: dispatch.worldId, title: dispatch.title, returnTaskId: dispatchDay?.task.id })
-  }
-
-  function confirmSignal() {
-    if (!canUseArray || !dispatch || !dispatchDay?.task.canRespond || dispatchDay.task.mySelection || voteReceipts[dispatchDay.task.id] || !pendingChoice || isPending || submissionUnknown) return
-    const taskId = dispatchDay.task.id, assetId = pendingChoice
-    const snapshot = dispatch
-    // Pin the submitted round even if the refresh advances the investigation.
-    setDetail({ investigationId: dispatch.id, taskId })
-    setVoteError('')
-    startTransition(async () => {
-      try {
-      const result = await submitSignalResponse(taskId, assetId)
-      if (!result.ok) {
-        setVoteError(result.error ?? 'Could not record this signal.')
-        return
-      }
-      setVoteReceipts(previous => ({ ...previous, [taskId]: { receipt: { taskId, assetId }, investigation: snapshot } }))
-      router.refresh()
-      } catch { setSubmissionUnknown(true); setVoteError('Result unconfirmed. Refresh the queue to check your signal before trying again.') }
-    })
   }
 
   return (
@@ -282,11 +245,11 @@ export function WorldsLiveRoom({
               const day = investigation.days.findLast((item) => !item.task.closed) ?? investigation.days.at(-1)
               const options = day?.task.assets.filter((asset) => asset.asset_role === 'option') ?? []
               const creator = investigation.originalSubmitter
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button">
-                <span className={styles.dispatchMosaic}>{options.slice(0, 4).map(asset => {
+              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => setDetail({ investigationId: investigation.id, taskId: day?.task.id })} aria-haspopup="dialog" type="button">
+                <ExploreSignalMosaic className={styles.dispatchMosaic} images={options.flatMap(asset => {
                   const image = stillImage(asset.media, asset.processed_url, asset.display_url)
-                  return image ? <span className={roomStyles.stillTile} key={asset.id}><ExploreSignalStill src={image} sizes="80px" /></span> : null
-                })}</span>
+                  return image ? [image] : []
+                })} sizes="44px" />
                 <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span>
                 <ChevronRight aria-hidden size={18} />
               </ArchiveButton>
@@ -335,12 +298,8 @@ export function WorldsLiveRoom({
         </form>}
       </ArchiveSheet> : null}
 
-      {detail && dispatch ? <SignalVoteSheet investigation={dispatch} day={dispatchDay} canUseArray={canUseArray} pendingChoice={pendingChoice}
-        onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
-        onConfirm={confirmSignal} onClose={closeVote}
-        receipt={dispatchDay ? voteReceipts[dispatchDay.task.id]?.receipt : undefined} onRefreshResults={() => startTransition(() => router.refresh())}
-        onOpenObservation={dispatch.worldId ? openVoteObservation : undefined}
-        busy={isPending} error={voteError} unknown={submissionUnknown} /> : null}
+      {detail && <ExploreVoteDialog key={detail.taskId ?? detail.investigationId}
+        taskId={detail.taskId} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
       {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
         signalsAvailable={signalsAvailable} onClose={closeObservation} onOpenVote={openObservationVote} />}
     </main>

@@ -3,11 +3,9 @@ import { cache } from 'react'
 import { getDashboardStats } from './dashboard-stats'
 import { readDashboardCovers } from '@/lib/dashboard-covers'
 import { readDashboardUpdates } from '@/lib/dashboard-updates'
-import { getAllVotes } from './votes'
 import { readDashboardDispatch } from '@/lib/dashboard-dispatch'
-import { createClient } from '@/lib/supabase/server'
 import { getRequestIdentity } from '@/lib/request-auth'
-import { dashboardEventVotes, dashboardTuningWorlds, latestUpdates, orderDashboardEvents, type DashboardEvent } from '@/lib/dashboard-model'
+import { latestDashboardWorldVotes, latestUpdates, type DashboardEvent } from '@/lib/dashboard-model'
 
 const identity = cache(async () => {
   const { data: { user }, profile } = await getRequestIdentity()
@@ -37,37 +35,27 @@ export async function getDashboardUpdates() {
 }
 
 export async function getDashboardEvents() {
-  const viewer = identity()
+  const viewer = identity().then(({ user, role }) => user ? { id: user.id, role } : null)
   const errors: string[] = []
-  async function read<T>(name: string, task: () => Promise<T>): Promise<T | null> {
-    try { return await task() } catch { errors.push(name); return null }
-  }
-  // Warm covers alongside eligibility rather than starting after it finishes.
-  const coversPromise = readDashboardCovers().then(data => ({ data, failed: false }), () => ({ data: null, failed: true }))
-  const votesPromise = read('Votes', getAllVotes)
-  const dispatchPromise = read('Signal Dispatch', () => readDashboardDispatch(viewer.then(({ user, role }) => user ? { id: user.id, role } : null)))
-  const { user, role } = await viewer
-  const client = await createClient()
-  const [votes, dispatch, responses, covers] = await Promise.all([
-    votesPromise,
-    dispatchPromise,
-    user ? read('Vote responses', async () => {
-      const { data, error } = await client.from('vote_responses').select('vote_id').eq('user_id', user.id)
-      if (error) throw error
-      return data ?? []
-    }) : Promise.resolve([]),
-    coversPromise,
-  ])
-  if (dispatch?.openWorlds.length && covers.failed) errors.push('Event images')
-  const events: DashboardEvent[] = []
-  for (const vote of dashboardEventVotes(votes ?? [], role, responses ?? [], Date.now(), !user)) events.push({ id:`vote-${vote.id}`, kind:'Vote Open', title:vote.title, description:vote.description ?? 'Community choice open.', href:'/vote', action:'View and vote', endsAt:vote.ends_at, openedAt:vote.created_at })
-  for (const world of dashboardTuningWorlds(dispatch?.openWorlds ?? [], dispatch?.awaitingWorldIds ?? [], !user)) {
-    events.push({ id: `tuning-${world.id}`, kind: world.taskId ? 'Explore vote' : 'Signal Tuning', title: world.name,
-      description: world.round ? `Round ${world.round} of 3` : 'A signal is open for tuning.',
-      href: world.taskId ? `/worlds?vote=${encodeURIComponent(world.taskId)}` : `/worlds/${encodeURIComponent(world.id)}`,
-      action: 'View and vote', image: covers.data?.[world.id], endsAt: world.endsAt, openedAt: world.openedAt })
-  }
-  return { events: orderDashboardEvents(events), awaitingYou: dispatch?.awaitingYou ?? null, errors }
+  const dispatch = await readDashboardDispatch(viewer).catch(() => {
+    errors.push('Signal Dispatch')
+    return null
+  })
+  const worlds = latestDashboardWorldVotes(dispatch?.openWorlds ?? [], Date.now())
+  const covers = await readDashboardCovers(worlds.map(world => world.taskId)).catch(() => {
+    errors.push('Event images')
+    return new Map<string, string[]>()
+  })
+  const events: DashboardEvent[] = worlds.map(world => {
+    const images = covers.get(world.taskId)
+    return {
+      id: `vote-${world.taskId}`, kind: 'Explore vote', title: world.name,
+      description: world.round ? `Round ${world.round}` : 'Community voting is open.',
+      href: `/worlds?vote=${encodeURIComponent(world.taskId)}`, action: 'View and vote',
+      image: images?.[0], images, voteTaskId: world.taskId, endsAt: world.endsAt, openedAt: world.openedAt,
+    }
+  })
+  return { events, awaitingYou: dispatch?.awaitingYou ?? null, errors }
 }
 
 /** Complete snapshot retained for offline consumers; the route streams each section. */
