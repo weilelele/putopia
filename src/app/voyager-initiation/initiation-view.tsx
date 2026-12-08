@@ -2,15 +2,13 @@
 
 import { INITIATION_PRICES, initiationPriceLabel } from '@/lib/initiation-pricing'
 import { ANTENNA } from '@/lib/antenna-copy'
-import { PARALLAX_ARRAY } from '@/lib/parallax-array'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, CircleAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import SmartImage from '@/components/smart-image'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
-import { MemberStrip } from './member-strip'
 import { ConsoleCarousel } from './console-carousel'
 import type { InitiationPublicMember, InitiationSnapshot } from '@/lib/initiation-types'
 import { ArchiveButton } from '@/components/archive-button'
@@ -68,7 +66,7 @@ const packs = [
   { title: 'A Fourth Delivery', image: '/assets/voyager-initiation/fourth-delivery.png', alt: 'A sealed envelope awaiting its reveal', description: 'Contents to be announced.', planned: true },
 ]
 
-// Mission briefings are one of the four digital Membership benefits.
+// Membership benefits are separate from observation access for registered users.
 const missionImage = { image: '/assets/voyager-initiation/mission-board-v10.png', alt: 'Mission Board displayed on a phone', crop: [1536, 1024, 650, 120, 850] } as const
 
 // Square focal regions in the source images.
@@ -82,7 +80,6 @@ const bundleImages = [
 
 const membershipImages = [
   { ...missionImage, label: 'Mission Briefings' },
-  { label: 'Parallax Array', image: '/assets/voyager-briefing/london-device.jpg', alt: 'The London Parallax Array on a workbench', crop: [720, 406, 177, 5, 366] },
   { label: 'Classified Intel', image: '/assets/voyager-initiation/intel-questions.png', alt: 'A classified file with redacted lines', crop: [1536, 1024, 905, 327, 545] },
   { label: 'Member Votes', image: '/assets/voyager-initiation/participation-questions.png', alt: 'A proposal about how many new Voyagers to admit', crop: [1536, 1024, 850, 72, 510] },
 ] as const
@@ -130,7 +127,7 @@ export type InitiationViewProps = {
   membershipPreview?: MembershipPreview
 }
 
-export function InitiationView({ updates = [], onUpdateViewed, initialBundle = 'initial', snapshot, members = [], deviceSource = null, checkoutCanceled = false, startCheckout = requestInitiationCheckout, quizServices, signInServices, startEmailCheckout, paymentPlacement = 'bottom', analyticsEnvironment = 'unknown', regions = [], briefingParam, pilotCheckout, guestPilotUrl, pilotShipmentSync, membershipPreview, membershipEnabled = false }: InitiationViewProps) {
+export function InitiationView({ updates = [], onUpdateViewed, initialBundle = 'initial', snapshot, members = [], deviceSource = null, checkoutCanceled = false, startCheckout = requestInitiationCheckout, quizServices, signInServices, startEmailCheckout, paymentPlacement = 'top', analyticsEnvironment = 'unknown', regions = [], briefingParam, pilotCheckout, guestPilotUrl, pilotShipmentSync, membershipPreview, membershipEnabled = false }: InitiationViewProps) {
   const router = useRouter()
   const pendingUpdates = useInitiationUpdates()
   const refreshedFor = useRef('')
@@ -297,13 +294,14 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
     if (outcome === 'view_packs') setPaymentRequest(request => request + 1)
   }
 
-  const paymentAtBottom = (legacy || paymentPlacement === 'bottom') && !initiated && !granted
-  const BenefitHeading = paymentAtBottom ? 'h3' : 'h2'
-  const PackHeading = paymentAtBottom ? 'h4' : 'h3'
+  const showPurchase = !initiated && !granted
+  const paymentAtBottom = paymentPlacement === 'bottom' && showPurchase
+  const BenefitHeading = showPurchase ? 'h3' : 'h2'
+  const PackHeading = showPurchase ? 'h4' : 'h3'
   const seatSummary = (
           <dl className={styles.seats} aria-label="First release seats">
-            <div><dt className={styles.seatLabel}><strong>{availability.batch}</strong><span>SEAT LIMIT</span><button type="button" className={styles.batchInfo} aria-label="About batch S26" aria-haspopup="dialog" onClick={() => setDialog('batch')}><CircleAlert size={15} aria-hidden /></button></dt><dd>{availability.capacity}</dd></div>
-            <div><dt className={styles.seatLabel}><span>INITIATED</span><button type="button" className={styles.batchInfo} aria-label="About initiated places" aria-haspopup="dialog" onClick={() => setDialog('initiated')}><CircleAlert size={15} aria-hidden /></button></dt><dd aria-label={availability.initiated === null ? 'Count not yet available' : undefined}>{availability.initiated ?? '—'}</dd><dd className={styles.memberQueue}><MemberStrip members={members} /></dd></div>
+            <div><dt className={styles.seatLabel}><strong>{availability.batch}</strong><span>SEAT LIMIT</span></dt><dd>{availability.capacity}</dd></div>
+            <div><dt className={styles.seatLabel}>INITIATED</dt><dd aria-label={availability.initiated === null ? 'Count not yet available' : undefined}>{availability.initiated ?? '—'}</dd></div>
           </dl>
   )
   const memberSummary = <div className={styles.join}>
@@ -341,10 +339,9 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
             <ArchiveLinkButton href="/devices" fullWidth variant="primary">EXPLORE THE CONSOLE <ArrowRight size={20} aria-hidden /></ArchiveLinkButton>
             <a className={styles.textLink} href="#packs-title">View your packs <ArrowRight size={20} aria-hidden /></a>
           </> : <>
-          {!paymentAtBottom && seatSummary}
           <h2 className={styles.purchaseTitle}>{legacy ? 'Activate Packs 3–4.' : 'Choose your bundle.'}</h2>
           {legacy ? <p className={styles.paymentTerms}>Add the remaining two packs. Your existing Voyager membership stays with you.</p> : <div className={styles.sharedBenefits}>
-            <p>Voyager membership + remote Array access in both.</p>
+            <p>Voyager membership included in both.</p>
           </div>}
           <fieldset className={styles.bundleChoices} disabled={busy}>
             <legend className="sr-only">{legacy ? 'Your Voyager upgrade' : 'Choose a Voyager bundle'}</legend>
@@ -390,7 +387,7 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
         </div>
   )
 
-  return <main className={`main ${styles.page} ${paymentAtBottom ? styles.benefitsFirst : ''}`} data-route-scroll>
+  return <main className={`main ${styles.page} ${showPurchase ? styles.benefitsFirst : ''}`} data-route-scroll>
     <div ref={contentRef} className={styles.content}>
       <Link href="/console" className="archive-back-link"><ArrowLeft aria-hidden size={20} />Back to Dashboard</Link>
       <header data-initiation-section="intro" className={styles.hero}>
@@ -400,18 +397,20 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
           <p className={styles.lede}>One initiation. A lasting place in the Collective.</p>
           {briefingAudience(status) && <button type="button" className={styles.textLink} aria-haspopup="dialog" onClick={() => setBriefing('replay')}>Watch the briefing <ArrowRight size={18} aria-hidden /></button>}
         </div>
-        {memberView && !membershipPreview ? memberSummary : paymentAtBottom ? seatSummary : joinPanel}
+        {memberView && !membershipPreview ? memberSummary : showPurchase ? seatSummary : joinPanel}
         {updateNotices('intro')}
       </header>
+
+      {showPurchase && !paymentAtBottom && <section id={legacy ? 'activate-packs' : undefined} className={`${styles.section} ${styles.purchasePanel}`} aria-label={legacy ? 'Activate Packs 3–4' : 'Voyager Initiation checkout'}>{joinPanel}</section>}
 
       {!packsVisible && updates.some(update => update.section !== 'intro') && <section aria-label="Initiation updates">
         {(['pack_1', 'pack_2', 'pack_3', 'pack_4'] as const).map(section => updateNotices(section))}
       </section>}
 
-      <section aria-label={paymentAtBottom ? undefined : 'Voyager benefits'} aria-labelledby={paymentAtBottom ? 'voyager-benefits-title' : undefined}>
-      {paymentAtBottom && <h2 id="voyager-benefits-title" className={styles.benefitsTitle}>{memberView ? 'Your Voyager packs.' : <>Your life as<br />a Voyager.</>}</h2>}
+      <section aria-label={showPurchase ? undefined : 'Voyager benefits'} aria-labelledby={showPurchase ? 'voyager-benefits-title' : undefined}>
+      {showPurchase && <h2 id="voyager-benefits-title" className={styles.benefitsTitle}>{memberView ? 'Your Voyager packs.' : <>Your life as<br />a Voyager.</>}</h2>}
       {packsVisible && <section className={styles.section} aria-labelledby="packs-title">
-        <div className={styles.sectionHeading}><BenefitHeading id="packs-title">{paymentAtBottom && <span className={styles.chapter}>01</span>}{paymentAtBottom ? 'Physical Voyager Packs' : 'Voyager Packs'}</BenefitHeading></div>
+        <div className={styles.sectionHeading}><BenefitHeading id="packs-title">{showPurchase && <span className={styles.chapter}>01</span>}{showPurchase ? 'Physical Voyager Packs' : 'Voyager Packs'}</BenefitHeading></div>
         <ol className={styles.packs}>
           {packs.map((pack, index) => {
             const state = progress.packs[index]
@@ -439,16 +438,8 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
       </section>}
 
       <section className={styles.section} aria-labelledby="missions-title">
-        <div className={styles.sectionHeading}><BenefitHeading id="missions-title">{paymentAtBottom && <span className={styles.chapter}>02</span>}Commissions</BenefitHeading></div>
+        <div className={styles.sectionHeading}><BenefitHeading id="missions-title">{showPurchase && <span className={styles.chapter}>02</span>}Mission Board</BenefitHeading></div>
         <ul className={`${styles.packs} ${styles.taskList}`}>
-          <li data-initiation-section="parallax_array" className={styles.pack}>
-            <div className={styles.packImage}><SmartImage src={PARALLAX_ARRAY.image} alt={PARALLAX_ARRAY.imageAlt} sizes="(min-width: 1100px) 160px, (min-width: 768px) 120px, 72px" /></div>
-            <div className={styles.packCopy}>
-              <PackHeading>{PARALLAX_ARRAY.name}</PackHeading>
-              <p className={styles.taskDescription}>Describe a world. Refine its signals through observations and votes.</p>
-              <Link className={styles.taskLink} href={PARALLAX_ARRAY.href}>Explore the Array <ArrowRight size={18} aria-hidden /></Link>
-            </div>
-          </li>
           <li data-initiation-section="mission_board" className={styles.pack}>
             <div className={styles.packImage}><SmartImage src="/assets/voyager-initiation/mission-board-v10.png" alt="A phone displaying the Mission Board beside a Multiverse Console on a wooden workbench" sizes="(min-width: 1100px) 160px, (min-width: 768px) 120px, 72px" /></div>
             <div className={styles.packCopy}>
@@ -461,7 +452,7 @@ export function InitiationView({ updates = [], onUpdateViewed, initialBundle = '
       </section>
 
       <section data-initiation-section="intel" className={styles.section} aria-labelledby="intel-title">
-        <div className={styles.sectionHeading}><BenefitHeading id="intel-title">{paymentAtBottom && <span className={styles.chapter}>03</span>}Classified Intel &amp; Votes</BenefitHeading></div>
+        <div className={styles.sectionHeading}><BenefitHeading id="intel-title">{showPurchase && <span className={styles.chapter}>03</span>}Classified Intel &amp; Votes</BenefitHeading></div>
         <div className={styles.benefit}>
           <div className={styles.benefitImage}><SmartImage src="/assets/voyager-initiation/intel-questions.png" alt="Archival documents asking: How long has the Collective existed? Who were the first Voyagers? What did they discover?" sizes="(min-width: 1100px) 560px, (min-width: 768px) 420px, 100vw" /></div>
           <div className={styles.benefitCopy}><h3>See what is hidden. Decide what comes next.</h3><p>Read the Collective’s classified records and field briefings, then vote on its future, with priority access to world-record activities.</p><div className={styles.benefitLinks}><Link href="/intel?tab=classified">Explore intel <ArrowRight size={20} aria-hidden /></Link><Link href="/vote?tab=classified">View votes <ArrowRight size={20} aria-hidden /></Link></div></div>
