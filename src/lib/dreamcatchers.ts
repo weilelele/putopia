@@ -1,5 +1,5 @@
 import { isDeviceQueueEntry } from './dreamcatcher-queue-policy'
-import { createClient } from '@/lib/supabase/server'
+import { getRequestUser } from '@/lib/request-auth'
 import { parallaxArrayName } from './parallax-brand'
 import { createAdminClient } from '@/lib/supabase/server'
 import { publicDreamcatchers } from '@/lib/dreamcatcher-publication'
@@ -41,30 +41,34 @@ export type DreamcatcherRoom = {
 const ROOM_PRIORITY = ['kyoto-02', 'tokyo-01', 'london-01', 'mexico-city-03']
 
 export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
-  const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
+  const viewer = getRequestUser()
   const observedAt = Date.now()
   const admin = createAdminClient()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (admin.from('dreamcatchers') as any)
-    .select('id, slug, code, name, city, location, time_zone, status, round_duration_minutes, queue_capacity, camera_image_path, is_public')
-    .eq('is_public', true)
-    .order('created_at', { ascending: true })
+  const [{ data: { user } }, { data, error }] = await Promise.all([
+    viewer,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (admin.from('dreamcatchers') as any)
+      .select('id, slug, code, name, city, location, time_zone, status, round_duration_minutes, queue_capacity, camera_image_path, is_public')
+      .eq('is_public', true)
+      .order('created_at', { ascending: true }),
+  ])
   if (error) throw new Error('The Parallax Array registry is temporarily unavailable.')
   const rooms = publicDreamcatchers((data ?? []) as Array<Record<string, unknown> & { id: string; is_public: boolean }>)
   if (!rooms.length) return []
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: jobs, error: jobsError } = await (admin.from('dreamcatcher_jobs') as any)
-    .select('id, dreamcatcher_id, world_id, submitted_by, status, round_number, queued_at, worlds(name, description, discoverer_name)')
-    .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id))
-    .in('status', ['queued', 'processing', 'awaiting_dispatch', 'awaiting_vote', 'returning'])
-    .order('queued_at', { ascending: true })
+  const [{ data: jobs, error: jobsError }, { data: roundRows, error: roundError }] = await Promise.all([
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (admin.from('dreamcatcher_jobs') as any)
+      .select('id, dreamcatcher_id, world_id, submitted_by, status, round_number, queued_at, worlds(name, description, discoverer_name)')
+      .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id))
+      .in('status', ['queued', 'processing', 'awaiting_dispatch', 'awaiting_vote', 'returning'])
+      .order('queued_at', { ascending: true }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (admin as any).from('dreamcatcher_rounds')
+      .select('id,job_id,status,round_number,queued_at,dreamcatcher_generation_requests(status)')
+      .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id)).not('status','in','(settled,cancelled)'),
+  ])
   if (jobsError) throw new Error('The Parallax Array queue is temporarily unavailable.')
-
-  const { data: roundRows, error: roundError } = await (admin as any).from('dreamcatcher_rounds') // eslint-disable-line @typescript-eslint/no-explicit-any
-    .select('id,job_id,status,round_number,queued_at,dreamcatcher_generation_requests(status)')
-    .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id)).not('status','in','(settled,cancelled)')
   if (roundError) throw new Error('Parallax Array round status is unavailable.')
   const roundMap = new Map<string, {id:string;queued_at:string | null;status:string;round_number:number;dreamcatcher_generation_requests:{status:string}[] | {status:string}}>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
   const mappedRooms: DreamcatcherRoom[] = rooms.map((room: Record<string, unknown>) => ({

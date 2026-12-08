@@ -1,6 +1,6 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/server'
-import { roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
+import { candidateRoundWorldIds, roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
 import { hasVoyagerAccess } from './digital-access'
 import type { PublicInvestigation, PublicSignalAsset } from '@/lib/actions/signal-tasks'
 
@@ -46,16 +46,20 @@ function groupByTask<T extends { task_id: string }>(rows: T[]): Map<string, T[]>
  * original submitter's feed, and remain read-only in everyone else's history. */
 export async function getRoundInvestigations(viewer: RoundViewer, worldId?: string, includeHistory = false): Promise<PublicInvestigation[]> {
   const admin = db()
-  const rounds = await readRows<RoundRecord>((from, to) => {
+  const publishedRounds = await readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
       .select('id,world_id,dreamcatcher_id,initiator_id,round_number,status,task_id,opened_at,closes_at')
       .not('opened_at', 'is', null).order('round_number').order('id').range(from, to)
     if (worldId) query = query.eq('world_id', worldId)
     return query
   })
+  const now = Date.now()
+  const candidates = includeHistory ? null : candidateRoundWorldIds(publishedRounds, viewer, now)
+  // Keep all published days for candidate worlds, but avoid downloading the
+  // entire settled archive just to render an empty live dispatch panel.
+  const rounds = candidates ? publishedRounds.filter(round => candidates.has(round.world_id)) : publishedRounds
   if (!rounds.length) return []
   const investigations = new Map<string, PublicInvestigation>()
-  const now = Date.now()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
   for (let offset = 0; offset < rounds.length; offset += 100) {
     const batch = rounds.slice(offset, offset + 100)

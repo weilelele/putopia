@@ -15,14 +15,14 @@ const records = {
   signal_task_assets: [{id:'asset',task_id:'task',media:'image',processed_url:'https://example.com/image.webp',display_url:null,asset_role:'option',display_order:0}],
   signal_responses: [] as {task_id:string;user_id:string;selected_asset_id:string}[],
 }
-function mockClient(responses: typeof records.signal_responses = []) {
+function mockClient(responses: typeof records.signal_responses = [], overrides: Partial<Record<keyof typeof records, unknown[]>> = {}) {
   const calls: string[] = []
   state.client = createClient('https://database.invalid', 'test-only', {
     auth: { persistSession:false,autoRefreshToken:false },
     global: { fetch: async (input) => {
       const url=new URL(String(input)); const table=url.pathname.split('/').at(-1) as keyof typeof records
       calls.push(table)
-      const rows=table==='signal_responses'?responses:records[table]
+      const rows=overrides[table] ?? (table==='signal_responses'?responses:records[table])
       const offset=Number(url.searchParams.get('offset')??0)
       const limit=Number(url.searchParams.get('limit')??500)
       return new Response(JSON.stringify(rows.slice(offset,offset+limit)),{status:200,headers:{'content-type':'application/json'}})
@@ -32,6 +32,26 @@ function mockClient(responses: typeof records.signal_responses = []) {
 }
 beforeEach(()=>mockClient())
 describe('public round feed boundaries',()=>{
+  it('keeps earlier published days when a world still has an open round', async () => {
+    mockClient([], {
+      dreamcatcher_rounds: [
+        { ...records.dreamcatcher_rounds[0], id: 'past', task_id: 'past-task', round_number: 1, status: 'settled' },
+        { ...records.dreamcatcher_rounds[0], closes_at: new Date(Date.now() + 60_000).toISOString() },
+      ],
+      signal_tasks: [records.signal_tasks[0], { ...records.signal_tasks[0], id: 'past-task' }],
+    })
+    const rows = await getRoundInvestigations({ id: 'reader', role: 'applicant' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0].days.map(day => day.task.id)).toEqual(['past-task', 'task'])
+    expect(rows[0].days[0].task.closed).toBe(true)
+    expect(rows[0].days[1].task.closed).toBe(false)
+    expect(rows[0].days[1].task.canRespond).toBe(false)
+  })
+  it('does not load archived assets or votes when no round can be visible', async () => {
+    const calls = mockClient()
+    expect(await getRoundInvestigations({ id: 'owner', role: 'applicant' })).toEqual([])
+    expect(calls).toEqual(['dreamcatcher_rounds'])
+  })
   it('removes zero-response rounds from everyone except the original submitter',async()=>{
     expect(await getRoundInvestigations(null)).toEqual([])
     expect(await getRoundInvestigations({id:'admin',role:'architect'})).toEqual([])

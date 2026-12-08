@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { roundVoteAccess } from './dreamcatcher-round-model'
+import { candidateRoundWorldIds, roundVoteAccess } from './dreamcatcher-round-model'
 const closesAt='2026-09-28T12:00:00Z'
 const input={status:'voting_open' as const,openedAt:'2026-09-27T12:00:00Z',closesAt,participantCount:0,initiatorId:'original',discovererId:'other',voteScope:'voters',viewer:{id:'member',role:'voyager'},now:Date.parse(closesAt)-1}
 describe('round participation',()=>{
+  it('shortlists public windows and only the eligible original submitter fallback', () => {
+    const now = Date.parse(closesAt)
+    const round = { world_id: 'expired', status: 'awaiting_initiator_feedback' as const,
+      opened_at: input.openedAt, closes_at: closesAt, initiator_id: 'original' }
+    const rounds = [round, { ...round, world_id: 'open', closes_at: new Date(now + 1000).toISOString() },
+      { ...round, world_id: 'settled', status: 'settled' as const },
+      { ...round, world_id: 'unpublished', opened_at: null },
+      { ...round, world_id: 'future', opened_at: new Date(now + 1000).toISOString() }]
+    expect([...candidateRoundWorldIds(rounds, null, now)]).toEqual(['open'])
+    expect([...candidateRoundWorldIds(rounds, { id: 'original', role: 'applicant' }, now)]).toEqual(['open'])
+    expect([...candidateRoundWorldIds(rounds, { id: 'other', role: 'architect' }, now)]).toEqual(['open'])
+    expect([...candidateRoundWorldIds(rounds, { id: 'original', role: 'voyager' }, now)]).toEqual(['expired', 'open'])
+  })
   it('keeps a full window even after a response',()=>{
     expect(roundVoteAccess({...input,participantCount:1})).toEqual({canVote:true,initiatorOnly:false,publicOpen:true})
   })

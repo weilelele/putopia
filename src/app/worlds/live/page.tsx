@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default async function WorldsLivePage({ searchParams }: {
   searchParams?: Promise<{ report?: string | string[] }>
-} = {}) {
+}) {
   const [rooms, feed, accessRole, liveVideoLibrary, params] = await Promise.all([
     listDreamcatcherRooms(),
     getInvestigationFeed().catch(() => ({ investigations: [], role: null, loggedIn: false })),

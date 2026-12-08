@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { mergeFeedPage, editCachedFeedEntry, removeCachedFeedEntry, addCachedFeedReply } from './feed-page-cache'
+import { matchingFeedSnapshot, mergeFeedPage, editCachedFeedEntry, removeCachedFeedEntry, addCachedFeedReply } from './feed-page-cache'
 import type { FeedEntry, FeedPage } from './voyager-feed'
 
 const entry = (id: string): FeedEntry => ({ id, author_id:'author', parent_id:null, body:id, image_path:null, created_at:'2026-10-28T00:00:00Z', updated_at:'2026-10-28T00:00:00Z', display_name:'Author', avatar_url:null, author_role:'voyager', like_count:0, reply_count:0, liked:false, down_count:0, downvoted:false })
 const page = (ids: string[], next: string | null = null, viewerId = 'alice'): FeedPage => ({ viewer:{id:viewerId,role:'voyager',registered_at:'2026-10-28',display_name:'Viewer',avatar_url:null}, locked:false, entries:ids.map(entry), next:next ? {id:next,created_at:'2026-10-28T00:00:00Z'} : null })
+
+it('rejects server snapshots after logout, account switches and role changes', () => {
+  const snapshot = { page: page(['first']), loadedAt: 1000 }
+  expect(matchingFeedSnapshot(snapshot, { id: 'alice', role: 'voyager' })).toBe(snapshot)
+  expect(matchingFeedSnapshot(snapshot, { role: 'guest' })).toBeUndefined()
+  expect(matchingFeedSnapshot(snapshot, { id: 'bob', role: 'voyager' })).toBeUndefined()
+  expect(matchingFeedSnapshot(snapshot, { id: 'alice', role: 'applicant' })).toBeUndefined()
+  const guest = { page: { ...snapshot.page, viewer: null }, loadedAt: 1000 }
+  expect(matchingFeedSnapshot(guest, { role: 'guest' })).toBe(guest)
+  expect(matchingFeedSnapshot(guest, { id: 'alice', role: 'voyager' })).toBeUndefined()
+})
 
 describe('feed return restoration', () => {
   it('refreshes the first page and retains the loaded tail and cursor', () => {
