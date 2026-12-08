@@ -28,6 +28,7 @@ import { useInitiationAnalytics } from './use-initiation-analytics'
 import { initiationNextStep } from '@/lib/initiation-analytics'
 import { initiationCheckoutProvider, requestInitiationCheckout, type InitiationCheckoutInput, type InitiationCheckoutResult } from '@/lib/initiation-checkout-request'
 import { initiationPackProgress } from '@/lib/initiation-pack-progress'
+import { INITIATION_DISPATCH_LABELS, INITIATION_DISPATCH_SUMMARY } from '@/lib/initiation-shipping'
 import { checkShopifyBundlePilotPayment } from '@/lib/actions/shopify-bundle-pilot'
 import { InitiationBriefing } from './briefing/initiation-briefing'
 import { BRIEFING_STORAGE_KEY, briefingAudience, briefingLinkOpens, briefingRecord, shouldAutoOpenBriefing, type BriefingOutcome, type BriefingRegion } from '@/lib/initiation-briefing'
@@ -57,10 +58,10 @@ const paymentMessages: Partial<Record<InitiationSnapshot['paymentStatus'], strin
 }
 
 const packs = [
-  { title: 'Initial Voyager Pack', dispatch: 'Oct 2026', ...PACK_ONE_MEDIA, description: 'A welcome letter and exclusive Voyager badge.' },
-  { title: ANTENNA.firstMention, dispatch: 'Nov 2026', image: ANTENNA.image, alt: ANTENNA.imageAlt, description: ANTENNA.packDescription },
-  { title: 'Multiverse Console', dispatch: 'Dec 2026', image: '/assets/voyager-initiation/console-multiview-portrait.png', alt: 'Multiverse Console in the Kyoto workshop: front, rear, side display and control dial views', featured: true, description: 'Your own device for exploring and interacting with parallel worlds.' },
-  { title: 'A Fourth Delivery', dispatch: 'Jan 2027', image: '/assets/voyager-initiation/fourth-delivery.png', alt: 'A sealed envelope awaiting its reveal', description: 'Contents to be announced.', planned: true },
+  { title: 'Initial Voyager Pack', ...PACK_ONE_MEDIA, description: 'A welcome letter and exclusive Voyager badge.' },
+  { title: ANTENNA.firstMention, image: ANTENNA.image, alt: ANTENNA.imageAlt, description: ANTENNA.packDescription },
+  { title: 'Multiverse Console', image: '/assets/voyager-initiation/console-multiview-portrait.png', alt: 'Multiverse Console in the Kyoto workshop: front, rear, side display and control dial views', featured: true, description: 'Your own device for exploring and interacting with parallel worlds.' },
+  { title: 'A Fourth Delivery', image: '/assets/voyager-initiation/fourth-delivery.png', alt: 'A sealed envelope awaiting its reveal', description: 'Contents to be announced.', planned: true },
 ]
 
 // Mission briefings are one of the four digital Membership benefits.
@@ -133,6 +134,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
     }
   }, [deviceSource])
   const [dialog, setDialog] = useState<'batch' | 'initiated' | 'legacy-discount' | null>(null)
+  const [shipmentPosition, setShipmentPosition] = useState<number | null>(null)
   const [bundle, setBundle] = useState<MembershipTarget>(initialBundle)
   const [busy, setBusy] = useState(false)
   const [pilotMessage, setPilotMessage] = useState('')
@@ -156,6 +158,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
   const legacy = status === 'legacy_pack'
   const memberView = initiated || legacy
   const progress = initiationPackProgress(snapshot)
+  const selectedPack = progress.packs.find(pack => pack.position === shipmentPosition)
   const kind = legacy ? 'legacy_upgrade' : bundle
   const membershipOwnership = status === 'membership' ? 'membership' : legacy ? 'initial' : 'none'
   const selectedAmount = membershipEnabled ? membershipOffers(membershipOwnership).find(offer => offer.target === bundle)?.amount : undefined
@@ -167,9 +170,9 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
   const fullyClaimed = availability.initiated !== null && availability.initiated >= availability.capacity
   const soldOut = !snapshot.ownsSeat && !snapshot.hasCheckoutReservation && (fullyClaimed || (!!snapshot.userId && availability.remaining === 0))
   const { priceRef, capture: captureAnalytics, getContext: analyticsContext } = useInitiationAnalytics({ kind, userId: snapshot.userId,
-    amount: selectedAmount, internal: !!pilotCheckout || !!guestPilotUrl || snapshot.role === 'architect' || analyticsEnvironment === 'fixture', environment: analyticsEnvironment, eligible: !initiated && !granted && status !== 'unknown', modalOpen: dialog !== null || briefingOpen })
+    amount: selectedAmount, internal: !!pilotCheckout || !!guestPilotUrl || snapshot.role === 'architect' || analyticsEnvironment === 'fixture', environment: analyticsEnvironment, eligible: !initiated && !granted && status !== 'unknown', modalOpen: dialog !== null || shipmentPosition !== null || briefingOpen })
 
-  const contentRef = useInitiationEngagement(captureAnalytics, dialog !== null || briefingOpen)
+  const contentRef = useInitiationEngagement(captureAnalytics, dialog !== null || shipmentPosition !== null || briefingOpen)
 
   async function become(chosen: MembershipTarget = bundle) {
     if (inFlight.current || initiated || granted || soldOut || status === 'unknown') return
@@ -390,17 +393,17 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
             return <li data-initiation-section={`pack_${index + 1}`} key={pack.title} className={`${styles.pack} ${index === 0 ? styles.initialPack : ''} ${index === 1 ? styles.antennaPack : ''} ${pack.featured ? styles.consolePack : ''} ${pack.planned ? styles.planned : ''} ${state.awaitingActivation ? styles.awaitingActivation : ''}`}>
               {!pack.featured && <div className={styles.packImage}><SmartImage src={pack.image} alt={pack.alt} sizes="(min-width: 1100px) 160px, (min-width: 768px) 120px, 72px" preload={index === 0} /></div>}
               <div className={styles.packCopy}>
-                <p className={styles.packageNumber}>Package {index + 1}{!state.awaitingActivation && <span> · {shipment?.scheduledMonth ? new Date(`${shipment.scheduledMonth}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : pack.dispatch}</span>}</p>
+                <p className={styles.packageNumber}>Package {index + 1}<span> · {INITIATION_DISPATCH_LABELS[index]}</span></p>
                 <PackHeading>{pack.title}</PackHeading>
                 {legacy && index < 2 && <p className={styles.packAccess}>Included in Initial Pack</p>}
-                <p className={index === 1 ? styles.antennaCopy : undefined}>{pack.description}</p>
-                {(memberView || shipment) && <p className={styles.shipmentStatus}><span className={styles.statusLabel}>Status</span>{state.label}</p>}
-                {shipment?.trackingNumber && <p className={styles.trackingNumber}><span className={styles.statusLabel}>Tracking</span>{shipment.trackingNumber}</p>}
-                {shipment?.trackingUrl && <a className={styles.textLink} href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Track delivery <ArrowRight size={18} aria-hidden /></a>}
+                <p className={styles.packDescription}>{pack.description}</p>
+                {(memberView || shipment) && (shipment && (shipment.trackingUrl || shipment.trackingNumber)
+                  ? <button type="button" className={styles.shipmentLink} onClick={() => setShipmentPosition(index + 1)} aria-label={`${state.label}, view shipping details for Package ${index + 1}`} aria-haspopup="dialog"><span>{state.label}</span><ArrowRight size={18} aria-hidden /></button>
+                  : <p className={styles.shipmentStatus}>{state.label}</p>)}
                 {state.awaitingActivation && <a className={styles.textLink} href="#activate-packs">Activate with upgrade <ArrowRight size={18} aria-hidden /></a>}
               </div>
               {pack.featured && <>
-                <ConsoleCarousel suspended={dialog !== null} />
+                <ConsoleCarousel suspended={dialog !== null || shipmentPosition !== null} />
                 <Link className={styles.consoleExplore} href="/devices">Explore the Console <ArrowRight size={22} aria-hidden /></Link>
               </>}
             </li>
@@ -461,6 +464,18 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
       capture={captureAnalytics} onClose={closeBriefing} />}
     {quizServices && <PostPaymentCalibration snapshot={snapshot} quizServices={quizServices} autoInvite onAnalytics={captureAnalytics} />}
     <CheckoutSignIn open={signInOpen} onClose={() => setSignInOpen(false)} onSignedIn={signedIn} onEmail={emailCheckout} capture={captureAnalytics} services={signInServices} />
+    <ArchiveSheet open={!!selectedPack} onClose={() => setShipmentPosition(null)} title={`Package ${shipmentPosition} · Shipping details`}
+      footer={selectedPack?.shipment?.trackingUrl ? <ArchiveLinkButton href={selectedPack.shipment.trackingUrl} target="_blank" rel="noopener noreferrer" variant="primary" fullWidth>Track delivery <ArrowRight size={18} aria-hidden /></ArchiveLinkButton> : undefined}>
+      {selectedPack && <>
+        <p>{packs[selectedPack.position - 1].title}</p>
+        <dl className={styles.shippingDetails}>
+          <div><dt>Status</dt><dd>{selectedPack.label}</dd></div>
+          <div><dt>Carrier</dt><dd>{selectedPack.shipment?.carrier ?? 'Not provided'}</dd></div>
+          <div><dt>Tracking number</dt><dd>{selectedPack.shipment?.trackingNumber ?? 'Not provided'}</dd></div>
+        </dl>
+        {!selectedPack.shipment?.trackingUrl && <p>A carrier tracking link is not available yet.</p>}
+      </>}
+    </ArchiveSheet>
     <ArchiveSheet open={dialog === 'legacy-discount'} onClose={() => setDialog(null)} title="Initial Pack member discount">
       <p>All Initial Pack members, including historical $12 buyers, can add Console + Pack 4 for $460.</p>
       <p>Your first two packs remain separate. The upgrade is a fixed additional payment, not a subtraction of your earlier payment.</p>
@@ -470,7 +485,7 @@ export function InitiationView({ initialBundle = 'initial', snapshot, members = 
     </ArchiveSheet>
     <ArchiveSheet open={dialog === 'batch'} onClose={() => setDialog(null)} title="Batch S26">
       <p>S26 is the first Voyager Initiation release, limited to 100 seats.</p>
-      <p>Complete Pack includes four dispatches; Initial includes the first two. The planned S26 dispatch months are: October, November and December 2026, then January 2027. This schedule follows the batch, regardless of when you join.</p>
+      <p>Complete Pack includes four dispatches; Initial includes the first two. The planned S26 dispatch months are: {INITIATION_DISPATCH_SUMMARY} This schedule follows the batch, regardless of when you join.</p>
       <p>Further batches may open later with their own availability and dispatch schedules.</p>
     </ArchiveSheet>
 
