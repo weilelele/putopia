@@ -30,7 +30,7 @@ export const INITIATION_FAQ_GROUPS = [
       ],
       paragraphs: [
         'If you purchase after a scheduled dispatch date, the earlier packs included in your bundle will be sent together. Your remaining packs will follow the schedule above.',
-        'For example, buying Complete after the December dispatches means Packs 1–2 will be sent together, with the Console planned for January 2027 and Pack 4 for February 2027.',
+        'For example, buying Complete after the December dispatch means Packs 1–2 will be sent together, with the Console planned for January 2027 and Pack 4 for February 2027.',
         'These are planned dispatch months, not guaranteed arrival dates. Tracking information will be available after dispatch.',
       ],
     },
