@@ -34,6 +34,7 @@ export function ReceivingScreen({ leaving, videoRef, onPlayable, onReceived }: {
   useScene(true, (scene, reduced) => {
     const video = videoRef.current!
     const started = performance.now(), cached = clipReady(OPENING_FILM)
+    let attemptedAt = started
     let playing = false, presented = false, frame: number | undefined, attempt = 0
     let lastReady = false
     const publish = () => {
@@ -68,6 +69,7 @@ export function ReceivingScreen({ leaving, videoRef, onPlayable, onReceived }: {
     }
     const play = () => {
       const id = ++attempt
+      attemptedAt = performance.now()
       setIssue(null)
       video.muted = video.defaultMuted = true
       video.playsInline = true
@@ -87,14 +89,17 @@ export function ReceivingScreen({ leaving, videoRef, onPlayable, onReceived }: {
     scene.listen(video, 'error', () => { waiting(); setIssue('failed') })
     scene.listen(document, 'WeixinJSBridgeReady', () => { if (video.getAttribute('src')) play() })
     scene.listen(document, 'visibilitychange', () => { if (!document.hidden && video.getAttribute('src')) play() })
-    scene.later(() => { if (!lastReady) setIssue(current => current ?? 'slow') }, BRIEFING_RECEIVE.hardMs)
+    // Keep recovery available if a retry also remains pending instead of resolving or rejecting.
+    scene.every(() => {
+      if (!lastReady && performance.now() - attemptedAt >= BRIEFING_RECEIVE.hardMs) setIssue(current => current ?? 'slow')
+    }, 500)
 
     if (reduced) {
       const poster = new Image()
       const showPoster = () => { if (scene.alive()) { playing = presented = true; video.dataset.show = ''; publish() } }
       poster.onload = showPoster
       poster.onerror = () => { if (scene.alive()) setIssue('failed') }
-      retry.current = () => { setIssue(null); poster.src = video.poster }
+      retry.current = () => { attemptedAt = performance.now(); setIssue(null); poster.src = video.poster }
       poster.src = video.poster
       return () => { poster.onload = poster.onerror = null; retry.current = () => {} }
     }
