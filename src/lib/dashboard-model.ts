@@ -1,4 +1,4 @@
-import type { Intel, Vote } from '@/types/database'
+import type { Intel } from '@/types/database'
 import { intelStillImage } from './intel-media'
 export type DashboardUpdate = { id: string; occurredAt: string; category: string; title: string; description?: string; image?: string | null; href: string; locked?: boolean; images?: string[]; authorName?: string; authorAvatar?: string | null; entityKey?: string }
 export type DashboardEvent = { id: string; kind: string; title: string; description: string; href: string; action: string; image?: string; endsAt?: string | null; openedAt?: string }
@@ -45,34 +45,18 @@ export function latestUpdates(updates: DashboardUpdate[], now = Date.now()): Das
   }
   return result
 }
-export function availableVotes(votes: Vote[], role: string, responses: { vote_id: string }[], now: number) {
-  const completed = new Set(responses.map(r => r.vote_id))
-  return votes.filter(v => v.is_active && v.scope.some(r => r === role) && !completed.has(v.id) && (!v.ends_at || Date.parse(v.ends_at) > now))
-    .sort((a,b) => (a.ends_at ? Date.parse(a.ends_at) : Infinity) - (b.ends_at ? Date.parse(b.ends_at) : Infinity) || a.id.localeCompare(b.id))
-}
-
-/** Visibility is public; voting eligibility remains enforced by the destination flow. */
-export function visibleEventVotes(votes: Vote[], now: number) {
-  return votes.filter(v => v.is_active && (!v.ends_at || Date.parse(v.ends_at) > now))
-    .sort((a,b) => (a.ends_at ? Date.parse(a.ends_at) : Infinity) - (b.ends_at ? Date.parse(b.ends_at) : Infinity) || a.id.localeCompare(b.id))
-}
-
-export function dashboardEventVotes(votes: Vote[], role: string, responses: { vote_id: string }[], now: number, guest: boolean) {
-  return (guest ? visibleEventVotes(votes, now) : availableVotes(votes, role, responses, now))
-    .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id))
-    .slice(0, 5)
-}
-
 export type OpenTuningWorld = { id: string; name: string; openedAt: string; taskId?: string; round?: number; endsAt?: string | null }
-export function dashboardTuningWorlds(worlds: OpenTuningWorld[], awaitingWorldIds: string[], guest: boolean) {
-  const awaiting = new Set(awaitingWorldIds)
-  return worlds
-    .filter(world => Number.isFinite(Date.parse(world.openedAt)) && (guest || awaiting.has(world.id)))
-    .sort((a,b) => Date.parse(b.openedAt) - Date.parse(a.openedAt) || a.id.localeCompare(b.id))
-    .slice(0, 5)
-}
+type PublicWorldVote = OpenTuningWorld & { taskId: string; endsAt: string }
 
-/** The open voting rail combines the two sources in publication order. */
-export function orderDashboardEvents(events: DashboardEvent[]) {
-  return events.toSorted((a,b) => (Date.parse(b.openedAt ?? '') || 0) - (Date.parse(a.openedAt ?? '') || 0) || a.id.localeCompare(b.id)).slice(0, 5)
+/** The public rail shows one current Explore ballot per world. */
+export function latestDashboardWorldVotes(worlds: OpenTuningWorld[], now: number) {
+  const byWorld = new Map<string, PublicWorldVote>()
+  const open = worlds.filter((world): world is PublicWorldVote =>
+    !!world.taskId && !!world.endsAt && Date.parse(world.openedAt) <= now && Date.parse(world.endsAt) > now)
+  open.sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt) || a.taskId.localeCompare(b.taskId))
+  for (const world of open) {
+    if (!byWorld.has(world.id)) byWorld.set(world.id, world)
+    if (byWorld.size === 5) break
+  }
+  return [...byWorld.values()]
 }
