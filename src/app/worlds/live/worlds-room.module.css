@@ -76,6 +76,13 @@
   border: 1px solid var(--bd-faint);
 }
 .devicePanel { background: var(--color-deep); }
+.searchProgress { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); }
+.searchElapsed { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); color: var(--color-star-dim); font-size: var(--fs-caption); }
+.searchElapsed time { color: var(--color-star); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.searchPreviews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.searchPreviews button { display: block; min-height: 44px; padding: 0; border: 1px solid var(--bd-faint); background: var(--color-void); cursor: pointer; }
+.searchPreviews button:focus-visible { outline: 2px solid var(--color-nucleus); outline-offset: 2px; }
+.searchPreviews img, .searchStill { display: block; width: 100%; height: auto; }
 .deviceActions { display: grid; padding: 0 var(--s-4) var(--s-4); }
 .deviceNote { display: flex; align-items: center; gap: var(--s-1); color: var(--color-star-dim); font-size: var(--fs-caption); }
 .deviceHelp, .queueToggle {

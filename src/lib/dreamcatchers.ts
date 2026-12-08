@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server'
 import { parallaxArrayName } from './parallax-brand'
 import { createAdminClient } from '@/lib/supabase/server'
 import { publicDreamcatchers } from '@/lib/dreamcatcher-publication'
+import { BAY_AREA_PARALLAX, getReleasedSearchAssets } from './dreamcatcher-search-previews'
+
+export { BAY_AREA_PARALLAX }
 
 export type DreamcatcherStatus = 'processing' | 'paused' | 'idle' | 'offline' | 'awaiting_signal'
 export type DreamcatcherJobStatus = 'queued' | 'processing' | 'awaiting_dispatch' | 'awaiting_vote' | 'returning' | 'completed' | 'withdrawn' | 'failed'
@@ -16,6 +19,8 @@ export type DreamcatcherJob = {
   queueOrderId?: string
   roundStatus?: string
   sharedQueue?: boolean
+  searchStartedAt?: string
+  searchPreviews?: string[]
 }
 
 export type DreamcatcherRoom = {
@@ -35,8 +40,6 @@ export type DreamcatcherRoom = {
   observedAt: number
   awaitingWorldLab?: boolean
 }
-
-export const BAY_AREA_PARALLAX = 'bay-area-01'
 
 export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   const client = await createClient()
@@ -75,13 +78,19 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   if (jobsError) throw new Error('The Parallax Array queue is temporarily unavailable.')
 
   const { data: roundRows, error: roundError } = await (admin as any).from('dreamcatcher_rounds') // eslint-disable-line @typescript-eslint/no-explicit-any
-    .select('*')
+    .select('id, job_id, queued_at, requested_at, processing_started_at, status, explore_rules')
     .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id)).not('status','in','(settled,cancelled)')
   if (roundError) throw new Error('Parallax Array round status is unavailable.')
-  const roundMap = new Map<string, { id: string; queued_at: string | null; requested_at?: string; status: string; explore_rules?: number }>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
+  const roundMap = new Map<string, { id: string; queued_at: string | null; requested_at?: string; processing_started_at?: string | null; status: string; explore_rules?: number }>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
   const publicQueue = rooms.flatMap(room => mapJobs(room.id)).filter(job => !stagedIds.has(job.worldId) && isDeviceQueueEntry(job))
   const bay = rooms.find(room => room.slug === BAY_AREA_PARALLAX)
   if (!bay) return []
+  const activeRound = publicQueue.find(job => job.sharedQueue && job.searchStartedAt)
+  if (activeRound?.queueOrderId) {
+    const roundId = activeRound.queueOrderId
+    const assets = await getReleasedSearchAssets(roundId, admin).catch(() => [])
+    activeRound.searchPreviews = assets.map((_, slot) => `/api/signals/search-preview/${roundId}/${slot}`)
+  }
   const mappedRooms: DreamcatcherRoom[] = [bay].map((room: Record<string, unknown>) => ({
     id: room.id as string,
     slug: room.slug as string,
@@ -120,6 +129,7 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
           queueOrderId: round?.id ?? job.id as string,
           roundStatus: round?.status,
           sharedQueue: round?.explore_rules === 2,
+          searchStartedAt: round && ['processing', 'awaiting_assets'].includes(round.status) ? round.processing_started_at ?? undefined : undefined,
         }
       })
   }
