@@ -23,6 +23,7 @@ import { submitSignalResponse, type PublicInvestigation } from '@/lib/actions/si
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
+import { DeviceSearchProgress } from './device-search-progress'
 import roomStyles from './worlds-room.module.css'
 import playerStyles from './dreamcatcher-live-video.module.css'
 import styles from '../../live-observation-room.module.css'
@@ -241,6 +242,8 @@ export function WorldsLiveRoom({
             <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{searchStatus ?? STATUS_LABEL[selected.status]}</h2></div>
             <strong className={styles.queueCount}>{selected.code}</strong>
           </header>
+          {queueHead?.searchStartedAt && <DeviceSearchProgress key={queueHead.queueOrderId} startedAt={queueHead.searchStartedAt}
+            now={now} previews={queueHead.searchPreviews} worldTitle={queueHead.title} />}
           <div className={roomStyles.deviceActions}>
             <div className={roomStyles.deviceNote}>
               <span>{selected.status === 'offline' ? 'Reports closed' : 'Queue open'}</span>
