@@ -294,47 +294,28 @@
 
 .antennaImages img {
   object-fit: cover;
-  opacity: 0;
 }
 
-.antennaImages img[data-view='mounted'],
-.antennaImages img[data-current='true'] {
-  opacity: 1;
-}
-
-.antennaImages img[data-view='standalone'] {
-  object-position: center 23%;
-}
-
-.firmware {
+.antennaCaption {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  padding-block: var(--s-4);
-  border-block: 1px solid var(--bd-faint);
+  min-height: 2.75rem;
+  padding-block: var(--s-2);
   color: var(--color-star-dim);
   font-size: var(--fs-compact);
 }
 
-.firmwareRings {
-  width: 8rem;
-  height: auto;
-  color: var(--color-nucleus);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-
-.firmwareRings circle {
-  opacity: 0.48;
-  transform-box: fill-box;
-  transform-origin: center;
+.antennaCaption strong {
+  color: var(--color-star);
+  font-size: var(--fs-body);
 }
 
 .openingBatch {
   padding-top: var(--s-7);
+  border-top: 1px solid var(--bd-faint);
   scroll-margin-block-start: var(--s-4);
 }
 
@@ -411,18 +392,6 @@
   font-size: var(--fs-compact);
 }
 
-@keyframes firmware-wave {
-  0%, 45%, 100% {
-    opacity: 0.48;
-    transform: scale(0.8);
-  }
-
-  17% {
-    opacity: 0.95;
-    transform: scale(1.25) rotateY(65deg);
-  }
-}
-
 .demoNav a:hover,
 .bandChoice:hover {
   color: var(--color-nucleus-2);
@@ -435,16 +404,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .firmwareRings circle {
-    animation: firmware-wave 2.7s ease-in-out infinite;
-  }
-
   [data-motion='true'] .bandTrack::after {
     transition: height 180ms ease-out;
-  }
-
-  .antennaImages img[data-view='standalone'] {
-    transition: opacity 700ms ease-in-out;
   }
 
   .frequencyOrb {
