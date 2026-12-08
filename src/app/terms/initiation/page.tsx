@@ -1,4 +1,5 @@
 import { initiationPriceLabel, INITIATION_PRICES } from '@/lib/initiation-pricing'
+import { INITIATION_DISPATCH_LABELS } from '@/lib/initiation-shipping'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import styles from '../../privacy/privacy.module.css'
@@ -26,10 +27,10 @@ export default function InitiationTermsPage() {
         <section>
           <h2>S26 PACKS</h2>
           <ul>
-            <li>Package 1 — October 2026</li>
-            <li>Package 2 · Antenna for Multiverse Console — November 2026</li>
-            <li>Package 3 · Multiverse Console — December 2026</li>
-            <li>Package 4 — January 2027</li>
+            <li>Package 1 — {INITIATION_DISPATCH_LABELS[0]}</li>
+            <li>Package 2 · Antenna for Multiverse Console — {INITIATION_DISPATCH_LABELS[1]}</li>
+            <li>Package 3 · Multiverse Console — {INITIATION_DISPATCH_LABELS[2]}</li>
+            <li>Package 4 — {INITIATION_DISPATCH_LABELS[3]}</li>
           </ul>
           <p>The Antenna is a collectible emblem of the Collective and a decorative receiving accessory. It must be installed on a Multiverse Console to receive signals. The {initiationPriceLabel('initial')} Initial Voyager Pack does not include the Console. Antenna images show design studies; final appearance and quantity are to be confirmed.</p>
           <p>Initial purchases and Membership-to-Initial upgrades include Packages 1–2. Complete purchases and direct Membership-to-Complete upgrades include all four. Initial-to-Complete upgrades add Packages 3–4. The $12 Membership has no physical deliveries. These are planned dispatch months. Tracking information becomes available after dispatch.</p>

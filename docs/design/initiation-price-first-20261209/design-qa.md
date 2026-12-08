@@ -33,4 +33,8 @@
 
 ## 发布
 
+### Package 1 月份更正 · 2026-12-09
+
+用户指定将截图中的 Package 1 改为 **November 2026**。共享月份、英文标签和批次摘要已同步；FAQ 自动引用同一月份，Delivery & aftercare 也改为引用共享发货表。Package 2–4 仍按共享表的 December 2026 / January 2027 / February 2027 展示。未修改数据库或实际物流状态。已在 390×844 验证礼包卡、FAQ 和条款，并核对其余三个月份；[修正后截图](package-one-november-390.png)。设计检查、类型检查、Lint、1201 项测试及 production build 均通过。
+
 通过 PR squash merge 到 main，等待 Vercel production READY 后复查实际页面。生产验证结果另存到本目录或本次发布记录；本文件不预先声明上线已完成。
