@@ -306,7 +306,7 @@ for (let idx = 1; idx <= 3; idx++) {
   await db.exec('select advance_dreamcatcher_rounds()')
   const round = await one('select * from dreamcatcher_rounds where world_id=$1 and explore_cycle=2 and round_number=$2', [legacyRecoveryWorld, idx])
   assert.equal(round.status, 'processing')
-  assert.ok(round.search_minutes >= 20 && round.search_minutes <= 60)
+  assert.ok(round.search_minutes >= 30 && round.search_minutes <= 60)
   assert.equal(Date.parse(round.presentation_ready_at) - Date.parse(round.processing_started_at), round.search_minutes * 60000)
   assert.equal((await one("select count(*)::int as n from dreamcatcher_rounds where status='processing'")).n, 1)
   const claim = await one('select * from claim_dreamcatcher_worldlab(1)')
@@ -385,7 +385,7 @@ assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [
 await db.exec(await readFile('supabase/schema_v140.sql','utf8'))
 await db.exec('update explore_replay_queue set search_minutes=14')
 await db.exec(await readFile('supabase/schema_v141.sql','utf8'))
-assert.equal((await one('select count(*)::int n from explore_replay_queue where search_minutes between 20 and 60')).n, 2)
+assert.equal((await one('select count(*)::int n from explore_replay_queue where search_minutes between 30 and 60')).n, 2)
 const newReporter = '00000000-0000-4000-8000-000000000007'
 const submissionKey = '10000000-0000-4000-8000-000000000017'
 await db.query("insert into voyager_profiles(id,display_name,role,registered_at) values($1,'New operative','applicant',now())", [newReporter])
@@ -399,7 +399,7 @@ assert.equal(await one('select id from dreamcatcher_jobs where world_id=$1', [he
 assert.equal(await one('select id from dreamcatcher_rounds where world_id=$1', [held]), undefined)
 assert.deepEqual((await db.query('select world_id from explore_replay_queue order by submitted_at')).rows.map(r=>r.world_id), [oldest,nextOld,held])
 const heldSearch = (await one('select search_minutes from explore_replay_queue where world_id=$1', [held])).search_minutes
-assert.ok(heldSearch >= 20 && heldSearch <= 60)
+assert.ok(heldSearch >= 30 && heldSearch <= 60)
 assert.equal((await one("select has_function_privilege('authenticated','stage_registered_parallax_observation(uuid,text,text,uuid)','execute') allowed")).allowed,false)
 await db.exec(await readFile('supabase/schema_v139.sql','utf8'))
 assert.equal((await one("select is_public from dreamcatchers where slug='london-01'")).is_public, false)

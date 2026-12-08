@@ -3,7 +3,7 @@ begin;
 
 alter table public.dreamcatcher_rounds
   drop constraint dreamcatcher_rounds_search_minutes_check,
-  alter column search_minutes set default (20 + floor(random() * 41)::integer);
+  alter column search_minutes set default (30 + floor(random() * 31)::integer);
 
 update public.dreamcatcher_rounds
 set search_minutes = default

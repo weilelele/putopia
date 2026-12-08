@@ -27,7 +27,6 @@ import styles from '../../live-observation-room.module.css'
 
 type RoomTab = 'dispatch' | 'observations'
 type Detail = { investigationId: string; taskId?: string }
-type SubmissionReceipt = { ahead: number | null; searchMinutes: number | null }
 
 const STATUS_LABEL: Record<DreamcatcherStatus, string> = {
   processing: 'Searching for signal',
@@ -80,7 +79,7 @@ export function WorldsLiveRoom({
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
-  const [submissionReceipt, setSubmissionReceipt] = useState<SubmissionReceipt | null>(null)
+  const [reportReceived, setReportReceived] = useState(false)
   const [observation, setObservation] = useState<ObservationTarget | null>(() => observationId ? { worldId: observationId } : null)
   const [detail, setDetail] = useState<Detail | null>(() => {
     if (observationId) return null
@@ -146,7 +145,7 @@ export function WorldsLiveRoom({
           return
         }
         setDream('')
-        setSubmissionReceipt(result.queue)
+        setReportReceived(true)
         setActiveTab('observations')
         router.refresh()
       } catch {
@@ -158,7 +157,7 @@ export function WorldsLiveRoom({
 
   function closeReport() {
     setSubmitOpen(false)
-    setSubmissionReceipt(null)
+    setReportReceived(false)
     setStatusMessage('')
   }
 
@@ -302,20 +301,14 @@ export function WorldsLiveRoom({
         <p>Three rounds narrow the signals to one. The confirmed world moves to Observe, where device owners can look for it and share what they find.</p>
       </ArchiveSheet>}
 
-      {submitOpen && canUseArray && (submissionReceipt || activeWorld === null) ? <ArchiveSheet
-        open onClose={closeReport} title={submissionReceipt ? 'Report received' : 'Report My Scene'}
-        dirty={!submissionReceipt && !submissionUnknown && !!dream.trim()} busy={isPending}
-        footer={submissionReceipt ? <div className="archive-sheet__actions">
+      {submitOpen && canUseArray && (reportReceived || activeWorld === null) ? <ArchiveSheet
+        open onClose={closeReport} title={reportReceived ? 'Report received' : 'Report My Scene'}
+        dirty={!reportReceived && !submissionUnknown && !!dream.trim()} busy={isPending}
+        footer={reportReceived ? <div className="archive-sheet__actions">
           <ArchiveButton autoFocus variant="primary" onClick={closeReport}>Done</ArchiveButton>
         </div> : undefined}
       >
-        {submissionReceipt ? <div role="status" className={roomStyles.queueReceipt}>
-          {submissionReceipt.ahead === null ? <p>Follow your report under Mine.</p>
-            : submissionReceipt.ahead === 0 ? <p>Your report is at the front of the search queue.</p>
-              : <p><strong>{submissionReceipt.ahead}</strong> {submissionReceipt.ahead === 1 ? 'report' : 'reports'} ahead of yours.</p>}
-          {submissionReceipt.searchMinutes !== null ? <p>Once it starts, your search is estimated at <strong>about {Math.round(submissionReceipt.searchMinutes / 5) * 5} minutes</strong>.</p> : null}
-          <p>Each search is allotted 20–60 minutes. Timing depends on when signals come through.</p>
-        </div> : <form className={styles.submissionForm} onSubmit={submitDream}>
+        {reportReceived ? <p role="status">When your turn comes, the Array will search for your signal. It may take 30–60 minutes, depending on the signal’s strength and what it carries.</p> : <form className={styles.submissionForm} onSubmit={submitDream}>
           <label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label>
           <ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} />
           <ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>
