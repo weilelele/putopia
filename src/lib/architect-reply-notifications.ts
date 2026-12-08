@@ -75,9 +75,13 @@ export async function notifyArchitectReply(ref: ReplyReference): Promise<ReplyNo
     const recipient = recipientRaw as { email: string | null; display_name: string | null; account_kind: string } | null
     if (!recipient || recipient.account_kind === 'npc') return skip('No human recipient')
     const { data: author, error: authorError } = await admin.from('voyager_profiles')
-      .select('display_name').eq('id', reply.author_id).maybeSingle()
+      .select('display_name,role').eq('id', reply.author_id).maybeSingle()
     if (authorError) throw new Error('Author lookup failed')
-    const replier = author?.display_name ?? 'Architect'
+    // Label the public author, independently of the human publishing actor.
+    const authorName = author?.display_name?.trim()
+    const replier = author?.role === 'architect'
+      ? authorName ? `Architect ${authorName}` : 'Architect'
+      : authorName || 'Voyager'
     const path = ref.kind === 'feed' ? `/voyagers/posts/${parent.id}` : commentPath(reply.subject_type!, reply.subject_id!)
     if (!path) return skip('No active thread')
     const site = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org').replace(/\/$/, '')
