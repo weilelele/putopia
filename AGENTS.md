@@ -24,8 +24,9 @@ historical GDD descriptions. Use the GDD overview for fiction and roles, not as
 the authority for current pricing or implementation status. Full character
 sections take precedence over the overview table and old sample sentences.
 
-Also read the live source Intel, visible discussion, relevant character history,
-and recent posts. Record the required context paths and hashes in the run record.
+Also read the live source Intel or human-authored Feed post, its visible
+discussion, relevant character history, and recent posts. Record the required
+context paths and hashes in the run record.
 If a required file is missing, a relevant conflict cannot be resolved, or a
 necessary fact is unavailable, leave the affected action as a draft or skip it.
 Do not substitute a previous run's summary for the current files.
@@ -40,6 +41,10 @@ attach new media, or enable a schedule while reviewing them.
 NPC identity is disclosed by the existing interface/profile. Keep comment and
 Feed bodies in character: do not append `[Fictional NPC]` or repetitive AI/image
 production disclaimers. Preserve image provenance in internal run/media records.
+NPC replies default to brief, natural wording (usually one or two sentences),
+with no URLs unless the user explicitly requests links for that run. Mention a
+page by name when useful; keep source links in internal records. Apply this to
+manual replies and every daily run, preserving each character's own voice.
 Keep source Intel IDs/URLs in internal run records rather than appending raw
 `Intel: https://...` footers to every post. Do not create public maintenance
 placeholder posts such as `Updated with the image: ...`.
