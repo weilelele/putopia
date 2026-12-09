@@ -6,6 +6,7 @@ import Link from 'next/link'
 import posthog from 'posthog-js'
 import { getDispatchDashboard } from '@/lib/actions/signal-tasks'
 import type { DispatchDashboard } from '@/lib/actions/signal-tasks'
+import { EXPLORE_VOTES_HREF } from '@/lib/worlds-navigation'
 
 /**
  * Identity status bar + Signal Dispatch board, merged into one HUD module.
@@ -100,7 +101,7 @@ export function PathStatusBar({
       <div style={{ display: 'flex', alignItems: 'stretch' }}>
         {/* Left half — Signal Dispatch focal number. Wider than the right half so
             the "// SIGNAL DISPATCH" label + number never overrun the slash. */}
-        <Link href="/signal" style={{ ...cell, flex: '1.7 1 0', minWidth: 0, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 4 }} {...hov}
+        <Link href={EXPLORE_VOTES_HREF} style={{ ...cell, flex: '1.7 1 0', minWidth: 0, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 4 }} {...hov}
           onClick={() => posthog.capture('pathbar_signal_clicked', { role: user.role, awaiting_you: board?.awaitingYou ?? null })}
         >
           <span style={{ fontSize: 'var(--fs-caption)', letterSpacing: '0.14em', color: '#C84406', whiteSpace: 'nowrap' }}>SIGNAL DISPATCH</span>

@@ -1,6 +1,6 @@
 'use client'
 import { PublisherIdentity } from '@/components/news-content'
-import { SignalVoteSheet } from './signal-vote-sheet'
+import { ExploreVoteDialog } from '@/components/explore-vote-dialog'
 import { deviceQueueOrder, isActiveDeviceSearch } from '@/lib/dreamcatcher-queue-policy'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { ArchiveTabs } from '@/components/archive-tabs'
@@ -10,17 +10,21 @@ import { useSessionPreference } from '@/lib/use-session-preference'
 
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
-import { ExploreSignalStill } from '@/components/explore-signal-still'
+import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
+import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
-import { submitSignalResponse, type PublicInvestigation } from '@/lib/actions/signal-tasks'
+import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
+import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
+import { DeviceSearchProgress } from './device-search-progress'
+import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
 import roomStyles from './worlds-room.module.css'
 import playerStyles from './dreamcatcher-live-video.module.css'
 import styles from '../../live-observation-room.module.css'
@@ -40,9 +44,15 @@ function localTime(timeZone: string, now: number) {
   return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, minute: '2-digit', second: '2-digit', timeZone }).format(new Date(now))
 }
 
-function jobStatus(job: DreamcatcherJob) {
+function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | undefined, now: number) {
   if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
-  if (job.status === 'awaiting_vote') return 'Voting open'
+  if (job.status === 'awaiting_vote') {
+    const task = investigation?.days.at(-1)?.task
+    if (task?.closeAt && Date.parse(task.closeAt) <= now) {
+      return task.participantCount === 0 ? 'Awaiting your vote' : 'Voting closed'
+    }
+    return 'Voting open'
+  }
   if (job.roundStatus === 'awaiting_assets' || isActiveDeviceSearch(job)) return 'Searching for signal'
   return 'Queuing'
 }
@@ -58,6 +68,7 @@ export function WorldsLiveRoom({
   activeWorld,
   voteTaskId,
   observationId,
+  focusExploreVotes = false,
   signalsAvailable,
 }: {
   rooms: DreamcatcherRoom[]
@@ -70,12 +81,19 @@ export function WorldsLiveRoom({
   activeWorld: string | null | undefined
   voteTaskId?: string
   observationId?: string
+  focusExploreVotes?: boolean
   signalsAvailable: boolean
 }) {
   const router = useRouter()
-  const [savedTab, setActiveTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
+  const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
+  const [entryTab, setEntryTab] = useState<RoomTab | null>(() => {
+    if (focusExploreVotes) return 'dispatch'
+    const task = voteTaskId && investigations.find(item => item.days.at(-1)?.task.id === voteTaskId)?.days.at(-1)?.task
+    return task && task.initiatorOnly && task.canRespond ? 'observations' : null
+  })
+  const votesSection = useRef<HTMLElement>(null)
   // Older sessions may still hold the removed Queue or Chat tabs.
-  const activeTab = ['dispatch', 'observations'].includes(savedTab) ? savedTab : 'dispatch'
+  const activeTab = entryTab ?? (savedTab === 'observations' ? 'observations' : 'dispatch')
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
@@ -90,8 +108,6 @@ export function WorldsLiveRoom({
   const [submissionKey, setSubmissionKey] = useState('')
   const [submissionUnknown, setSubmissionUnknown] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
-  const [pendingChoice, setPendingChoice] = useState('')
-  const [voteError, setVoteError] = useState('')
   const [isPending, startTransition] = useTransition()
   const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
@@ -102,11 +118,23 @@ export function WorldsLiveRoom({
   const searchStatus = queueHead ? 'Searching for signal' : undefined
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
-  const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased).toSorted((a, b) => {
-    const open = (item: PublicInvestigation) => item.days.some(day => !day.task.closed && !day.task.mySelection)
-    return Number(open(b)) - Number(open(a)) || (b.days.at(-1)?.revealAt ?? '').localeCompare(a.days.at(-1)?.revealAt ?? '')
-  }), [investigations])
+  const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased), [investigations])
+  const publicVotes = roomInvestigations.flatMap(investigation => {
+    const day = investigation.days.at(-1)
+    return day && isPublicExploreVote(day.task, now) ? [{ investigation, day }] : []
+  }).sort((a, b) => Number(!!a.day.task.mySelection) - Number(!!b.day.task.mySelection)
+    || (b.day.revealAt ?? '').localeCompare(a.day.revealAt ?? ''))
   const observationSignals = observation && roomInvestigations.find(item => item.worldId === observation.worldId)
+
+  useEffect(() => {
+    if (!focusExploreVotes) return
+    const frame = requestAnimationFrame(() => {
+      const section = votesSection.current
+      section?.scrollIntoView({ block: 'start', behavior: 'instant' })
+      section?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusExploreVotes])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -126,6 +154,11 @@ export function WorldsLiveRoom({
       <section className={styles.sectionPanel}><div className={styles.emptyRoom}>NO PARALLAX ARRAYS PUBLISHED<br />Please check back later. Existing worlds remain in the archive.</div></section>
     </main>
   )
+
+  function setActiveTab(tab: RoomTab) {
+    setEntryTab(null)
+    setSavedTab(tab)
+  }
 
   function submitDream(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -161,49 +194,21 @@ export function WorldsLiveRoom({
     setStatusMessage('')
   }
 
-  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) ?? null : null
-  const dispatchDay = dispatch?.days.find(day => day.task.id === detail?.taskId)
-    ?? dispatch?.days.findLast(day => !day.task.closed) ?? dispatch?.days.at(-1)
+  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) : undefined
 
   function closeVote() {
     setDetail(null)
-    setPendingChoice('')
     if (voteTaskId || observationId) router.replace('/worlds', { scroll: false })
   }
 
   function closeObservation() {
     setObservation(null)
-    setPendingChoice('')
     if (observationId || voteTaskId) router.replace('/worlds', { scroll: false })
   }
 
   function openObservationVote(investigationId: string, taskId: string) {
-    if (observation?.returnTaskId !== taskId) setPendingChoice('')
     setObservation(null)
-    setVoteError('')
     setDetail({ investigationId, taskId })
-  }
-
-  function openVoteObservation() {
-    if (!dispatch?.worldId) return
-    setDetail(null)
-    setObservation({ worldId: dispatch.worldId, title: dispatch.title, returnTaskId: dispatchDay?.task.id })
-  }
-
-  function confirmSignal() {
-    if (!canUseArray || !dispatchDay?.task.canRespond || !pendingChoice || isPending || submissionUnknown) return
-    setVoteError('')
-    startTransition(async () => {
-      try {
-      const result = await submitSignalResponse(dispatchDay.task.id, pendingChoice)
-      if (!result.ok) {
-        setVoteError(result.error ?? 'Could not record this signal.')
-        return
-      }
-      closeVote()
-      router.refresh()
-      } catch { setSubmissionUnknown(true); setVoteError('Result unconfirmed. Refresh the queue to check your signal before trying again.') }
-    })
   }
 
   return (
@@ -233,6 +238,8 @@ export function WorldsLiveRoom({
             <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{searchStatus ?? STATUS_LABEL[selected.status]}</h2></div>
             <strong className={styles.queueCount}>{selected.code}</strong>
           </header>
+          {queueHead?.searchStartedAt && <DeviceSearchProgress key={queueHead.queueOrderId} startedAt={queueHead.searchStartedAt}
+            now={now} previews={queueHead.searchPreviews} worldTitle={queueHead.title} />}
           <div className={roomStyles.deviceActions}>
             <div className={roomStyles.deviceNote}>
               <span>{selected.status === 'offline' ? 'Reports closed' : 'Queue open'}</span>
@@ -259,7 +266,7 @@ export function WorldsLiveRoom({
           </div>}
         </section>
 
-        <section className={styles.sectionPanel}>
+        <section id={EXPLORE_VOTES_FOCUS} ref={votesSection} className={`${styles.sectionPanel} ${roomStyles.votesSection}`}>
           <div className={roomStyles.contentTabs}>
             <ArchiveTabs ariaLabel="Parallax Array room content" activeId={activeTab}
               items={[{id:'dispatch',label:'EXPLORE VOTES'},{id:'observations',label:'MINE'}].map(item=>({...item,panelId:`world-room-${item.id}`}))}
@@ -267,13 +274,19 @@ export function WorldsLiveRoom({
           </div>
 
           {activeTab === 'dispatch' ? <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
-            {roomInvestigations.map((investigation) => {
-              const day = investigation.days.findLast((item) => !item.task.closed) ?? investigation.days.at(-1)
-              const options = day?.task.assets.filter((asset) => asset.asset_role === 'option') ?? []
+            {publicVotes.map(({ investigation, day }) => {
+              const options = day.task.assets.filter((asset) => asset.asset_role === 'option')
               const creator = investigation.originalSubmitter
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => { setStatusMessage(''); setVoteError(''); setPendingChoice(day?.task.mySelection ?? ''); setDetail({ investigationId: investigation.id }) }} type="button"><span className={styles.dispatchMosaic}>{options.slice(0, 4).map((asset) => asset.display_url || (asset.media === 'image' && asset.processed_url) ? <span className={roomStyles.stillTile} key={asset.id}><ExploreSignalStill src={asset.display_url ?? asset.processed_url!} sizes="80px" /></span> : null)}</span><span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span><ChevronRight aria-hidden size={18} /></ArchiveButton>
+              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => setDetail({ investigationId: investigation.id, taskId: day.task.id })} aria-haspopup="dialog" type="button">
+                <ExploreSignalMosaic className={styles.dispatchMosaic} images={options.flatMap(asset => {
+                  const image = stillImage(asset.media, asset.processed_url, asset.display_url)
+                  return image ? [image] : []
+                })} sizes="44px" />
+                <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {day.dayIndex + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day.task.mySelection ? <small>CHOICE RECORDED</small> : null}</span>
+                <ChevronRight aria-hidden size={18} />
+              </ArchiveButton>
             })}
-            {!roomInvestigations.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
+            {!publicVotes.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
           </div> : null}
 
           {activeTab === 'observations' && !loggedIn ? <div className={roomStyles.signIn} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab"><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div> : null}
@@ -283,7 +296,7 @@ export function WorldsLiveRoom({
               <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
                 aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
                 <span className={roomStyles.queueTitle}>{job.title}</span>
-                <span className={roomStyles.queueMeta}>{jobStatus(job)}</span>
+                <span className={roomStyles.queueMeta}>{jobStatus(job, roomInvestigations.find(item => item.worldId === job.worldId), now)}</span>
                 <ChevronRight aria-hidden size={14} />
               </button>
             ))}
@@ -317,11 +330,8 @@ export function WorldsLiveRoom({
         </form>}
       </ArchiveSheet> : null}
 
-      {detail && dispatch ? <SignalVoteSheet investigation={dispatch} day={dispatchDay} canUseArray={canUseArray} pendingChoice={pendingChoice}
-        onChoose={setPendingChoice} onRound={taskId => { setPendingChoice(''); setVoteError(''); setDetail({ investigationId: dispatch.id, taskId }) }}
-        onConfirm={confirmSignal} onClose={closeVote}
-        onOpenObservation={dispatch.worldId ? openVoteObservation : undefined}
-        busy={isPending} error={voteError} unknown={submissionUnknown} /> : null}
+      {detail && <ExploreVoteDialog key={detail.taskId ?? detail.investigationId}
+        taskId={detail.taskId} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
       {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
         signalsAvailable={signalsAvailable} onClose={closeObservation} onOpenVote={openObservationVote} />}
     </main>

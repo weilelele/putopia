@@ -1,0 +1,22 @@
+{
+  "receipt": "投票已接收",
+  "modalStaysOpen": true,
+  "authoritativeFixtureCounts": [
+    9,
+    3,
+    0,
+    1
+  ],
+  "noOptimisticTotals": true,
+  "onlyOneSubmission": true,
+  "countsReadRetry": true,
+  "roundIsolation": true,
+  "reopen": true,
+  "widths": [
+    320,
+    390,
+    768,
+    1440
+  ],
+  "errors": []
+}

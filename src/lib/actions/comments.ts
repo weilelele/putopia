@@ -191,10 +191,9 @@ export async function postComment(
 
   if (error) return { error: error.message, data: null }
 
-  // Notify the parent author by email — only when a real architect hits send
-  // (regardless of which identity they're posting as via impersonation).
-  // Regular members (applicant / voyager) replying does NOT trigger an email.
-  if (parentId && caller?.role === 'architect') {
+  // The persisted public author decides Architect notification eligibility.
+  // Publishing authorization and actual-actor attribution are checked above.
+  if (parentId) {
     after(() => notifyArchitectReply({ kind: 'comment', id: (data as Comment).id }))
   }
 

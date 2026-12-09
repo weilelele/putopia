@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "mobile": "390x844 portrait",
+  "desktop": "1440x1000",
+  "checks": [
+    "select target and focus",
+    "cancel keeps text",
+    "publish shows author and exact quote",
+    "persist draft target across reload",
+    "unknown result retains target and resolves once",
+    "target deletion preserves answers",
+    "guest read and join flow",
+    "no horizontal overflow",
+    "12px floor",
+    "no page errors",
+    "pagination keeps older target context on refreshed head",
+    "upvote/downvote exclusivity",
+    "load-more deduplication"
+  ],
+  "errors": []
+}

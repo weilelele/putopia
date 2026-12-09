@@ -1,9 +1,9 @@
 import type { InitiationShipment } from './initiation-types'
 
 /** Current S26 estimates, shared by purchased records and the public offer. */
-export const INITIATION_DISPATCH_MONTHS = ['2026-12', '2026-12', '2027-01', '2027-02'] as const
-export const INITIATION_DISPATCH_LABELS = ['December 2026', 'December 2026', 'January 2027', 'February 2027'] as const
-export const INITIATION_DISPATCH_SUMMARY = 'Packages 1–2: December 2026; Package 3: January 2027; Package 4: February 2027.'
+export const INITIATION_DISPATCH_MONTHS = ['2026-11', '2026-12', '2027-01', '2027-02'] as const
+export const INITIATION_DISPATCH_LABELS = ['November 2026', 'December 2026', 'January 2027', 'February 2027'] as const
+export const INITIATION_DISPATCH_SUMMARY = 'Package 1: November 2026; Package 2: December 2026; Package 3: January 2027; Package 4: February 2027.'
 
 export interface InitiationShipmentRow {
   notification_revision?: string | null

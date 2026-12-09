@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { roundVoteAccess } from './dreamcatcher-round-model'
+import { isPublicExploreVote, roundVoteAccess } from './dreamcatcher-round-model'
 const closesAt='2026-09-28T12:00:00Z'
 const input={status:'voting_open' as const,openedAt:'2026-09-27T12:00:00Z',closesAt,participantCount:0,initiatorId:'original',discovererId:'other',voteScope:'voters',viewer:{id:'member',role:'voyager'},now:Date.parse(closesAt)-1}
 describe('round participation',()=>{
@@ -30,4 +30,12 @@ describe('round participation',()=>{
     }
     expect(roundVoteAccess({...input,openedAt:null}).canVote).toBe(false)
   })
+})
+
+it('removes a ballot from Explore Votes at its deadline, even when its owner can still vote', () => {
+  const deadline = Date.parse(closesAt)
+  expect(isPublicExploreVote({ closeAt: closesAt, closed: false }, deadline - 1)).toBe(true)
+  expect(isPublicExploreVote({ closeAt: closesAt, closed: false }, deadline)).toBe(false)
+  expect(isPublicExploreVote({ closeAt: closesAt, closed: false, initiatorOnly: true }, deadline + 1)).toBe(false)
+  expect(isPublicExploreVote({ closeAt: closesAt, closed: true }, deadline - 1)).toBe(false)
 })

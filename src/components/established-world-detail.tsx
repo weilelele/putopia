@@ -4,13 +4,15 @@ import { useRouter } from 'next/navigation'
 import { Info } from 'lucide-react'
 import { ReportBlockActions } from '@/components/report-block-actions'
 import { LazyImage } from '@/components/lazy-image'
+import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { ArchiveTabs } from '@/components/archive-tabs'
 import { CommentThread } from '@/components/comment-thread'
 import { WorldReportSheet } from '@/components/world-report-sheet'
 import { WorldByline } from '@/components/world-byline'
-import { getDiscovererAvatars, getLatestWorldSignals } from '@/lib/actions/worlds'
+import { getDiscovererAvatars, getLatestWorldCovers } from '@/lib/actions/worlds'
+import { stillImage } from '@/lib/dashboard-media'
 import { getCommentCountsBulk } from '@/lib/actions/comments'
 import { isFuzzyWorld, isOfficialWorld, worldByline, worldTags } from '@/lib/world-presentation'
 import { useDeviceReporter } from '@/lib/use-device-reporter'
@@ -71,7 +73,7 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
   const canReport = useDeviceReporter()
   const [tab, setTab] = useState<Tab>('observed')
   const [infoOpen, setInfoOpen] = useState(false)
-  const [confirmedSignal, setConfirmedSignal] = useState<Awaited<ReturnType<typeof getLatestWorldSignals>>[string] | null>(null)
+  const [confirmedCover, setConfirmedCover] = useState<{ worldId: string; src: string | null } | null>(null)
   const [reportKind, setReportKind] = useState<ReportKind | null>(null)
   const [designating, setDesignating] = useState<WorldReportView | null>(null)
   const [designateBusy, setDesignateBusy] = useState(false)
@@ -105,7 +107,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
   }
   const avatar = isOfficialWorld(world.id) ? observer?.avatar ?? null : discovererAvatar
   // The first observer's photo becomes the world's picture until it has its own.
-  const heroImage = confirmedSignal?.poster_url ?? (confirmedSignal?.media === 'image' ? confirmedSignal.url : null) ?? world.image_path ?? observer?.image ?? null
+  const heroImage = (confirmedCover?.worldId === world.id ? confirmedCover.src : null)
+    ?? stillImage('image', world.image_path) ?? stillImage('image', observer?.image)
 
   const load = useCallback(async () => {
     const [obs, ano, first] = await Promise.all([
@@ -134,8 +137,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
 
   useEffect(() => {
     let live = true
-    getLatestWorldSignals([world.id])
-      .then(signals => { if (live) setConfirmedSignal(signals[world.id] ?? null) })
+    getLatestWorldCovers([world.id])
+      .then(signals => { if (live) setConfirmedCover({ worldId: world.id, src: signals[world.id]?.cover ?? null }) })
       .catch(() => {})
     return () => { live = false }
   }, [world.id])
@@ -157,10 +160,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
     <>
       {/* The first discoverer's photo leads the page, full width. */}
       <div className="world-detail__hero">
-        {confirmedSignal?.media === 'video'
-          ? <video autoPlay muted playsInline loop preload="metadata" poster={heroImage ?? undefined} src={confirmedSignal.url} className="world-confirmed-clip" aria-label={`Confirmed signal for ${name}`} />
-          : heroImage
-          ? <LazyImage src={heroImage} alt={name} sizes="(min-width: 768px) 720px, 100vw" style={{ objectFit: 'cover', display: 'block' }} />
+        {heroImage
+          ? <ExploreSignalStill src={heroImage} alt={`Signal for ${name}`} sizes="320px" />
           : <div className="world-fuzzy"><strong>FUZZY SIGNAL</strong><span>Nobody has resolved this world yet. Be the first to observe it.</span></div>}
       </div>
 

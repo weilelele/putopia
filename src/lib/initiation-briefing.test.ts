@@ -103,19 +103,29 @@ describe('Voyager briefing theme', () => {
 })
 
 describe('Voyager briefing receiving screen', () => {
-  const at = (elapsedMs: number, ready = false, settled = ready) => briefingReceiveOutcome({ elapsedMs, ready, settled })
+  const at = (elapsedMs: number, ready = false, playing = false, presented = false) => briefingReceiveOutcome({ elapsedMs, ready, playing, presented })
 
-  it('holds until the film is downloaded', () => {
+  it('holds after download until playback presents a frame', () => {
     expect(at(500)).toBeNull()
-    expect(at(0, true)).toBe('ready')
+    expect(at(500, true)).toBeNull()
+    expect(at(500, true, true)).toBeNull()
+    expect(at(500, true, false, true)).toBeNull()
+    expect(at(500, true, true, true)).toBe('ready')
   })
 
-  it('opens without the film when its download fails', () => {
-    expect(at(500, false, true)).toBe('failed')
+  it('does not mistake a poster or a stalled frame for playable video', () => {
+    expect(at(500, false, true, true)).toBeNull()
+    expect(at(500, true, false, true)).toBeNull()
   })
 
-  it('never strands a slow connection', () => {
+  it('chooses a still after the deadline when playback has not started', () => {
     expect(at(BRIEFING_RECEIVE.hardMs - 1)).toBeNull()
     expect(at(BRIEFING_RECEIVE.hardMs)).toBe('timeout')
+    expect(at(BRIEFING_RECEIVE.hardMs + 500, true)).toBe('timeout')
+    expect(at(BRIEFING_RECEIVE.hardMs + 500, true, true, true)).toBe('ready')
+  })
+
+  it('keeps the timed-out still when a late download or autoplay recovery arrives', () => {
+    expect(briefingReceiveOutcome({ elapsedMs: 15000, ready: true, playing: true, presented: true, timedOut: true })).toBe('timeout')
   })
 })

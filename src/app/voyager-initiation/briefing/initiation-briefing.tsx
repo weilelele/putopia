@@ -38,9 +38,12 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   })
   const emit = useEffectEvent(track)
   const [nav, setNav] = useState<NavState>(() => ({ page: 0, leaving: -1, dir: 1, visits: BRIEFING_PAGES.map((_, i) => i === 0 ? 1 : 0), maxPage: 0 }))
-  // Page 1 waits behind the receiving screen until its films are downloaded.
+  // The opening chooses a playing video or, after 12 seconds, the in-place device still.
   const [gate, setGate] = useState<'receiving' | 'leaving' | 'open'>('receiving')
-  const receiving = gate === 'receiving'
+  const openingFilm = useRef<HTMLVideoElement>(null)
+  const [available, setAvailable] = useState(false)
+  const [openingMode, setOpeningMode] = useState<'video' | 'poster'>('video')
+  const receiving = gate !== 'open'
   const openedAt = useRef(0)
   const sound = useBriefingSound(dialog)
   const swipe = useRef<{ x: number; y: number; control: boolean; swiped: boolean; moved: boolean; pointerType: string }>({ x: 0, y: 0, control: false, swiped: false, moved: false, pointerType: 'unknown' })
@@ -64,10 +67,10 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   }, [nav.leaving, nav.page])
 
   useEffect(() => {
-    if (gate !== 'leaving') return
+    if (gate !== 'leaving' || !available) return
     const timer = setTimeout(() => setGate('open'), RECEIVE_LEAVE_MS)
     return () => clearTimeout(timer)
-  }, [gate])
+  }, [gate, available])
 
   useEffect(() => {
     openedAt.current = performance.now()
@@ -77,10 +80,13 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
   }, [])
 
   function received(details: BriefingReceived) {
+    setOpeningMode(details.mode)
     setGate('leaving')
-    track('initiation_brief_media_received', details)
-    track('initiation_brief_page_viewed', { page_index: 1, page_id: BRIEFING_PAGES[0], via: 'open' })
-    FOLLOWING_CLIPS.forEach(src => void prefetchClip(src))
+    if (gate === 'receiving') {
+      track('initiation_brief_media_received', details)
+      track('initiation_brief_page_viewed', { page_index: 1, page_id: BRIEFING_PAGES[0], via: 'open' })
+      FOLLOWING_CLIPS.forEach(src => void prefetchClip(src))
+    }
   }
 
   useEffect(() => {
@@ -169,7 +175,7 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
     }}>
     <div className={s.stage} data-cinematic={nav.page < 2 || ['brief_06_parallax_array', 'brief_09_join'].includes(BRIEFING_PAGES[nav.page]) || undefined}>
       <div ref={content} tabIndex={-1} className={`${s.pages} ${last ? '' : s.withContinue}`}>
-        <DevicePage state={state(0)} />
+        <DevicePage state={state(0)} film={openingFilm} preparing={gate !== 'open'} posterOnly={openingMode === 'poster'} />
         <CollectivePage state={state(1)} />
         <MembersPage state={state(2)} members={members} onProfile={() => track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[2], topic: 'member_profile' })} />
         <RecruitingPage state={state(3)} batch={seats.batch} capacity={seats.capacity} initiated={seats.initiated} />
@@ -181,7 +187,7 @@ export function InitiationBriefing({ trigger, members, seats, regions, legacy, c
           onExplore={() => { track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[8], topic: 'explore_collective' }); close('explore_collective') }}
           onPacks={() => { track('initiation_brief_detail_opened', { page_id: BRIEFING_PAGES[8], topic: 'view_packs' }); close('view_packs') }} />
       </div>
-      {gate !== 'open' && <ReceivingScreen leaving={gate === 'leaving'} onReceived={received} />}
+      {gate !== 'open' && <ReceivingScreen leaving={gate === 'leaving' && available} videoRef={openingFilm} onAvailable={setAvailable} onReceived={received} />}
       <div className={s.top}>
         {first
           ? <button type="button" className={s.iconButton} aria-label="Close briefing" onClick={() => close('closed')}><X size={20} aria-hidden /></button>

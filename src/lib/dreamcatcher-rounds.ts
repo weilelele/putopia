@@ -45,8 +45,7 @@ function groupByTask<T extends { task_id: string }>(rows: T[]): Map<string, T[]>
   return map
 }
 
-/** Public only after the atomic publication gate. Fallback rounds appear in the
- * original submitter's feed, and remain read-only in everyone else's history. */
+/** Public after publication. An observation paused for an author vote is private to its initiator. */
 export async function getRoundInvestigations(viewer: RoundViewer, worldId?: string, includeHistory = false): Promise<PublicInvestigation[]> {
   const admin = db()
   const rounds = await readRows<RoundRecord>((from, to) => {
@@ -69,6 +68,7 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
   }
   const publishedRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
   const investigations = new Map<string, PublicInvestigation>()
+  const waitingForAuthor = new Set<string>()
   const now = Date.now()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
   for (let offset = 0; offset < publishedRounds.length; offset += 100) {
@@ -106,6 +106,9 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
         initiatorId: r.initiator_id, discovererId: w.discoverer_id,
         voteScope: w.vote_scope, viewer, now,
       })
+      // Rounds are read in ascending order, so the latest published round controls visibility.
+      if (access.initiatorOnly && !access.canVote) waitingForAuthor.add(w.id)
+      else waitingForAuthor.delete(w.id)
       let inv = investigations.get(w.id)
       if (!inv) {
         inv = {
@@ -138,7 +141,8 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
         : access.initiatorOnly ? 'Voting closed — only the original submitter can continue.' : null
     }
   }
-  return [...investigations.values()].filter(inv => includeHistory || inv.days.some(d => !d.task.closed))
+  return [...investigations.entries()].flatMap(([worldId, inv]) =>
+    !waitingForAuthor.has(worldId) && (includeHistory || inv.days.some(d => !d.task.closed)) ? [inv] : [])
 }
 
 export async function advanceDreamcatcherRounds() {

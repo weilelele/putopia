@@ -11,7 +11,7 @@
 .delivery { margin-top: 32px; }
 .delivery p { margin: 0 0 8px; font-size: var(--fs-body); line-height: 1.5; }
 .delivery .textLink { font-size: var(--fs-label); }
-.seats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 0 20px; }
+.seats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-self: start; margin: 0 0 20px; }
 .seats > div { padding: 0 20px; border-left: 1px solid var(--bd-faint); }
 .seats > div:first-child { padding-left: 0; border-left: 0; }
 .seats dt { color: var(--color-star-dim); font-size: var(--fs-caption); line-height: 1.5; }
@@ -96,6 +96,8 @@
 .consolePack .shipmentStatus { color: var(--color-deep); }
 .awaitingActivation .packCopy::before { background: var(--color-deep); }
 .bottomPayment { scroll-margin-top: var(--s-5); }
+.purchasePanel { scroll-margin-top: var(--s-5); }
+.purchasePanel .join { max-width: 560px; margin-inline: auto; }
 
 .become > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 
@@ -182,13 +184,8 @@
 .bundleCircle img { object-fit: fill; }
 .purchaseTerms { display: grid; gap: var(--s-2); margin-bottom: var(--s-5); font-size: var(--fs-body); line-height: 1.5; }
 .purchaseTerms p { margin: 0; }
-.membershipImages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.membershipImages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .membershipImages .bundleBenefit { font-size: var(--fs-caption); }
-
-@media (max-width: 365px) {
-  .membershipImages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .membershipImages .bundleCircle { max-width: 80px; }
-}
 
 .shippingDetails { display: grid; gap: var(--s-4); margin: 0; }
 .shippingDetails div { display: grid; gap: var(--s-1); }

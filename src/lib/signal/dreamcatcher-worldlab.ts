@@ -4,45 +4,43 @@ import {
   assertWorldLabBatch, buildWorldLabRequest, planWorldLabResult, WORLDLAB_BATCH_ID,
   type RoundInput, type WorldLabBatch, type WorldLabRequest,
 } from './dreamcatcher-worldlab-model'
+import { downloadWorldLabMedia, makeWorldLabStill, type WorldLabMediaSource } from './dreamcatcher-worldlab-media'
 import { connectWorldLab, WorldLabToolError } from './worldlab-client'
 
 const TERMINAL_ERRORS = new Set(['INVALID_ARGUMENT', 'REFERENCE_NOT_AVAILABLE', 'REQUEST_CONFLICT', 'RETRY_CONFLICT', 'INVALID_TOOL_RESPONSE', 'INVALID_BATCH_RESPONSE'])
-const ARCHIVE_LIMIT = 20 * 1024 * 1024
 
 type State = {
   payload?: WorldLabRequest
   batchId?: string
   retry?: { id: string; videoIds?: string[]; sent?: boolean }
   receipt?: WorldLabBatch
+  regeneratedFrom?: string
 }
 type Work = { id: string; lease: string; input: RoundInput; state: State }
 type WorldLabClient = Awaited<ReturnType<typeof connectWorldLab>>
 type SignalBucket = ReturnType<ReturnType<typeof createAdminClient>['storage']['from']>
 type Candidate = Extract<ReturnType<typeof planWorldLabResult>, { status: 'ready' }>['videos'][number]
 
-async function archiveFile(bucket: SignalBucket, url: string, path: string, contentType: string) {
-  const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) })
-  if (!response.ok || Number(response.headers.get('content-length')) > ARCHIVE_LIMIT) throw new Error('WorldLab media download failed')
-  const data = await response.blob()
-  if (!data.size || data.size > ARCHIVE_LIMIT) throw new Error('WorldLab media size is invalid')
-  const header = Buffer.from(await data.slice(0, 12).arrayBuffer())
-  const valid = contentType === 'video/mp4'
-    ? header.toString('ascii', 4, 8) === 'ftyp'
-    : header.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-  if (!valid) throw new Error('WorldLab media does not match its format')
+async function archiveFile(bucket: SignalBucket, basePath: string, source: WorldLabMediaSource) {
+  const downloaded = await downloadWorldLabMedia(source)
+  const { data, extension, contentType } = source.kind === 'cover' ? await makeWorldLabStill(downloaded.data) : downloaded
+  const path = `${basePath}.${extension}`
   const { error } = await bucket.upload(path, data, { contentType, upsert: true, cacheControl: '31536000' })
   if (error) throw new Error('Could not archive WorldLab media')
-  return bucket.getPublicUrl(path).data.publicUrl
+  return { path, url: bucket.getPublicUrl(path).data.publicUrl }
 }
 
-async function archiveCandidate(bucket: SignalBucket, candidate: Candidate, order: number) {
+async function archiveCandidate(bucket: SignalBucket, worldId: string, candidate: Candidate, order: number) {
+  const identity = { worldId, videoId: candidate.videoId }
   const root = `worldlab/${candidate.videoId}`
-  const processedPath = `${root}/video.mp4`
-  const [processedUrl, posterUrl] = await Promise.all([
-    archiveFile(bucket, candidate.videoUrl, processedPath, 'video/mp4'),
-    archiveFile(bucket, candidate.coverUrl, `${root}/frame.png`, 'image/png'),
+  const [video, cover] = await Promise.all([
+    archiveFile(bucket, `${root}/video`, { ...identity, url: candidate.videoUrl, kind: 'video' }),
+    archiveFile(bucket, `${root}/still`, { ...identity, url: candidate.coverUrl, kind: 'cover' }),
   ])
-  return { assetId: candidate.videoId, candidateId: candidate.candidateId, media: 'video', url: candidate.videoUrl, processedUrl, processedPath, posterUrl, order }
+  return {
+    assetId: candidate.videoId, candidateId: candidate.candidateId, media: 'video', url: candidate.videoUrl,
+    processedUrl: video.url, processedPath: video.path, posterUrl: cover.url, order,
+  }
 }
 
 export async function syncDreamcatcherWorldLab(token: string) {
@@ -108,6 +106,14 @@ export async function syncDreamcatcherWorldLab(token: string) {
     const plan = planWorldLabResult(batch, payload, !!job.state.retry?.sent, job.input.exploreRules === 2)
     if (plan.status !== 'poll') job.state.receipt = batch
     if (plan.status === 'blocked') return await release(job, 'failed', plan.error, null) ? 'needs-attention' : 'superseded'
+    if (plan.status === 'regenerate') {
+      if (job.state.regeneratedFrom) {
+        return await release(job, 'failed', 'Explore needs two playable candidates after regeneration', null) ? 'needs-attention' : 'superseded'
+      }
+      const { data, error } = await db.rpc('regenerate_dreamcatcher_worldlab', { p_request: job.id, p_lease: job.lease, p_batch: batchId })
+      if (error) throw new Error('Could not restart WorldLab opening batch')
+      return data ? 'regenerating' : 'superseded'
+    }
 
     // Save the exact retry call before sending it. Replay only that call after a lost response.
     if (plan.status === 'retry' && !job.state.retry) {
@@ -115,7 +121,7 @@ export async function syncDreamcatcherWorldLab(token: string) {
       if (!await save(job, null)) return 'superseded'
     }
     const retry = job.state.retry
-    if (retry && !retry.sent) {
+    if (retry && !retry.sent && plan.status !== 'ready') {
       await client.retryFailed(batchId, retry.id, retry.videoIds)
       retry.sent = true
       return await release(job, 'running', null, 25_000) ? 'retried' : 'superseded'
@@ -123,7 +129,7 @@ export async function syncDreamcatcherWorldLab(token: string) {
     if (plan.status !== 'ready') return await release(job, 'running', null, 25_000) ? 'generating' : 'superseded'
 
     const bucket = admin.storage.from('signal-assets')
-    const assets = await Promise.all(plan.videos.map((video, order) => archiveCandidate(bucket, video, order)))
+    const assets = await Promise.all(plan.videos.map((video, order) => archiveCandidate(bucket, payload.worldId, video, order)))
     const { data, error } = await db.rpc('complete_dreamcatcher_worldlab', {
       p_request: job.id,
       p_lease: job.lease,

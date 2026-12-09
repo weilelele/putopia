@@ -1,0 +1,9 @@
+{
+  "standalonePlayback": "passed",
+  "requestsCoalesced": true,
+  "originalDownloads": 1,
+  "cacheUploads": 1,
+  "bytes": 116948,
+  "invalidOriginStatus": 400,
+  "productionFixture": "not-found content (streamed response)"
+}

@@ -108,7 +108,7 @@ Dashboard 数字看板是原有产品内容，必须保留，不能与重复 Tab
 
 Updates 不设置 Intel 子类型保留位，NOTICE / DEVICE / ORG 只要符合时间排序都可进入。Classified Intel 对游客保留锁定卡，正文、作者和媒体不下发；点击后由详情权限拦截。Established World 只认世界正式进入 stable 的事件，同一世界去重。Device Update 使用正式发布的 Latest Update 与显式设备事件，同一设备去重，普通资料修订不产生独立动态。
 
-Events 对游客公开。Vote 必须 active 且未到期，按最近截止优先；登录后移除已完成或无资格项目。Signal Tuning 必须处于当前开放轮次，按开放时间倒序；登录后只显示该用户尚可参与的世界。两类各最多 3 个并交错排列。Dreamcatcher、Console Claim、World Submission、Voyager Quiz 和旧 Signal Dispatch 不进入 Dashboard Events。
+Dashboard 的 Voting 向所有访客展示最近开放的五个 Explore 世界投票，按开票时间倒序，每个世界只出现一次。卡片平铺当前轮次的候选缩略图，支持左右滑动。View and Vote 在 Dashboard 原地打开与 Worlds 共用的投票弹窗，弹窗处理投票资格和已投状态。首轮隐藏轮次栏，后续只显示已开放轮次并突出当前选中轮次。Observation 的长内容在弹窗正文内滚动，标题和关闭键保持可见。Signal Dispatch 统计待处理的 Explore 投票，点击后定位到 Worlds 的 Explore Votes 页签。
 
 每个改动页面必须记录选定参考、实际截图、字号/字体/间距/动作位置/媒体对照，以及按最新产品要求保留的差异。没有逐页截图对照就标记待验收；构建、组件替换和无溢出检查不能代替效果图验收。
 
@@ -413,3 +413,17 @@ Feed 分享入口修订（用户确认）：Feed 列表页顶部右侧入口使�
 未知邮箱服务仍手动打开邮箱应用，并保留浏览入口。成功页移除旧视频；问卷及邮箱表单不变，onboarding 继续静音，音乐仍仅在 briefing 内。
 旧实验停用，不再给新留资写入实验曝光或覆盖历史浏览器分组；历史价格、注册及实付归因保留。
 实现与验收见 [邮箱激活邀请函 QA](design/onboarding-email-activation-20261208/design-qa.md)。
+
+
+### Explore 信号媒体 · 2026-12-09
+
+用户确认：投票大圆播放当前候选的视频，相关信号缩略图保持静态，统一圆形中心裁切，不以方形缩略图展示额外角落信息。共享 `ExploreSignalStill` 默认32px采样、固定颗粒；视频104px采样、4条轻微断带，轮廓略清楚，保留中等故障感。动态干扰由解码后的画布统一添加：亮度颗粒±8/255、断带纵向漂移±3px、横向位移最多3px，随视频时钟以最多12fps更新，不依赖源片是否自带故障处理；暂停时干扰一同冻结。该颗粒/断带仅属于信号媒体处理，不推广到UI背景或其他图片。Dashboard相关事件与Established world更新、Explore/Observation、World Archive采用同一孔径。
+
+视频由服务端生成并缓存320×320、12fps、最多4秒、无音轨的H.264/MP4副本，仅加载选中的候选。投票预览默认静音循环播放，离屏或切到后台时暂停，关闭弹窗时释放。系统开启减少动态或播放失败时显示静态封面。投票状态位于候选图下方，原始报告由 Observation 查看。初始接入与验证见[接入记录](design/explore-signal-integration-20261209/README.md)。
+
+
+### Explore 投票回执 · 2026-12-09
+
+用户确认：提交成功后弹窗保持打开，在行动栏显示“Vote received”，仅在当前用户已投票后，将各候选的真实票数以英文单复数“1 vote / 2 votes”显示在下方圆形缩略图内部，保留本人投票标记。结果来自已有后端统计，刷新前不虚增或猜测票数；读取失败可重试读取，不重复投票。确认后固定刚投的轮次，回执按账户/任务隔离，允许继续预览其他信号。见[本地验证记录](design/explore-vote-receipt-20261209/README.md)。
+
+2026-12-09 英文与可见性更正：回执、加载/失败提示、重试按钮和票数单位统一为英文。无论后端是否提供了历史/Architect统计，本轮尚未投票的用户都不显示票数；确认提交但最新统计未返回时继续显示加载状态。圆内数值与vote/votes分行，保留12px字号下限。

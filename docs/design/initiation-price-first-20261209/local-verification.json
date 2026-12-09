@@ -1,0 +1,229 @@
+{
+  "origin": "http://127.0.0.1:3110",
+  "results": [
+    {
+      "state": "new-buyer-390",
+      "width": 390,
+      "seatTop": 341.875,
+      "paymentTop": 456.875,
+      "benefitsTop": 1217.125,
+      "seatValues": 2,
+      "seatButtons": 0,
+      "offers": 3,
+      "array": 0
+    },
+    {
+      "state": "narrow-320",
+      "width": 320
+    },
+    {
+      "state": "large-text",
+      "width": 390
+    },
+    {
+      "state": "active",
+      "labels": [
+        "Initial Voyager Pack$26$38 − $12 already paidMembershipPack 1Pack 2",
+        "Complete Voyager Pack$476Packs 1–4 · Console included$488 − $12 already paid"
+      ]
+    },
+    {
+      "state": "initial",
+      "labels": [
+        "Console + Pack 4$460Console + Pack 4"
+      ]
+    },
+    {
+      "state": "complete-owner",
+      "offers": 0
+    },
+    {
+      "state": "desktop-1440",
+      "width": 1440
+    }
+  ],
+  "errors": [],
+  "blocked": [
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/static/exception-autocapture.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://connect.facebook.net/en_US/fbevents.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://static.ads-twitter.com/uwt.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://www.redditstatic.com/ads/pixel.js",
+      "method": "GET"
+    },
+    {
+      "url": "https://us.i.posthog.com/flags/",
+      "method": "POST"
+    },
+    {
+      "url": "https://us-assets.i.posthog.com/array/phc_placeholder/config",
+      "method": "GET"
+    },
+    {
+      "url": "http://127.0.0.1:3110/terms/initiation",
+      "method": "POST"
+    },
+    {
+      "url": "http://127.0.0.1:3110/terms/initiation",
+      "method": "POST"
+    }
+  ],
+  "paymentScope": "Checkout handlers use read-only fixture stubs."
+}

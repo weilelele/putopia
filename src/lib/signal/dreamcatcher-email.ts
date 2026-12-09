@@ -1,4 +1,3 @@
-import { PARALLAX_FINAL_ROUND } from '@/lib/dreamcatcher-round-model'
 import { parallaxArrayName } from '@/lib/parallax-brand'
 
 /** One publication notification, addressed only to the original observer. */
@@ -10,15 +9,12 @@ export function buildDreamcatcherEmail(input: { worldName: string; worldId: stri
   const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const closes = new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
   const reminder = input.kind === 'owner_reminder'
-  const subject = reminder ? `Your world is waiting for your vote — Round ${input.roundNumber}` : `A new signal from your world — Round ${input.roundNumber}`
-  const headline = reminder ? 'Your world is waiting for your vote.' : 'Your observation has returned a signal.'
+  const headline = reminder ? 'Your world is waiting for your vote' : 'Your Observation Has Returned a Signal'
+  const laterRound = input.roundNumber > 1
+  const subject = laterRound ? `${headline} — Round ${input.roundNumber}` : headline
   const introduction = reminder ? `Voting closed with no responses for “${name}”.` : `The ${array} has received a new set of signals linked to “${name}”.`
-  const choice = 'Look through the images and choose the one that feels closest to what you experienced.'
-  const guidance = reminder ? (input.roundNumber >= PARALLAX_FINAL_ROUND
-    ? 'Your vote will confirm the world so others can look for it in Observe.'
-    : 'Your exploration is paused. Your choice will move it into the next search.') : input.roundNumber >= PARALLAX_FINAL_ROUND
-    ? `${choice} This vote decides the final result.`
-    : `${choice} Your response will guide the next observation.`
+  const choice = 'Watch the captured clips and choose the one that feels closest to what you experienced.'
+  const guidance = reminder ? `Your exploration is paused until you vote. ${choice}` : choice
   const text = `${headline}\n\n${introduction}\n\n${guidance}\n\n${reminder ? '' : `Community feedback is open until ${closes}.\n\n`}View the signals: ${url}\n\nMultiverse Collective`
   const site = escape(input.siteUrl.replace(/\/$/, ''))
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="dark"/></head>
@@ -30,7 +26,7 @@ export function buildDreamcatcherEmail(input: { worldName: string; worldId: stri
 <td style="padding-left:12px;"><img src="${site}/assets/vi-wordmark.png" width="184" alt="Multiverse Collective" style="display:block;width:184px;height:auto;"/></td>
 </tr></table></td></tr>
 <tr><td bgcolor="#10162D" style="background-color:#10162D;padding:28px 24px;">
-<p style="margin:0 0 20px;font-size:12px;line-height:1.5;color:#E35205;">PARALLAX ARRAY · ROUND ${input.roundNumber}</p>
+<p style="margin:0 0 20px;font-size:12px;line-height:1.5;color:#E35205;">PARALLAX ARRAY${laterRound ? ` · ROUND ${input.roundNumber}` : ''}</p>
 <h1 style="margin:0 0 24px;font-size:28px;line-height:1.2;font-weight:700;color:#F5F5F5;">${headline}</h1>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.6;overflow-wrap:anywhere;color:#F5F5F5;">${escape(introduction)}</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#F5F5F5;">${guidance}</p>

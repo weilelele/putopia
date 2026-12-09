@@ -11,5 +11,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const membershipPreview: MembershipPreview | undefined = membership === 'choose' || membership === 'active' || membership === 'initial'
     ? { ownership: membership === 'choose' ? 'none' : membership === 'active' ? 'membership' : 'initial' }
     : undefined
-  return <InitiationPreview exerciseCheckout={checkout === 'fixture'} membershipPreview={membershipPreview} key={`${name}:${calibration}`} name={name} deviceSource={from} paymentPlacement={layout === 'payment-first' ? 'top' : 'bottom'} briefingParam={briefing} calibrationIncomplete={calibration === 'incomplete'} largeText={text === 'large'} />
+  return <InitiationPreview exerciseCheckout={checkout === 'fixture'} membershipPreview={membershipPreview} key={`${name}:${calibration}`} name={name} deviceSource={from} paymentPlacement={layout === 'benefits-first' ? 'bottom' : 'top'} briefingParam={briefing} calibrationIncomplete={calibration === 'incomplete'} largeText={text === 'large'} />
 }

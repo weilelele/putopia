@@ -1,4 +1,5 @@
 import { initiationPriceLabel, INITIATION_PRICES } from '@/lib/initiation-pricing'
+import { INITIATION_DISPATCH_LABELS } from '@/lib/initiation-shipping'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import styles from '../../privacy/privacy.module.css'
@@ -19,17 +20,17 @@ export default function InitiationTermsPage() {
         <section>
           <h2>YOUR INITIATION</h2>
           <p>Voyager Membership is $12 for member access with no physical Packs or Console claim. Initial Voyager Pack is {initiationPriceLabel('initial')} for the same member access and Packs 1–2. Complete Voyager Pack is {initiationPriceLabel('standard')} for the same member access and all four Packs, including the Multiverse Console. Each option is a one-time payment with no recurring membership fee.</p>
-          <p>Voyager access includes Mission Briefings, Parallax Array observation submissions, Classified Intel, member votes and Feed participation. Accepting and carrying out missions requires a Multiverse Console bound to your account. Member access begins once payment is confirmed.</p>
+          <p>Voyager access includes Mission Briefings, Classified Intel, member votes and Feed participation. Accepting and carrying out missions requires a Multiverse Console bound to your account. Member access begins once payment is confirmed.</p>
           <p>Each member occupies one of the 100 S26 seats. Upgrading keeps the same seat. An active $12 Membership payment is credited toward either Pack option, making the additional payment $26 for Initial or $476 for Complete.</p>
           <p>All Initial Pack members, including historical $12 Initial Pack buyers, can add Console + Pack 4 for {initiationPriceLabel('legacy_upgrade')}. Initial plus this upgrade totals $498. Choosing Complete directly totals $488 and saves $10. Historical $12 Initial Pack orders include their original Packs and are distinct from the new $12 Membership. Completed historical payments retain their original amount and terms.</p>
         </section>
         <section>
           <h2>S26 PACKS</h2>
           <ul>
-            <li>Package 1 — October 2026</li>
-            <li>Package 2 · Antenna for Multiverse Console — November 2026</li>
-            <li>Package 3 · Multiverse Console — December 2026</li>
-            <li>Package 4 — January 2027</li>
+            <li>Package 1 — {INITIATION_DISPATCH_LABELS[0]}</li>
+            <li>Package 2 · Antenna for Multiverse Console — {INITIATION_DISPATCH_LABELS[1]}</li>
+            <li>Package 3 · Multiverse Console — {INITIATION_DISPATCH_LABELS[2]}</li>
+            <li>Package 4 — {INITIATION_DISPATCH_LABELS[3]}</li>
           </ul>
           <p>The Antenna is a collectible emblem of the Collective and a decorative receiving accessory. It must be installed on a Multiverse Console to receive signals. The {initiationPriceLabel('initial')} Initial Voyager Pack does not include the Console. Antenna images show design studies; final appearance and quantity are to be confirmed.</p>
           <p>Initial purchases and Membership-to-Initial upgrades include Packages 1–2. Complete purchases and direct Membership-to-Complete upgrades include all four. Initial-to-Complete upgrades add Packages 3–4. The $12 Membership has no physical deliveries. These are planned dispatch months. Tracking information becomes available after dispatch.</p>

@@ -84,3 +84,13 @@
 .gate h2 { font-size: var(--fs-title); line-height: 1.4; text-align: center; margin-bottom: 12px; }
 .recovery { padding: 16px 0; border-block: 1px solid var(--bd-faint); font-size: var(--fs-label); }
 .recovery > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+
+.replyContext, .replyTarget { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--color-nucleus); overflow-wrap: anywhere; }
+.replyContext p { margin: 0 0 4px; font-size: var(--fs-caption); color: var(--color-star-dim); }
+.replyContext blockquote, .replyTarget blockquote { margin: 0; white-space: pre-wrap; font-size: var(--fs-label); line-height: 20px; }
+.postActions { flex-wrap: wrap; column-gap: 20px; }
+.reply:focus { outline: 2px solid var(--color-nucleus); outline-offset: 3px; }
+
+/* Like Intel, indent the first reply level only so long threads fit phones. */
+.nestedReplies { min-width: 0; padding-left: 12px; border-left: 1px solid var(--bd-faint); }
+@media (min-width: 768px) { .nestedReplies { padding-left: 20px; } }

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { ArchiveButton } from './archive-button'
 /** Native dialog supplies modal focus containment, background inertness and focus return. */
-export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false, className, headerless = false, footer, size = 'default', children }: { open: boolean; onClose: () => void; title: string; dirty?: boolean; busy?: boolean; children: ReactNode; className?: string; headerless?: boolean; footer?: ReactNode; size?: 'default' | 'wide' | 'fullscreen' }) {
+export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false, className, headerless = false, bodyLabel, footer, size = 'default', children }: { open: boolean; onClose: () => void; title: string; dirty?: boolean; busy?: boolean; children: ReactNode; className?: string; headerless?: boolean; bodyLabel?: string; footer?: ReactNode; size?: 'default' | 'wide' | 'fullscreen' }) {
   const titleId = useId()
   const keepEditing = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -54,7 +54,8 @@ export function ArchiveSheet({ open, onClose, title, dirty = false, busy = false
       {(!headerless || confirmExit) && <h2 id={titleId}>{confirmExit ? 'Discard your changes?' : title}</h2>}
     </header>
     {confirmExit ? <div className="archive-sheet__body"><p>Your unsaved edits will be lost.</p></div> : null}
-    <div className="archive-sheet__body" hidden={confirmExit} style={confirmExit ? { display: 'none' } : undefined}>{children}</div>
+    <div className="archive-sheet__body" tabIndex={bodyLabel ? 0 : undefined} role={bodyLabel ? 'region' : undefined}
+      aria-label={bodyLabel} hidden={confirmExit} style={confirmExit ? { display: 'none' } : undefined}>{children}</div>
     {confirmExit ? <footer className="archive-sheet__footer"><div className="archive-sheet__actions">
       <ArchiveButton ref={keepEditing} onClick={() => { setConfirmExit(false); closeButton.current?.focus() }}>Keep editing</ArchiveButton>
       <ArchiveButton variant="destructive" onClick={() => { setConfirmExit(false); onClose() }}>Discard changes</ArchiveButton>

@@ -36,6 +36,11 @@ describe('queue overview order', () => {
   it('shows the first three in actual queue order when idle', () => {
     expect(deviceQueueOrder(jobs.filter(job => job.id !== 'active')).slice(0, 3).map(job => job.id)).toEqual(['old', 'middle', 'new'])
   })
+  it('lets incoming reports go next in arrival order without displacing the search already in progress', () => {
+    const first = { id: 'first-report', status: 'awaiting_dispatch', roundStatus: 'waiting_capacity', sharedQueue: true, priorityReport: true, queuedAt: '2026-09-29T05:00:00Z' }
+    const second = { ...first, id: 'second-report', queuedAt: '2026-09-29T06:00:00Z' }
+    expect(deviceQueueOrder([second, ...jobs, first]).map(job => job.id)).toEqual(['active', 'first-report', 'second-report', 'old', 'middle', 'new'])
+  })
   it('preserves database timestamp precision within a millisecond', () => {
     expect(deviceQueueOrder([{id:'a', status:'queued', queuedAt:'2026-09-29T01:00:00.000200+00:00'}, {id:'b', status:'queued', queuedAt:'2026-09-29T01:00:00.000100+00:00'}]).map(job => job.id)).toEqual(['b', 'a'])
   })

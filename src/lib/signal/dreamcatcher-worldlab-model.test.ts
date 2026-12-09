@@ -33,9 +33,30 @@ describe('WorldLab rounds', () => {
     }, ids)
     expect(first.targets).toHaveLength(4)
     expect(narrow(2, [1, 3, 0]).targets.map(target => target.referenceVideoIds?.[0])).toEqual([videoId(1), videoId(3), videoId(0)])
+    expect(narrow(2, [1, 3])).toMatchObject({ worldDescriptionCount: 2, shotCount: 2 })
     expect(narrow(3, [0, 3])).toMatchObject({ worldDescriptionCount: 2, shotCount: 2 })
     expect(() => narrow(3, [1])).toThrow('Explore survivors are incomplete')
-    expect(planWorldLabResult(partialBatch(), request, true, true)).toMatchObject({ status: 'blocked' })
+    expect(() => narrow(2, [1, 1])).toThrow('Explore survivors are incomplete')
+    expect(planWorldLabResult(partialBatch(), request, true, true)).toMatchObject({ status: 'ready' })
+  })
+
+  it('opens Explore with three opening candidates from a terminal batch without retrying the fourth', () => {
+    const batch = partialBatch()
+    batch.videos[3] = fullyGenerated.videos[3]
+    const remaining = [batch.videos[0], batch.videos[1], batch.videos[3]]
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: remaining })
+    expect(planWorldLabResult({ ...batch, status: 'running' }, request, false, true)).toEqual({ status: 'poll' })
+    expect(planWorldLabResult({ ...batch, roundNumber: 2 }, { ...request, roundNumber: 2 }, true, true))
+      .toMatchObject({ status: 'blocked' })
+  })
+
+  it('opens a two-option final ballot or regenerates if only one option is usable', () => {
+    const batch = partialBatch()
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: batch.videos.slice(0, 2) })
+    batch.videos[1].status = 'failed'
+    expect(planWorldLabResult(batch, request, true, true)).toEqual({ status: 'regenerate' })
+    batch.videos[0].status = 'failed'
+    expect(planWorldLabResult(batch, request, true, true)).toMatchObject({ status: 'blocked' })
   })
 
   it('assigns four distinct candidates and keeps the request deterministic', () => {
@@ -84,5 +105,22 @@ describe('WorldLab rounds', () => {
     duplicate.videos[1].candidateId = duplicate.videos[0].candidateId
     duplicate.candidateIdByVideoId[videoId(1)] = duplicate.videos[0].candidateId
     expect(planWorldLabResult(duplicate, request, false)).toMatchObject({ status: 'blocked' })
+  })
+
+  it('accepts cover file names independently of their extension within the candidate media directory', () => {
+    const batch = structuredClone(fullyGenerated)
+    batch.videos[0].coverUrl = assetUrl(videoId(0), 'original.png')
+    batch.videos[1].coverUrl = assetUrl(videoId(1), 'poster.webp')
+    batch.videos[2].coverUrl = assetUrl(videoId(2), 'cover')
+    expect(planWorldLabResult(batch, request, false, true)).toMatchObject({ status: 'ready', videos: batch.videos })
+
+    for (const unsafeUrl of [
+      'https://example.com/original.png',
+      assetUrl(videoId(0), 'original.png').replace('https:', 'http:'),
+      assetUrl(videoId(1), 'original.png'),
+    ]) {
+      batch.videos[0].coverUrl = unsafeUrl
+      expect(planWorldLabResult(batch, request, false, true)).toMatchObject({ status: 'blocked' })
+    }
   })
 })
