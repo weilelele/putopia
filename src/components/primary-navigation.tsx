@@ -10,6 +10,7 @@ const icons = { LayoutDashboard, FileText, DeviceMark, Globe, Users }
 export function PrimaryNavigation({ variant, activePath, onNavigate }: { variant: 'bottom' | 'sidebar'; activePath?: string; onNavigate?: (href: string) => void }) {
   const currentPath = usePathname()
   const settledPath = activePath ?? currentPath
+  const [entryPath] = useState(currentPath)
   const [pendingNavigation, setPendingNavigation] = useState<{ from: string; to: string } | null>(null)
   const pendingPath = pendingNavigation?.from === settledPath ? pendingNavigation.to : null
   const path = pendingPath ?? settledPath
@@ -17,17 +18,19 @@ export function PrimaryNavigation({ variant, activePath, onNavigate }: { variant
     {PRIMARY_NAV.map(item => {
       const Icon = icons[item.icon]
       const active = ownerTab(path) === item.href
-      // Devices is static but Dashboard is dynamic. Warm this specific return
-      // route as soon as its link is visible, including from a fresh Devices tab.
-      const prefetch = settledPath === '/devices' && item.href === '/console' ? true : undefined
-      return <Link key={item.href} href={item.href} scroll={false} prefetch={prefetch} onNavigate={event => {
+      const className = variant === 'bottom' ? `bottom-nav__item${active ? ' bottom-nav__item--active' : ''}` : `nav-item${active ? ' active' : ''}`
+      const content = <><Icon aria-hidden size={22} strokeWidth={1.5} /><span>{item.label}</span></>
+      // A document opened directly on Devices can show its static UI before
+      // the client router is ready. Let the browser handle that first trip.
+      if (!activePath && !onNavigate && entryPath === '/devices' && settledPath === '/devices' && item.href === '/console') {
+        return <a key={item.href} href={item.href} className={className}>{content}</a>
+      }
+      return <Link key={item.href} href={item.href} scroll={false} onNavigate={event => {
         if (settledPath === item.href) { event.preventDefault(); return }
         setPendingNavigation({ from: settledPath, to: item.href })
         if (onNavigate) { event.preventDefault(); onNavigate(item.href) }
-      }}
-        className={variant === 'bottom' ? `bottom-nav__item${active ? ' bottom-nav__item--active' : ''}` : `nav-item${active ? ' active' : ''}`}
-        aria-current={active ? 'page' : undefined}>
-        <Icon aria-hidden size={22} strokeWidth={1.5} /><span>{item.label}</span>
+      }} className={className} aria-current={active ? 'page' : undefined}>
+        {content}
       </Link>
     })}
   </nav>
