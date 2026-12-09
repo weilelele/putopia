@@ -3,7 +3,7 @@ import type { InitiationSnapshot } from './initiation-types'
 const shipmentLabels = {
   planned: 'Awaiting dispatch',
   preparing: 'Preparing',
-  dispatched: 'Dispatched',
+  dispatched: 'Shipping',
   delivered: 'Delivered',
   canceled: 'Canceled',
 } as const

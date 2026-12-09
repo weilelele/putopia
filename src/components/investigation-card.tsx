@@ -3,75 +3,19 @@
 import { PublisherIdentity } from '@/components/news-content'
 import { SignalDescription, SignalVotingRules } from '@/components/signal-description'
 import { useState, useEffect } from 'react'
-import { ArchiveSheet } from '@/components/archive-sheet'
 import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveCard } from '@/components/archive-card'
-import { ArchiveLinkButton } from '@/components/archive-link-button'
-import { ArchivePageHeader } from '@/components/archive-page-header'
 import { LazyImage } from '@/components/lazy-image'
-import { getInvestigationFeed, submitSignalResponse } from '@/lib/actions/signal-tasks'
+import { ExploreSignalStill } from '@/components/explore-signal-still'
+import { stillImage } from '@/lib/dashboard-media'
+import { submitSignalResponse } from '@/lib/actions/signal-tasks'
 import type {
-  InvestigationFeedData,
   PublicInvestigation,
   PublicSignalTask,
   PublicSignalAsset,
   SearchingState,
 } from '@/lib/actions/signal-tasks'
 import { scanSecondsLeft } from '@/lib/signal/scan'
-
-function AboutModal({ onClose }: { onClose: () => void }) {
-  return <ArchiveSheet open title="Signal Dispatch" onClose={onClose}>
-    <p>We&apos;ve intercepted a vast stream of disordered signals from across the multiverse.
-      Your intuition is the only instrument that can make sense of them —
-      help us decipher the noise, and connect to more parallel worlds.</p>
-  </ArchiveSheet>
-}
-
-export function InvestigationFeed({ initial }: { initial: InvestigationFeedData }) {
-  const [feed, setFeed] = useState<InvestigationFeedData>(initial)
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const refresh = async () => setFeed(await getInvestigationFeed())
-
-  return (
-    <main className="main signal-feed-page">
-      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
-        {/* header */}
-
-        <div className="signal-feed-header">
-          <ArchiveLinkButton href="/worlds/live" variant="ghost">← EXPLORE</ArchiveLinkButton>
-          <div className="signal-feed-title-row">
-            <ArchivePageHeader title="SIGNAL" accent="DISPATCH" />
-            <ArchiveButton type="submit" variant="secondary"
-              onClick={() => setAboutOpen(true)}
-              title="What is this?"
-              className="signal-about-button"
-            >?</ArchiveButton>
-          </div>
-          {!feed.loggedIn && (
-            <div style={{ fontSize: 'var(--fs-caption)', color: '#E8A020', marginTop: 8, letterSpacing: '0.1em' }}>
-              ● Browse only — <a href="/login" style={{ color: '#C84406' }}>log in</a> to respond
-            </div>
-          )}
-        </div>
-
-        {feed.investigations.length === 0 ? (
-          <div style={{ color: 'rgba(245,245,245,0.4)', fontSize: 14, padding: '48px 0', textAlign: 'center' }}>
-            No active investigations.
-          </div>
-        ) : (
-          feed.investigations.map((inv) => (
-            <InvestigationCard
-              key={inv.id}
-              investigation={inv}
-              onFiled={refresh}
-            />
-          ))
-        )}
-      </div>
-    </main>
-  )
-}
 
 export function InvestigationCard({
   investigation, onFiled, showTitle = true,
@@ -139,7 +83,7 @@ export function InvestigationCard({
 
       {/* Inter-day searching interstitial, else the task for the selected day */}
       {onSearching && searching ? (
-        <SearchingPanel searching={searching} />
+        <SearchingPanel searching={searching} coverOnly={investigation.roundBased} />
       ) : current ? (
         <TaskCard
           key={current.task.id}
@@ -163,7 +107,7 @@ function fmtCountdown(total: number): string {
 // Inter-day "Signal Searching" interstitial — the previous day's crowd-chosen
 // signal, the searching copy, and a countdown to the next reading (or a "came up
 // empty" state once the window elapses with no next day published yet).
-function SearchingPanel({ searching }: { searching: SearchingState }) {
+function SearchingPanel({ searching, coverOnly }: { searching: SearchingState; coverOnly?: boolean }) {
   const [left, setLeft] = useState(() => scanSecondsLeft(searching.searchUntil))
   useEffect(() => {
     if (searching.failed) return
@@ -185,7 +129,7 @@ function SearchingPanel({ searching }: { searching: SearchingState }) {
       {/* The signal everyone locked onto, enlarged to one option-tile size. */}
       {searching.prevAsset && (
         <div style={{ width: 'calc(50% - 5px)', margin: '0 auto 16px', border: '1px solid rgba(227,82,5,0.25)' }}>
-          <AssetView asset={searching.prevAsset} />
+          <AssetView asset={searching.prevAsset} coverOnly={coverOnly} />
         </div>
       )}
 
@@ -207,15 +151,17 @@ function SearchingPanel({ searching }: { searching: SearchingState }) {
 }
 
 // Square dark slot that holds layout while the image lazy-loads + fades in over it.
-function AssetImage({ src }: { src: string }) {
+function AssetImage({ src, glitched }: { src?: string; glitched?: boolean }) {
   return (
     <div style={{ width: '100%', aspectRatio: '1', background: '#070912', display: 'block', position: 'relative' }}>
-      <LazyImage src={src} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+      {src && (glitched ? <ExploreSignalStill src={src} sizes="280px" />
+        : <LazyImage src={src} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />)}
     </div>
   )
 }
 
-function AssetView({ asset }: { asset: PublicSignalAsset }) {
+function AssetView({ asset, coverOnly }: { asset: PublicSignalAsset; coverOnly?: boolean }) {
+  if (coverOnly && asset.media !== 'audio') return <AssetImage src={stillImage(asset.media, asset.processed_url, asset.display_url)} glitched />
   if (asset.media === 'video') {
     // Prefer the animated WebP (display_url); only fall back to a real <video>
     // element when there's no still, and don't pre-fetch its stream.
@@ -292,7 +238,7 @@ function TaskCard({ task, description, roundBased, canParticipate, lockReason, o
       {main && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <span style={{ fontSize: 'var(--fs-caption)', color: 'rgba(245,245,245,0.35)', letterSpacing: '0.15em', whiteSpace: 'nowrap' }}>REFERENCE</span>
-          <div style={{ width: 64, flexShrink: 0, border: '1px solid rgba(227,82,5,0.25)' }}><AssetView asset={main} /></div>
+          <div style={{ width: 64, flexShrink: 0, border: '1px solid rgba(227,82,5,0.25)' }}><AssetView asset={main} coverOnly={roundBased} /></div>
         </div>
       )}
 
@@ -315,7 +261,7 @@ function TaskCard({ task, description, roundBased, canParticipate, lockReason, o
               style={{ border: isMine ? '2px solid #20D890' : isPicked ? '2px solid #E35205' : isLeader ? '1px solid rgba(200,68,6,0.5)' : '1px solid rgba(227,82,5,0.16)', cursor: selectable ? 'pointer' : 'default', position: 'relative' }}
             >
               {isMine && <div style={{ position: 'absolute', top: 6, right: 7, zIndex: 2, color: '#20D890', fontSize: 14, lineHeight: 1 }}>✓</div>}
-              <AssetView asset={a} />
+              <AssetView asset={a} coverOnly={roundBased} />
               {task.distribution && (
                 <span style={{ position: 'absolute', left: 7, bottom: 7, zIndex: 2, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'rgba(7,9,18,0.82)', padding: '2px 8px', borderRadius: 4 }}>
                   {isLeader && <span style={{ color: '#FF8A3D', fontSize: 'var(--fs-caption)', lineHeight: 1 }}>★</span>}

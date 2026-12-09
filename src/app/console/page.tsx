@@ -12,7 +12,7 @@ import ConsoleClient from './console-client'
 export const dynamic = 'force-dynamic'
 
 export default async function ConsolePage({ searchParams }: {
-  searchParams: Promise<{ mission?: string | string[] }>
+  searchParams: Promise<{ mission?: string | string[]; vote?: string | string[]; observation?: string | string[] }>
 }) {
   const overview = getDashboardOverview()
   const updates = getDashboardUpdates()
@@ -34,21 +34,23 @@ export default async function ConsolePage({ searchParams }: {
 
   return (
     <ConsoleClient key={`${initial.viewerId ?? 'guest'}:${initial.voyager?.role ?? 'guest'}`}
-      initial={initial} overview={overview} updates={updates} events={events}>
+      initial={initial} overview={overview} updates={updates} events={events} voteTaskId={typeof params.vote === 'string' ? params.vote : undefined}>
       <MissionBoard key={`${edition.startsAt}:${initialMission ?? ''}`}
         edition={{ ...edition, missions: edition.missions.map(forViewer) }} signedIn={!!initial.viewerId}
         initialMission={initialMission} archivedMission={archivedMission ? forViewer(archivedMission) : undefined} />
       <Suspense fallback={null}>
-        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} viewer={viewer} />
+        <ParallaxSection snapshot={parallax} signedIn={!!initial.viewerId} viewer={viewer}
+          observationId={typeof params.observation === 'string' ? params.observation : undefined} />
       </Suspense>
     </ConsoleClient>
   )
 }
 
-async function ParallaxSection({ snapshot, signedIn, viewer }: {
+async function ParallaxSection({ snapshot, signedIn, viewer, observationId }: {
   snapshot: ReturnType<typeof readDashboardParallax>
   signedIn: boolean
   viewer: ReturnType<typeof getRegisteredParallaxViewer>
+  observationId?: string
 }) {
   const [data, account] = await Promise.all([snapshot, viewer])
   if (!data) return null
@@ -58,6 +60,6 @@ async function ParallaxSection({ snapshot, signedIn, viewer }: {
     : data.status === 'offline' ? undefined
     : account ? destination
     : `/${signedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(destination)}`
-  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref}
+  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref} observationId={observationId}
     reportLabel={activeWorld ? 'View My Observation' : undefined} />
 }

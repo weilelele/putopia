@@ -8,11 +8,13 @@ export function isActiveDeviceSearch(job: { status: string; roundStatus?: string
   return job.roundStatus === 'processing' || (job.sharedQueue === true && job.roundStatus === 'awaiting_assets') || (!job.roundStatus && job.status === 'processing')
 }
 
-/** Match the device scheduler: active work first, then oldest queued round/id. */
-export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string; sharedQueue?: boolean }>(jobs: readonly T[]): T[] {
+/** Match the scheduler: active work, new reports, then the remaining queue in arrival order. */
+export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string; sharedQueue?: boolean; priorityReport?: boolean }>(jobs: readonly T[]): T[] {
   return jobs.filter(isDeviceQueueEntry).toSorted((a, b) => {
     const activeOrder = Number(isActiveDeviceSearch(b)) - Number(isActiveDeviceSearch(a))
     if (activeOrder) return activeOrder
+    const priorityOrder = Number(b.priorityReport === true) - Number(a.priorityReport === true)
+    if (priorityOrder) return priorityOrder
     // Legacy callers without timestamps already supply oldest-first order.
     if (!a.queuedAt || !b.queuedAt) return 0
     // Supabase timestamps use UTC; preserve sub-millisecond FIFO before the id tie-break.

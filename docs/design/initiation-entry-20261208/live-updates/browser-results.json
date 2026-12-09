@@ -1,0 +1,20 @@
+{
+  "checks": [
+    "real provider and InitiationView with in-memory services",
+    "source and dock show unread updates",
+    "targeted anchor link",
+    "dashboard does not mark read",
+    "offscreen remains unread",
+    "short exposure remains unread",
+    "modal pauses reading",
+    "foreground 1.5-second exposure acknowledges exact event",
+    "badge removes only confirmed reads",
+    "newer update stays unread",
+    "account switch isolation",
+    "write outage preserves reminder",
+    "hidden document signal remains unread (headless simulation)",
+    "published content must be viewed",
+    "all read returns normal state"
+  ],
+  "errors": []
+}

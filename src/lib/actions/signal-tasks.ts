@@ -1681,6 +1681,21 @@ export interface WorldInvestigationData {
   loggedIn: boolean
 }
 
+/** A page-independent entry point for an already published Explore ballot. */
+export async function getExploreVoteDialog(taskId: string) {
+  if (typeof taskId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(taskId)) return null
+  const admin = createAdminClient() as DB
+  const [{ data: round, error }, viewer] = await Promise.all([
+    admin.from('dreamcatcher_rounds').select('world_id').eq('task_id', taskId).not('opened_at', 'is', null).maybeSingle(),
+    getRegisteredParallaxViewer(),
+  ])
+  if (error) throw new Error('The Explore ballot is temporarily unavailable')
+  if (!round) return null
+  const investigations = await getRoundInvestigations(viewer, round.world_id, true)
+  const investigation = investigations.find(item => item.days.some(day => day.task.id === taskId))
+  return investigation ? { investigation, canUseArray: !!viewer } : null
+}
+
 /** Member-facing: the single investigation (Signal Tuning) for one world, if any. */
 export async function getWorldInvestigation(worldId: string): Promise<WorldInvestigationData> {
   const admin = createAdminClient() as DB
@@ -1695,6 +1710,7 @@ export async function getWorldInvestigation(worldId: string): Promise<WorldInves
     .from('signal_threads')
     .select('id, title, type, world_id')
     .eq('world_id', worldId)
+    .eq('orchestration', 'legacy_daily')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

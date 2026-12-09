@@ -45,9 +45,13 @@ function groupByTask<T extends { task_id: string }>(rows: T[]): Map<string, T[]>
   return map
 }
 
-/** Public only after the atomic publication gate. Fallback rounds appear in the
- * original submitter's feed, and remain read-only in everyone else's history. */
-export async function getRoundInvestigations(viewer: RoundViewer, worldId?: string, includeHistory = false): Promise<PublicInvestigation[]> {
+/** Public after publication. An observation paused for an author vote is private to its initiator. */
+export async function getRoundInvestigations(
+  viewer: RoundViewer,
+  worldId?: string,
+  includeHistory = false,
+  overviewWorldIds?: ReadonlySet<string>,
+): Promise<PublicInvestigation[]> {
   const admin = db()
   const rounds = await readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
@@ -70,9 +74,15 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
   }
   const visibleRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
   const candidates = includeHistory ? null : candidateRoundWorldIds(visibleRounds, viewer, now)
-  // Preserve every published day in the current cycle of candidate worlds.
-  const publishedRounds = candidates ? visibleRounds.filter(round => candidates.has(round.world_id)) : visibleRounds
+  // The room overview displays only the latest round. The Mine rows also
+  // need the status of closed rounds for observations still on the device.
+  const latestPublished = overviewWorldIds ? new Map(visibleRounds.map(round => [round.world_id, round.id])) : null
+  const publishedRounds = visibleRounds.filter(round => {
+    if (latestPublished && latestPublished.get(round.world_id) !== round.id) return false
+    return !candidates || candidates.has(round.world_id) || overviewWorldIds?.has(round.world_id)
+  })
   const investigations = new Map<string, PublicInvestigation>()
+  const waitingForAuthor = new Set<string>()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
   for (let offset = 0; offset < publishedRounds.length; offset += 100) {
     const batch = publishedRounds.slice(offset, offset + 100)
@@ -109,6 +119,9 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
         initiatorId: r.initiator_id, discovererId: w.discoverer_id,
         voteScope: w.vote_scope, viewer, now,
       })
+      // Rounds are read in ascending order, so the latest published round controls visibility.
+      if (access.initiatorOnly && !access.canVote) waitingForAuthor.add(w.id)
+      else waitingForAuthor.delete(w.id)
       let inv = investigations.get(w.id)
       if (!inv) {
         inv = {
@@ -141,7 +154,8 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
         : access.initiatorOnly ? 'Voting closed — only the original submitter can continue.' : null
     }
   }
-  return [...investigations.values()].filter(inv => includeHistory || inv.days.some(d => !d.task.closed))
+  return [...investigations.entries()].flatMap(([worldId, inv]) =>
+    !waitingForAuthor.has(worldId) && (includeHistory || overviewWorldIds?.has(worldId) || inv.days.some(d => !d.task.closed)) ? [inv] : [])
 }
 
 export async function advanceDreamcatcherRounds() {

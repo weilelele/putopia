@@ -15,3 +15,12 @@ Media for the first-visit Voyager Initiation briefing (`src/app/voyager-initiati
 | console-unboxing.mp4 / .jpg | Owner footage `IMG_8621.MOV` (via `orientation-reel/public/media/b8621.mp4`) 0–7.8s, the opening scene of the Speedrun orientation film: same speed ramp (0.4× → 0.6× → 0.8× → 1×, 10.8 s), 1080² crop at x=320, 540² H.264 CRF 28, no audio (the on-screen static barely compresses; 720² was 2.9 MB). Closing-page clip |
 | console-desk.jpg | Owner-supplied Console poster (sha256 8a64a3fe…, 1122×1402) recomposed to portrait with its overlaid title and caption removed by a Codex image edit (`gpt-6-astra`, delegated image model reported as gpt-image-2), 948×1659 JPEG. Closing-page still |
 | briefing-theme.mp3 | Original 96 s seamless loop "Signal From Elsewhere" (D minor, 80 BPM), synthesised by `scripts/audio/briefing-theme.py`; no samples or third-party audio |
+
+2026-12-08: the opening film and onboarding now share `ONBOARDING_REEL.poster`,
+using the existing `console-workshop.jpg` (900×675, 4:3): the newer sticker-free
+Console with a forest world and both side screens illuminated. This replaces
+`console-real.jpg` as the default/reduced-motion poster. The same cached JPEG
+is shown in page 1's original video region if opening playback is unavailable
+after 12 seconds. It never appears inside the opening wordmark animation.
+Original media stays available for historical use. No new image was generated
+or original overwritten.

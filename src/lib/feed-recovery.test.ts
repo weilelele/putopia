@@ -34,3 +34,11 @@ describe('bounded network results',()=>{
   })
   it('preserves an explicit network rejection',async()=>await expect(boundedFeedRequest(Promise.reject(new Error('offline')),100)).rejects.toThrow('offline'))
 })
+
+
+it('restores the exact comment target of an unresolved reply', () => {
+  const replyTo={id:'20000000-0000-4000-8000-000000000001',display_name:'Alex',body:'Which bank?'}
+  const saved={...draft,pending:true,replyTo}
+  expect(parseFeedDraft(JSON.stringify(saved),now+86400001)).toEqual(saved)
+  for (const invalid of [false,null,'bad',{...replyTo,id:'bad'}]) expect(parseFeedDraft(JSON.stringify({...saved,replyTo:invalid}),now)).toBeNull()
+})

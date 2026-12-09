@@ -1,0 +1,13 @@
+.notice {
+  grid-column: 1 / -1;
+  margin-block: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--bd-faint);
+  scroll-margin-block: 24px;
+}
+.notice p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0; }
+.notice strong { color: var(--color-star); font-size: var(--fs-compact); }
+.badge { padding: 3px 5px; background: var(--color-nucleus); color: var(--color-deep); font-size: var(--fs-caption); font-weight: 700; }
+.notice .detail { display: block; margin-top: 8px; color: var(--color-star); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.onOrange strong, .onOrange .detail { color: var(--color-deep); }
+.onOrange .badge { background: var(--color-deep); color: var(--color-star); }

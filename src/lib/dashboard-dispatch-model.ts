@@ -30,6 +30,7 @@ export function dashboardDispatch(input: {
   const openWorlds: { id: string; name: string; openedAt: string; taskId?: string; round?: number; endsAt?: string | null }[] = []
   const awaitingWorldIds: string[] = []
   let awaitingYou = 0
+  let awaitingExploreVotes = 0
   const byThread = new Map<string, DispatchTask[]>()
   for (const task of input.tasks) {
     if (task.dreamcatcher_round_id) continue
@@ -66,11 +67,15 @@ export function dashboardDispatch(input: {
     const access = roundVoteAccess({ status: world.lifecycle_state === 'syncing' ? round.status : 'cancelled',
       openedAt: round.opened_at, closesAt: round.closes_at, participantCount: counts.get(round.task_id) ?? 0,
       initiatorId: round.initiator_id, discovererId: world.discoverer_id, voteScope: world.vote_scope, viewer: input.roundViewer === undefined ? viewer : input.roundViewer, now: input.now })
-    if ((access.publicOpen || (access.initiatorOnly && access.canVote)) && round.opened_at) openWorlds.push({
+    if (access.publicOpen && round.opened_at) openWorlds.push({
       id: world.id, name: world.name, openedAt: round.opened_at, taskId: round.task_id, round: round.round_number,
-      endsAt: access.publicOpen ? round.closes_at : null,
+      endsAt: round.closes_at,
     })
-    if (access.canVote && !responded.has(round.task_id)) { awaitingYou++; awaitingWorldIds.push(world.id) }
+    if (access.canVote && !responded.has(round.task_id)) {
+      awaitingYou++
+      if (access.publicOpen) awaitingExploreVotes++
+      awaitingWorldIds.push(world.id)
+    }
   }
-  return { openWorlds, awaitingWorldIds, awaitingYou }
+  return { openWorlds, awaitingWorldIds, awaitingYou, awaitingExploreVotes }
 }

@@ -17,7 +17,10 @@ export function PrimaryNavigation({ variant, activePath, onNavigate }: { variant
     {PRIMARY_NAV.map(item => {
       const Icon = icons[item.icon]
       const active = ownerTab(path) === item.href
-      return <Link key={item.href} href={item.href} scroll={false} onClick={event => {
+      // Devices is static but Dashboard is dynamic. Warm this specific return
+      // route as soon as its link is visible, including from a fresh Devices tab.
+      const prefetch = settledPath === '/devices' && item.href === '/console' ? true : undefined
+      return <Link key={item.href} href={item.href} scroll={false} prefetch={prefetch} onNavigate={event => {
         if (settledPath === item.href) { event.preventDefault(); return }
         setPendingNavigation({ from: settledPath, to: item.href })
         if (onNavigate) { event.preventDefault(); onNavigate(item.href) }

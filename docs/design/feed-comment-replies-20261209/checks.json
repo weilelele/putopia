@@ -1,0 +1,22 @@
+{
+  "verifiedAt": "2026-12-08T21:33:13.156658+00:00",
+  "baseCommit": "52782886f960983d2d4e912410c9c0ee69578889",
+  "designCheck": "passed",
+  "typeCheck": "passed",
+  "lint": {
+    "errors": 0,
+    "existingWarnings": 26
+  },
+  "vitest": {
+    "files": 137,
+    "passed": 1238
+  },
+  "isolatedPostgresAssertions": 71,
+  "build": "passed (local dummy Supabase URL and keys; no production credentials)",
+  "browser": "browser-result.json",
+  "productionMigrationApplied": false,
+  "productionPublishedContent": false,
+  "cleanupReceipt": "Main workspace: output/npc-intel-daily/runs/20261209-manual-delete-ryo-replies/result.json",
+  "limitation": "Browser uses local memory services; server boundaries use pure mocks; database policies/triggers use isolated PGlite. No live end-to-end publishing against Supabase was performed.",
+  "verifiedSourceCommit": "557138a91c9048ec8797cc4b6df0170b5990fb64"
+}

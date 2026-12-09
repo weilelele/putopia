@@ -1,0 +1,4 @@
+.stage { display: block; position: absolute; inset: 0; }
+.transport { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; border-radius: 50%; visibility: hidden; }
+.stage[data-frame='true'] .canvas { visibility: visible; }

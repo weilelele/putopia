@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { VoyagerFeed } from '@/app/voyagers/voyager-feed'
 import type * as LiveFeed from '@/lib/actions/voyager-feed'
-import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, type FeedEntry, type FeedViewer } from '@/lib/voyager-feed'
+import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, FEED_LIMIT, type FeedEntry, type FeedViewer } from '@/lib/voyager-feed'
 const viewers: Record<string, FeedViewer | null> = {
   architect: {id:'10000000-0000-4000-8000-000000000005',role:'architect',account_kind:'human',registered_at:'2026-10-13',display_name:'Architect',avatar_url:null},
   voyager: {id:'10000000-0000-4000-8000-000000000001',role:'voyager',registered_at:'2026-10-13',display_name:'You',avatar_url:null},
@@ -23,13 +23,21 @@ const likeSets = new Map<string,Set<string>>()
 function createServices(role: string): typeof LiveFeed {
  const current = () => viewers[role]
  return {
-  async getVoyagerSubmission(id) { const p=entries.find(e=>e.id===id && (creators.get(e.id)??e.author_id)===current()?.id); return p ? {id:p.id,body:p.body,parent_id:p.parent_id}:null },
+  async getVoyagerSubmission(id) { const p=entries.find(e=>e.id===id && (creators.get(e.id)??e.author_id)===current()?.id); return p ? {id:p.id,body:p.body,parent_id:p.parent_id,reply_to_id:p.reply_to_id ?? null}:null },
   async getFeedPublishingIdentities() { if (current()?.role !== 'architect') throw new Error('Access denied'); return [npc] },
-  async getVoyagerFeed(postId) {
+  async getVoyagerFeed(postId, cursor) {
     if (!hydrated) { hydrated=true; try { const saved=JSON.parse(sessionStorage.getItem('feed-qa-entries')??'null'); if(saved) { entries=saved.entries; for(const [id,actor] of saved.creators)creators.set(id,actor) } } catch {} }
     if (fault === 'read-error') throw new Error('Simulated network read failure')
-    const viewer = current(); const locked = false
-    return { viewer, locked, entries:locked ? [] : entries.filter(e=>e.parent_id === (postId ?? null)).map(e=>({...e,can_manage:(creators.get(e.id) ?? e.author_id)===viewer?.id,liked:likeSets.get(e.id)?.has(viewer?.id ?? '') ?? false,downvoted:downSets.get(e.id)?.has(viewer?.id ?? '') ?? false})),next:null,post:locked ? null : (()=>{const p=entries.find(e=>e.id===postId); return p ? {...p,liked:likeSets.get(p.id)?.has(viewer?.id ?? '') ?? false,downvoted:downSets.get(p.id)?.has(viewer?.id ?? '') ?? false,can_manage:(creators.get(p.id)??p.author_id)===viewer?.id}:null})() }
+    const viewer = current()
+    const dto = (e: FeedEntry): FeedEntry => {
+      const target=entries.find(t=>t.id===e.reply_to_id && t.parent_id===e.parent_id)
+      return {...e,reply_to_author_id:target?.author_id ?? null,reply_to_name:target?.display_name ?? null,reply_to_body:target?.body ?? null,
+        can_manage:(creators.get(e.id) ?? e.author_id)===viewer?.id,liked:likeSets.get(e.id)?.has(viewer?.id ?? '') ?? false,downvoted:downSets.get(e.id)?.has(viewer?.id ?? '') ?? false}
+    }
+    const all=entries.filter(e=>e.parent_id===(postId ?? null)).sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id))
+    const start=cursor ? all.findIndex(e=>e.id===cursor.id)+1 : 0
+    const visible=all.slice(start,start+FEED_LIMIT),last=visible.at(-1),post=entries.find(e=>e.id===postId)
+    return {viewer,locked:false,entries:visible.map(dto),next:start+FEED_LIMIT<all.length && last ? {id:last.id,created_at:last.created_at}:null,post:post ? dto(post):null}
   },
   async createVoyagerPost(form) {
     const viewer = current(), parent = form.get('parentId') as string | null, id = form.get('id') as string
@@ -37,11 +45,13 @@ function createServices(role: string): typeof LiveFeed {
     if (fault==='reject') return {error:'This test submission was rejected. Edit your text and retry.',outcome:'rejected' as const}
     if (fault==='timeout-before') return new Promise<Awaited<ReturnType<typeof LiveFeed.createVoyagerPost>>>(()=>{})
     if (entries.some(e=>e.id===id)) return {error:null,id}
+    const replyToId = form.get('replyToId') as string | null
+    if (replyToId && !entries.some(e=>e.id===replyToId && e.parent_id===parent)) return {error:'This comment is no longer available.',outcome:'rejected' as const}
     const identity=form.get('authorId')===npc.id && viewer!.role==='architect' && !parent ? npc : viewer!
     creators.set(id,viewer!.id)
     const image=form.get('image'); const now=new Date().toISOString()
     if (image instanceof File) media.set(id,URL.createObjectURL(image))
-    entries.unshift({id,author_id:identity.id,parent_id:parent,body:String(form.get('body')),image_path:image instanceof File ? 'local':null,created_at:now,updated_at:now,display_name:identity.display_name,avatar_url:null,author_role:viewer!.role,like_count:0,reply_count:0,liked:false,down_count:0,downvoted:false})
+    entries.unshift({id,author_id:identity.id,parent_id:parent,reply_to_id:replyToId,body:String(form.get('body')),image_path:image instanceof File ? 'local':null,created_at:now,updated_at:now,display_name:identity.display_name,avatar_url:null,author_role:viewer!.role,like_count:0,reply_count:0,liked:false,down_count:0,downvoted:false})
     entries=entries.map(e=>e.id===parent ? {...e,reply_count:e.reply_count+1}:e)
     persistFixtures()
     if (fault==='timeout-after') return new Promise<Awaited<ReturnType<typeof LiveFeed.createVoyagerPost>>>(()=>{})

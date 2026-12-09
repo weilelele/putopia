@@ -1,0 +1,12 @@
+.controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+  max-width: 420px;
+}
+
+.controls label { font-size: var(--fs-body); }
+.controls p { color: var(--color-star-dim); font-size: var(--fs-caption); }
+.context { padding-top: 24px; }
+.context h2 { font-size: var(--fs-title); }
+.context p { font-size: var(--fs-body); line-height: 1.5; }

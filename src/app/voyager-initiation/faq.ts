@@ -1,3 +1,4 @@
+import { INITIATION_DISPATCH_LABELS } from '@/lib/initiation-shipping'
 import { initiationPriceLabel } from '@/lib/initiation-pricing'
 
 export const INITIATION_FAQ_GROUPS = [
@@ -13,7 +14,7 @@ export const INITIATION_FAQ_GROUPS = [
     { question: 'Can I add a Console later?', answer: `Yes. Initial Pack members can add Console + Pack 4 for ${initiationPriceLabel('legacy_upgrade')}. Buying Complete upfront saves $10 compared with the current Initial + upgrade.` },
   ] },
   { id: 'membership', title: 'Membership & payment', items: [
-    { question: 'What is the difference between the bundles?', answer: 'Both include Voyager membership and remote access to the Parallax Array. Initial includes Packs 1–2; Complete adds the Console and Pack 4.' },
+    { question: 'What is the difference between the bundles?', answer: 'Both include Voyager membership. Initial includes Packs 1–2; Complete adds the Console and Pack 4.' },
     { question: 'Is this a subscription?', answer: 'No. Both bundles are a one-time payment.' },
     { question: 'When will my card be charged?', answer: 'We authorize your card at checkout and charge after verifying your delivery region. If unsupported, we cancel the authorization. A temporary bank hold may appear.' },
   ] },
@@ -22,14 +23,14 @@ export const INITIATION_FAQ_GROUPS = [
       question: 'When will my packs ship?',
       answer: 'The S26 dispatch schedule is:',
       dispatches: [
-        { label: 'Pack 1', month: 'October 2026' },
-        { label: 'Pack 2', month: 'November 2026' },
-        { label: 'Pack 3 · Multiverse Console', month: 'December 2026' },
-        { label: 'Pack 4', month: 'January 2027' },
+        { label: 'Pack 1', month: INITIATION_DISPATCH_LABELS[0] },
+        { label: 'Pack 2', month: INITIATION_DISPATCH_LABELS[1] },
+        { label: 'Pack 3 · Multiverse Console', month: INITIATION_DISPATCH_LABELS[2] },
+        { label: 'Pack 4', month: INITIATION_DISPATCH_LABELS[3] },
       ],
       paragraphs: [
         'If you purchase after a scheduled dispatch date, the earlier packs included in your bundle will be sent together. Your remaining packs will follow the schedule above.',
-        'For example, buying Complete after the November dispatch means Packs 1–2 will be sent together, with the Console planned for December and Pack 4 for January.',
+        'For example, buying Complete after the December dispatch means Packs 1–2 will be sent together, with the Console planned for January 2027 and Pack 4 for February 2027.',
         'These are planned dispatch months, not guaranteed arrival dates. Tracking information will be available after dispatch.',
       ],
     },
@@ -43,7 +44,7 @@ export const MEMBERSHIP_FAQ_GROUPS = [
   { id: 'membership', title: 'Membership & payment', items: [
     {
       question: 'What does Voyager Membership include?',
-      answer: 'All three options include Voyager access to Mission Briefings, Parallax Array observation submissions, Classified Intel and Member Votes. The $12 Membership covers digital access. Physical Packs are available separately.',
+      answer: 'All three options include Voyager access to Mission Briefings, Classified Intel and Member Votes. The $12 Membership covers digital access. Physical Packs are available separately.',
       paragraphs: ['Initial Voyager Pack includes Packs 1–2. Complete Voyager Pack includes all four Packs, including the Multiverse Console.'],
     },
     {

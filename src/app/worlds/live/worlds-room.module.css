@@ -37,10 +37,6 @@
   font-weight: 400;
 }
 
-.scrollPage .queueLink { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }
-.queueLink strong { overflow-wrap: anywhere; }
-.queueLink > span:last-child { display: flex; align-items: center; gap: var(--s-2); color: var(--color-star-dim); }
-
 .chat { padding: var(--s-4); }
 .composer { display: grid; gap: var(--s-3); }
 .composer label, .chatToolbar, .chatNote, .composerFooter, .messageHeader time {
@@ -80,6 +76,13 @@
   border: 1px solid var(--bd-faint);
 }
 .devicePanel { background: var(--color-deep); }
+.searchProgress { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); }
+.searchElapsed { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); color: var(--color-star-dim); font-size: var(--fs-caption); }
+.searchElapsed time { color: var(--color-star); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.searchPreviews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.searchPreviews button { display: block; min-height: 44px; padding: 0; border: 1px solid var(--bd-faint); background: var(--color-void); cursor: pointer; }
+.searchPreviews button:focus-visible { outline: 2px solid var(--color-nucleus); outline-offset: 2px; }
+.searchPreviews img, .searchStill { display: block; width: 100%; height: auto; }
 .deviceActions { display: grid; padding: 0 var(--s-4) var(--s-4); }
 .deviceNote { display: flex; align-items: center; gap: var(--s-1); color: var(--color-star-dim); font-size: var(--fs-caption); }
 .deviceHelp, .queueToggle {
@@ -117,14 +120,42 @@
 }
 .queueSummary::-webkit-details-marker { display: none; }
 .queueSummary:focus-visible { outline: 2px solid var(--color-nucleus); outline-offset: 2px; }
+.observationRow {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%) 14px;
+  padding-inline: var(--s-4);
+  border: 0;
+  border-bottom: 1px solid var(--bd-faint);
+  background: transparent;
+  color: var(--color-star-dim);
+  font-family: inherit;
+  text-align: start;
+}
+.observationRow:focus-visible { outline-offset: -2px; }
 .queueTitle { overflow-wrap: anywhere; color: var(--color-star); font-size: var(--fs-compact); }
 .queueMeta { color: var(--color-star-dim); overflow-wrap: anywhere; text-align: end; }
+@media (max-width: 359px) {
+  .observationRow { grid-template-columns: minmax(0, 1fr) 14px; row-gap: var(--s-1); }
+  .observationRow .queueMeta { grid-column: 1; text-align: start; }
+  .observationRow > svg { grid-column: 2; grid-row: 1 / span 2; }
+}
 .queueMeta[data-active='true'] { color: var(--color-nucleus-2); }
 .queueEntry[open] .queueSummary > svg { transform: rotate(90deg); }
 .queueDetail { padding-bottom: var(--s-3); }
 .queueByline { margin-bottom: var(--s-2); }
 .queueDetailActions { display: flex; justify-content: flex-end; margin-top: var(--s-3); }
 .observationText { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: var(--fs-body); line-height: 1.5; }
+.observationDialog > :global(.archive-sheet__body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+.observationDialog > :global(.archive-sheet__body) > * { flex: 0 0 auto; }
+.observationDialog > :global(.archive-sheet__body:focus-visible) { outline-offset: -2px; }
 .observationNote { margin: 0; color: var(--color-star-dim); font-size: var(--fs-compact); line-height: 1.5; }
 .observationSection { padding-top: var(--s-3); border-top: 1px solid var(--bd-faint); }
 .signalHeading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
@@ -134,6 +165,7 @@
 .queueFooter { display: flex; justify-content: flex-end; border-top: 1px solid var(--bd-faint); }
 .queueToggle { gap: var(--s-2); font-size: var(--fs-compact); }
 .queueToggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.votesSection { scroll-margin-block-start: var(--s-4); }
 .contentTabs :global(.archive-tabs) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
 .contentTabs :global(.archive-tabs__tab) { min-width: 0; overflow-wrap: anywhere; padding: var(--s-2) var(--s-1); font-size: var(--fs-caption); letter-spacing: 0; }
 .contentTabs + .signIn { padding: var(--s-4); }
@@ -147,4 +179,4 @@
   .devicePanel { margin-top: 0; }
 }
 
-.stillTile { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.stillTile { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; }

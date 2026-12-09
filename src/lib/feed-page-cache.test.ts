@@ -76,3 +76,45 @@ describe('confirmed writes outside the first page', () => {
     expect(removed.post?.reply_count).toBe(0)
   })
 })
+
+
+it('refreshes quoted context on edit and preserves replies when their target is deleted', () => {
+  const question={...entry('question'),parent_id:'root'}
+  const answer={...entry('answer'),parent_id:'root',reply_to_id:'question',reply_to_name:'Author',reply_to_body:'Original'}
+  const previous={...page([]),entries:[question,answer]}
+  const edited=editCachedFeedEntry(previous,'question','Edited')
+  expect(edited.entries[1].reply_to_body).toBe('Edited')
+  const removed=removeCachedFeedEntry(edited,question)
+  expect(removed.entries).toHaveLength(1)
+  expect(removed.entries[0]).toMatchObject({id:'answer',parent_id:'root',reply_to_id:'question',reply_to_body:null,reply_to_name:null})
+})
+
+
+it('merges cursor pages without duplicating context and updates context edits and deletions', () => {
+  const question = { ...entry('question'), parent_id: 'root' }
+  const answer = { ...entry('answer'), parent_id: 'root', reply_to_id: 'question', reply_to_body: 'question' }
+  const previous = { ...page([]), entries: [answer], replyContext: [question] }
+  const edited = editCachedFeedEntry(previous, 'question', 'Edited')
+  expect(edited.replyContext?.[0].body).toBe('Edited')
+  const merged = mergeFeedPage(edited, { ...page([]), entries: [question] }, true)
+  expect(merged.entries.map(e => e.id)).toEqual(['answer', 'question'])
+  expect(merged.replyContext).toEqual([])
+  const removed = removeCachedFeedEntry(edited, question)
+  expect(removed.replyContext).toEqual([])
+  expect(removed.entries[0].reply_to_body).toBeNull()
+})
+
+it('keeps context for the cached tail while refreshing the head', () => {
+  const answer = { ...entry('tail'), parent_id: 'root', reply_to_id: 'old-question' }
+  const question = { ...entry('old-question'), parent_id: 'root' }
+  const previous = { ...page(['a', 'b']), entries: [entry('a'), entry('b'), answer], replyContext: [question] }
+  const merged = mergeFeedPage(previous, page(['new', 'b'], 'b'))
+  expect(merged.replyContext?.map(e => e.id)).toEqual(['old-question'])
+})
+
+it('does not resurrect a deleted contextual target on append', () => {
+  const question = { ...entry('question'), parent_id: 'root' }
+  const previous = { ...page(['a']), replyContext: [question] }
+  const fresh = { ...page([]), entries: [{ ...entry('answer'), parent_id: 'root', reply_to_id: 'question', reply_to_body: null }] }
+  expect(mergeFeedPage(previous, fresh, true).replyContext).toEqual([])
+})

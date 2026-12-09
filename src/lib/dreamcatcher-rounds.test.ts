@@ -7,6 +7,7 @@ import { getRoundInvestigations } from './dreamcatcher-rounds'
 
 const opened = '2020-01-01T00:00:00Z'
 const closed = '2020-01-02T00:00:00Z'
+const recordedResponse = { task_id: 'task', user_id: 'voter', selected_asset_id: 'asset' }
 const records = {
   dreamcatcher_rounds: [{id:'round',world_id:'world',dreamcatcher_id:'room',initiator_id:'owner',round_number:2,status:'voting_open',task_id:'task',opened_at:opened,closes_at:closed,explore_cycle:1}],
   worlds: [{id:'world',name:'Dream',description:'A long original dream description, preserved beyond the short title.\nA second line.',discoverer_name:'Owner',discoverer_id:'changed-owner',submitted_by:'owner' as string | null,vote_scope:'voters',lifecycle_state:'syncing'}],
@@ -57,11 +58,21 @@ describe('public round feed boundaries',()=>{
     expect(rows[0].days[0].task.closed).toBe(true)
     expect(rows[0].days[1].task.closed).toBe(false)
     expect(rows[0].days[1].task.canRespond).toBe(false)
+    const overview = await getRoundInvestigations({ id: 'reader', role: 'applicant' }, undefined, false, new Set())
+    expect(overview[0].days.map(day => day.task.id)).toEqual(['task'])
   })
   it('does not load archived assets or votes when no round can be visible', async () => {
     const calls = mockClient()
     expect(await getRoundInvestigations({ id: 'reader', role: 'applicant' })).toEqual([])
     expect(calls).toEqual(['dreamcatcher_rounds', 'explore_replay_queue'])
+  })
+  it('keeps a closed ballot status for an ongoing observation in Mine', async () => {
+    mockClient([recordedResponse])
+    const viewer = { id: 'owner', role: 'applicant' }
+    const overview = await getRoundInvestigations(viewer, undefined, false, new Set(['world']))
+    expect(overview[0].days[0].task.closed).toBe(true)
+    expect(overview[0].days[0].task.participantCount).toBe(1)
+    expect(await getRoundInvestigations(viewer, undefined, false, new Set())).toEqual([])
   })
   it('hides an old ballot while its proposal waits to be replayed', async () => {
     mockClient([], [{world_id:'world'}])
@@ -70,12 +81,15 @@ describe('public round feed boundaries',()=>{
   it('removes zero-response rounds from everyone except the original submitter',async()=>{
     expect(await getRoundInvestigations(null)).toEqual([])
     expect(await getRoundInvestigations({id:'admin',role:'architect'})).toEqual([])
+    expect(await getRoundInvestigations(null, 'world', true)).toEqual([])
+    expect(await getRoundInvestigations({id:'admin',role:'architect'}, 'world', true)).toEqual([])
     expect((await getRoundInvestigations({id:'owner',role:'applicant'}))[0].days[0].task.canRespond).toBe(true)
     const own=await getRoundInvestigations({id:'owner',role:'voyager'})
     expect(own[0].days[0].task.canRespond).toBe(true)
     expect(own[0].days[0].task.initiatorOnly).toBe(true)
   })
   it('preserves read-only history and does not serialize internal identifiers',async()=>{
+    mockClient([recordedResponse])
     const rows=await getRoundInvestigations(null,'world',true)
     expect(rows[0].description).toBe(records.worlds[0].description)
     expect(rows[0].discovererName).toBe('Current nickname')
@@ -87,13 +101,13 @@ describe('public round feed boundaries',()=>{
     expect(rows[0].days[0].task.assets[0]).not.toHaveProperty('task_id')
   })
   it('keeps historical votes available when the original author has deleted their profile', async () => {
-    mockClient([], [], [{user_id:'owner'}])
+    mockClient([recordedResponse], [], [{user_id:'owner'}])
     const rows = await getRoundInvestigations(null, 'world', true)
     expect(rows[0].originalSubmitter).toBeNull()
     expect(rows[0].days[0].task.id).toBe('task')
   })
   it('uses the oldest published submitter if a legacy replay has no original submission link', async () => {
-    mockClient([], [], [], true)
+    mockClient([recordedResponse], [], [], true)
     const rows = await getRoundInvestigations(null, 'world', true)
     expect(rows[0].originalSubmitter?.profileId).toBe('owner')
     expect(rows[0].days).toHaveLength(1)

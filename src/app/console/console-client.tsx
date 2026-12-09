@@ -10,12 +10,13 @@ import styles from './guest-intro.module.css'
 import SmartImage from '@/components/smart-image'
 import { SectionTracker } from '@/components/section-tracker'
 import { REQUEST_ACCESS_HREF } from '@/lib/request-access'
-export default function ConsoleClient({ initial: data, overview, updates, events, children }: {
+export default function ConsoleClient({ initial: data, overview, updates, events, voteTaskId, children }: {
   children: ReactNode
   initial: Awaited<ReturnType<typeof getDashboardIdentity>>
   overview: Promise<Awaited<ReturnType<typeof getDashboardOverview>>>
   updates: Promise<Awaited<ReturnType<typeof getDashboardUpdates>>>
   events: Promise<Awaited<ReturnType<typeof getDashboardEvents>>>
+  voteTaskId?: string
 }) {
   return <main className="main archive-console-page" data-route-scroll>
     <SectionTracker section="dashboard" /><ArchivePageHeader hideTitle title="Dashboard" />{!data.guest && <RootBrandHeader />}
@@ -34,7 +35,7 @@ export default function ConsoleClient({ initial: data, overview, updates, events
     {children}
     <div className="dashboard-content-grid">
       <Suspense fallback={<DashboardSectionLoading title="Updates" />}><DashboardUpdates initial={updates} /></Suspense>
-      <Suspense fallback={<DashboardSectionLoading title="Voting" />}><DashboardVoting initial={events} /></Suspense>
+      <Suspense fallback={<DashboardSectionLoading title="Voting" />}><DashboardVoting key={voteTaskId ?? 'voting'} initial={events} voteTaskId={voteTaskId} /></Suspense>
     </div>
   </main>
 }

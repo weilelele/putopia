@@ -42,3 +42,7 @@ export function roundLabel(status: string, roundNumber: number, generationStatus
   }
   return `ROUND ${roundNumber} · ${labels[status] ?? status.toUpperCase()}`
 }
+
+export function isPublicExploreVote(task: { closed?: boolean; initiatorOnly?: boolean; closeAt?: string | null }, now: number) {
+  return !task.closed && !task.initiatorOnly && !!task.closeAt && now < Date.parse(task.closeAt)
+}
