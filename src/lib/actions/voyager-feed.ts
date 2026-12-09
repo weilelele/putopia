@@ -6,6 +6,7 @@ import { notifyArchitectReply } from '@/lib/architect-reply-notifications'
 import { createAdminClient } from '@/lib/supabase/server'
 import { feedSession, feedReadSession } from '@/lib/voyager-feed-server'
 import { canInteractWithVoyagerFeed, canPublishVoyagerFeed, canPublishAsNpc, validateFeedBody, validateFeedCursor, validFeedId, FEED_LIMIT, type FeedCursor, type FeedPage, type FeedEntry } from '@/lib/voyager-feed'
+import { loadFeedReplyContext } from '@/lib/feed-replies'
 import { getAllNpcIdentities } from '@/lib/npc-repository'
 import { resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { validateAvatar } from '@/lib/profile-validation'
@@ -32,7 +33,12 @@ export async function getVoyagerFeed(parentId?: string, cursor?: FeedCursor): Pr
     if (result.error) throw new Error('The post could not be loaded. Please try again.')
     post = result.data ? publicEntry(result.data) : null
   }
-  return { viewer, entries, next: data && data.length > FEED_LIMIT && last ? { id: last.id, created_at: last.created_at } : null, locked: false, post }
+  const replyContext = parentId ? await loadFeedReplyContext(entries, async ids => {
+    const result = await db.from('voyager_feed_view').select(fields).eq('parent_id', parentId).in('id', ids)
+    if (result.error) throw new Error('The reply context could not be loaded. Please try again.')
+    return (result.data ?? []).map(publicEntry)
+  }) : []
+  return { viewer, entries, replyContext, next: data && data.length > FEED_LIMIT && last ? { id: last.id, created_at: last.created_at } : null, locked: false, post }
 }
 
 export async function getFeedPublishingIdentities() {
