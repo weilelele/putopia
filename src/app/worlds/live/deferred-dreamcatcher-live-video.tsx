@@ -32,7 +32,7 @@ export function DeferredDreamcatcherLiveVideo({ enabled, fallbackImage, label, w
     function start() {
       if (started || !inView || document.hidden) return
       started = true
-      const catalog = fetch('/api/worlds/live-video', { credentials: 'omit', priority: 'low', signal: controller.signal })
+      const catalog = fetch('/api/worlds/live-video', { credentials: 'same-origin', priority: 'low', signal: controller.signal })
         .then(async response => {
           if (!response.ok) throw new Error('Video catalog unavailable')
           return await response.json() as DreamcatcherLiveVideoLibrary
