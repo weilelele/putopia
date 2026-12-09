@@ -56,23 +56,6 @@
   font-weight: 700;
 }
 
-.update {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--fs-caption);
-  font-weight: 400;
-  text-transform: none;
-}
-
-.badge {
-  padding: 3px 5px;
-  color: var(--color-star);
-  background: var(--color-deep);
-  font-weight: 700;
-}
-
 .link > svg {
   position: relative;
   flex-shrink: 0;
@@ -85,16 +68,8 @@
 }
 
 /* Measure the actual dock and control, including enlarged text and safe areas. */
-:global(body):has(.floating) :global([data-floating-feed-compose]) {
-  bottom: calc(var(--initiation-entry-bottom, 72px) + var(--initiation-entry-height, 72px) + 12px);
-}
-
 :global(body):has(.floating) :global(.app-shell > .main) {
   padding-bottom: calc(var(--initiation-entry-bottom, 72px) + var(--initiation-entry-height, 72px) + 24px);
-}
-
-:global(body):has(.floating):has(:global([data-floating-feed-compose])) :global(.app-shell > .main) {
-  padding-bottom: calc(var(--initiation-entry-bottom, 72px) + var(--initiation-entry-height, 72px) + 88px);
 }
 
 :global(html[data-keyboard='open']) .floating,
@@ -105,4 +80,13 @@
 
 @media (min-width: 768px), (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {
   .floating { bottom: var(--initiation-entry-bottom, 0px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .floating[data-attention] .link > svg { animation: initiation-cue 2800ms ease-in-out infinite; }
+}
+
+@keyframes initiation-cue {
+  0%, 35%, 100% { transform: translateX(0); }
+  17.5% { transform: translateX(4px); }
 }

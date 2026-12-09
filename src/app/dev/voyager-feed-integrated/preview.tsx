@@ -72,12 +72,12 @@ function createServices(role: string): typeof LiveFeed {
 }
 }
 const mediaSource = (entry:FeedEntry) => media.get(entry.id) ?? entry.image_path ?? ''
-export function IntegratedFeedPreview({postId}:{postId?:string}) {
+export function IntegratedFeedPreview({postId, controls = true}:{postId?:string; controls?:boolean}) {
   const [role,setRole]=useState(selectedRole)
   const [mode,setMode]=useState(fault)
   const [ready,setReady]=useState(false)
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore QA-only identity from browser storage after hydration.
   useEffect(()=>{setRole(sessionStorage.getItem('feed-qa-role')??selectedRole);setReady(true)},[])
   const services=useMemo(()=>createServices(role),[role])
-  return <div className="w-full"><label>Local QA · <select aria-label="Preview identity" value={role} onChange={e=>{selectedRole=e.target.value;sessionStorage.setItem('feed-qa-role',selectedRole);setRole(selectedRole)}}>{Object.keys(viewers).map(value=><option key={value}>{value}</option>)}</select></label><label> Network · <select aria-label="Preview network" value={mode} onChange={e=>{fault=e.target.value;setMode(fault)}}>{['none','reject','timeout-before','timeout-after','read-error'].map(value=><option key={value}>{value}</option>)}</select></label>{ready && <VoyagerFeed key={`${role}:${postId??''}`} postId={postId} services={services} baseHref="/dev/voyager-feed-integrated" mediaSource={mediaSource} requestTimeout={1500}/>}</div>
+  return <div className="w-full">{controls && <><label>Local QA · <select aria-label="Preview identity" value={role} onChange={e=>{selectedRole=e.target.value;sessionStorage.setItem('feed-qa-role',selectedRole);setRole(selectedRole)}}>{Object.keys(viewers).map(value=><option key={value}>{value}</option>)}</select></label><label> Network · <select aria-label="Preview network" value={mode} onChange={e=>{fault=e.target.value;setMode(fault)}}>{['none','reject','timeout-before','timeout-after','read-error'].map(value=><option key={value}>{value}</option>)}</select></label></>}{ready && <VoyagerFeed key={`${role}:${postId??''}`} postId={postId} services={services} baseHref="/dev/voyager-feed-integrated" mediaSource={mediaSource} requestTimeout={1500}/>}</div>
 }

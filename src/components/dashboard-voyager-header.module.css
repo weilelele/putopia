@@ -102,26 +102,10 @@
   line-height: 1.25;
 }
 
-.initiationCopy strong {
-  font-size: var(--fs-caption);
-  font-weight: 400;
-  overflow-wrap: anywhere;
-}
-
 .initiationCopy > span {
   font-size: var(--fs-compact);
   font-weight: 700;
 }
-
-.initiationCopy .initiationRole {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--fs-caption);
-  font-weight: 400;
-}
-.initiationRole b { padding: 3px 5px; color: var(--color-star); background: var(--color-deep); font-weight: 700; }
 
 .initiation > svg {
   position: relative;
@@ -233,14 +217,22 @@
   .initiation:active > svg { transform: none; }
 }
 
-/* A brief directional cue on arrival, then the original button stays still. */
+/* User-approved invitation cue: repeat with a quiet pause until payment. */
 @media (prefers-reduced-motion: no-preference) {
-  .initiation > svg {
-    animation: initiation-cue 700ms ease-in-out 600ms 2;
+  .initiation[data-attention="invite"] > svg {
+    animation: initiation-cue 2800ms ease-in-out infinite;
+  }
+  .initiation[data-attention="update"] > svg {
+    animation: initiation-update-cue 1600ms ease-in-out infinite;
   }
 }
 
 @keyframes initiation-cue {
+  0%, 35%, 100% { transform: translateX(0); }
+  17.5% { transform: translateX(4px); }
+}
+
+@keyframes initiation-update-cue {
   0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(4px); }
+  50% { transform: translateX(10px); }
 }
