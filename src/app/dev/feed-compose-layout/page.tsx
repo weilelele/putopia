@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { FeedComposeLayoutPreview } from './preview'
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ screen?: string; paid?: string }> }) {
   if (process.env.NODE_ENV !== 'development') notFound()
-  return <FeedComposeLayoutPreview />
+  const params = await searchParams
+  return <FeedComposeLayoutPreview initialScreen={params.screen} initialPaid={params.paid === '1'} />
 }
