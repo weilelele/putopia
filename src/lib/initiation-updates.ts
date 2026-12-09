@@ -10,7 +10,7 @@ export interface InitiationUpdate {
   personal: boolean
   createdAt: string
 }
-export type InitiationUpdatesResult = { status: 'ready'; userId: string; updates: InitiationUpdate[]; hasPaid: boolean | null } | { status: 'unavailable'; userId?: string; hasPaid?: boolean | null } | { status: 'signed_out' }
+export type InitiationUpdatesResult = { status: 'ready'; userId: string; updates: InitiationUpdate[] } | { status: 'unavailable' | 'signed_out' }
 export type InitiationUpdateReadResult = { status: 'ready'; userId: string; acknowledged: string[] } | { status: 'unavailable' | 'signed_out' }
 export const INITIATION_UPDATES_READ_EVENT = 'mc:initiation:updates-read'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

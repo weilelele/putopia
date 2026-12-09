@@ -1,5 +1,7 @@
 # Feed 发布入口与 Initiation 付款显示规则 · 2026-12-08
 
+**2026-12-10 最新规则：当前身份控制入口，取代下文最初的历史付款判断。Guest／Applicant 显示，Voyager／Architect 隐藏；历史付款或退款不参与判断。**
+
 本次从已合并的 main e15c58c4 建立 `codex/feed-compose-header`，提交前同步 main f7f19f76。实现与验收通过本分支的 PR 提交；合并前生产保持原版本。
 
 ## 行为
