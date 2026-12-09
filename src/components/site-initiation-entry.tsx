@@ -5,19 +5,18 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { hasGlobalNavigation, ownerTab } from '@/lib/ui-navigation'
 import { FloatingInitiationEntry } from './floating-initiation-entry'
-import { useInitiationUpdates } from './initiation-updates-provider'
-import { initiationEntryUpdate, initiationUpdateHref } from '@/lib/initiation-updates'
+import { useInitiationPayment } from './initiation-updates-provider'
 
-/** Keep the invitation for this account as it moves between browsing routes. */
+/** Show the unpaid invitation on browsing routes, including direct arrivals. */
 export function SiteInitiationEntry() {
   const { user } = useAuth()
   const pathname = usePathname()
   return <InitiationEntry key={user.id ?? 'guest'} pathname={pathname} />
 }
 
-function InitiationEntry({ pathname }: { pathname: string }) {
-  const updates = useInitiationUpdates()
-  const [status, setStatus] = useState({ encountered: false, visible: false })
+export function InitiationEntry({ pathname }: { pathname: string }) {
+  const hasPaid = useInitiationPayment()
+  const [sourceVisible, setSourceVisible] = useState(false)
 
   useEffect(() => {
     let source: Element | null = null
@@ -28,13 +27,12 @@ function InitiationEntry({ pathname }: { pathname: string }) {
       intersection?.disconnect()
       source = next
       if (!source) {
-        setStatus(current => current.visible ? { ...current, visible: false } : current)
+        setSourceVisible(false)
         return
       }
       intersection = new IntersectionObserver(([entry]) => {
         if (entry.target !== source) return
-        setStatus(current => current.encountered && current.visible === entry.isIntersecting
-          ? current : { encountered: true, visible: entry.isIntersecting })
+        setSourceVisible(entry.isIntersecting)
       })
       // The viewport root also clips against the phone/desktop scroll containers.
       intersection.observe(source)
@@ -46,7 +44,7 @@ function InitiationEntry({ pathname }: { pathname: string }) {
   }, [])
 
   const browsing = ownerTab(pathname) !== null && hasGlobalNavigation(pathname)
-  if (!browsing || pathname.startsWith('/voyager-initiation') || (!status.encountered && !updates.length) || status.visible) return null
+  if (hasPaid !== false || !browsing || pathname.startsWith('/voyager-initiation') || (pathname === '/console' && sourceVisible)) return null
 
-  return <FloatingInitiationEntry update={initiationEntryUpdate(updates)} href={initiationUpdateHref(updates[0])} />
+  return <FloatingInitiationEntry attention />
 }
