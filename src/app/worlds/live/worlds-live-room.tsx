@@ -14,14 +14,14 @@ import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
-import { Suspense, use, useEffect, useRef, useState, useTransition } from 'react'
+import { Suspense, use, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
-import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
+import { isDreamcatcherWorking } from '@/lib/dreamcatcher-live'
 import { DeferredDreamcatcherLiveVideo } from './deferred-dreamcatcher-live-video'
 import { DeviceSearchProgress } from './device-search-progress'
 import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
@@ -115,7 +115,6 @@ export function WorldsLiveRoom({
   investigations,
   linkedInvestigations,
   searchPreviews,
-  liveVideoLibrary,
   liveVideoRoomSlugs,
   loggedIn,
   canUseArray,
@@ -129,7 +128,6 @@ export function WorldsLiveRoom({
   investigations: Promise<PublicInvestigation[] | null>
   linkedInvestigations?: PublicInvestigation[]
   searchPreviews: Promise<SearchPreviews>
-  liveVideoLibrary: DreamcatcherLiveVideoLibrary | null | Promise<DreamcatcherLiveVideoLibrary | null>
   liveVideoRoomSlugs: readonly string[]
   loggedIn: boolean
   canUseArray: boolean
@@ -166,7 +164,7 @@ export function WorldsLiveRoom({
   const [isPending, startTransition] = useTransition()
   const selected = rooms[0]
   const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
-  const orderedQueue = deviceQueueOrder(rooms.flatMap(room => room.queue))
+  const orderedQueue = useMemo(() => deviceQueueOrder(rooms.flatMap(room => room.queue)), [rooms])
   const activeSearch = orderedQueue.find(isActiveDeviceSearch)
   const queueHead = selected?.status === 'paused' || selected?.status === 'offline'
     ? undefined : activeSearch ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
@@ -267,9 +265,9 @@ export function WorldsLiveRoom({
       <section className={`${styles.liveFrame} ${playerStyles.frame}`} aria-label={`${selected.city} Parallax Array state video`}>
         <div className={styles.liveImage}>
           <DeferredDreamcatcherLiveVideo key={selected.id}
-            fallbackImage={liveVideoRoomSlugs.includes(selected.slug) ? null : selected.cameraImagePath}
+            fallbackImage={selected.cameraImagePath}
             label={`${selected.name} operating at ${selected.location}`}
-            library={liveVideoRoomSlugs.includes(selected.slug) ? liveVideoLibrary : null}
+            enabled={liveVideoRoomSlugs.includes(selected.slug)}
             working={working} />
           <div className={playerStyles.metadata}>
             <span className={playerStyles.location}>{selected.location.toUpperCase()}</span>

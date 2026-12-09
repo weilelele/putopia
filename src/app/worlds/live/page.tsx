@@ -3,7 +3,7 @@ import { WorldsLiveRoom } from './worlds-live-room'
 import { getDreamcatcherSearchPreviews, listDreamcatcherRooms } from '@/lib/dreamcatchers'
 import { getInvestigationFeed } from '@/lib/actions/signal-tasks'
 import { getRoundInvestigations } from '@/lib/dreamcatcher-rounds'
-import { DREAMCATCHER_LIVE_VIDEO_SOURCE, getDreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live-source'
+import { DREAMCATCHER_LIVE_VIDEO_SOURCE } from '@/lib/dreamcatcher-live-source'
 import { getActiveParallaxWorld, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { getRequestUser } from '@/lib/request-auth'
 import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
@@ -22,10 +22,6 @@ export default async function WorldsLivePage({ searchParams }: { searchParams?: 
   const viewerPromise = getRegisteredParallaxViewer()
   const activeWorldPromise = viewerPromise.then(viewer => viewer
     ? getActiveParallaxWorld(viewer.id).catch(() => undefined) : null)
-  const liveVideoLibrary = getDreamcatcherLiveVideoLibrary().catch(() => {
-    console.warn('[worlds/live] Console state video library unavailable')
-    return null
-  })
   const searchPreviews = roomsPromise.then(getDreamcatcherSearchPreviews).catch(() => null)
   const params = await searchParams
   const voteTaskId = typeof params?.vote === 'string' ? params.vote : undefined
@@ -55,7 +51,6 @@ export default async function WorldsLivePage({ searchParams }: { searchParams?: 
       reportSlug={reportSlug}
       investigations={investigations}
       linkedInvestigations={linked?.investigations}
-      liveVideoLibrary={liveVideoLibrary}
       liveVideoRoomSlugs={DREAMCATCHER_LIVE_VIDEO_SOURCE.roomSlugs}
       searchPreviews={searchPreviews}
       loggedIn={!!identity.data.user}
