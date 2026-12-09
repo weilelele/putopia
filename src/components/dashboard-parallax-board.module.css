@@ -107,7 +107,20 @@
   padding-block: var(--s-2);
 }
 
+.record, .recordCopy { min-width: 0; }
+
+.pager .sceneTrigger {
+  min-width: 0;
+  justify-content: flex-start;
+  gap: var(--s-2);
+  padding-inline: 0;
+  text-align: start;
+}
+
+.detailArrow { flex: none; color: var(--color-nucleus); }
+
 .status {
+  display: block;
   margin: 0;
   color: var(--color-nucleus);
   font-size: var(--fs-caption);
@@ -115,6 +128,7 @@
 }
 
 .scene {
+  display: block;
   margin: var(--s-1) 0 0;
   font-size: var(--fs-body);
   font-weight: 700;

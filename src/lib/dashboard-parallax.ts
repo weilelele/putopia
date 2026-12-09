@@ -33,6 +33,7 @@ export async function readDashboardParallax() {
   const jobs = deviceQueueOrder(room.queue)
   const active = jobs.filter(job => (job.roundStatus ?? job.status) === 'processing' || (job.sharedQueue && job.roundStatus === 'awaiting_assets'))
   const inProgress = active.length || !room.awaitingWorldLab ? active : jobs.slice(0, 1)
+  const current = inProgress[0]
   const next = jobs[inProgress.length]
   const frames = await recentFrames(room.id).catch(error => {
     console.warn('[dashboard/parallax] Published observation images unavailable', error)
@@ -41,9 +42,9 @@ export async function readDashboardParallax() {
   return {
     slug: room.slug,
     status: room.status,
-    current: inProgress[0]?.title,
+    current: current && { worldId: current.worldId, title: current.title },
     awaitingWorldLab: room.awaitingWorldLab,
-    next: next?.title,
+    next: next && { worldId: next.worldId, title: next.title },
     processing: inProgress.length,
     waiting: jobs.length - inProgress.length,
     frames,
