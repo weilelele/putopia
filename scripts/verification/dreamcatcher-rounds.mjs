@@ -457,4 +457,49 @@ assert.equal(firstNotice.initiatorId, applicant)
 assert.equal(firstNotice.taskId, openHead.task_id)
 assert.equal(firstNotice.kind, 'signals_ready')
 console.log('PASS: registered reporters and voters pass the Explore guards; legacy membership and missions remain gated; Round 1 mail waits for publication')
+
+await db.query('update auth.users set is_anonymous=false where id=$1', [newReporter])
+const readRound = id => one('select * from dreamcatcher_rounds where world_id=$1 order by round_number desc limit 1', [id])
+const inFlight = await readRound(nextOld)
+await db.query("update explore_replay_queue set staged_at=submitted_at-interval '1 second' where world_id=$1", [held])
+await db.exec(await readFile('supabase/schema_v148.sql', 'utf8'))
+const afterMigration = await readRound(nextOld)
+assert.equal(afterMigration.search_minutes, inFlight.search_minutes)
+assert.equal(Date.parse(afterMigration.presentation_ready_at), Date.parse(inFlight.presentation_ready_at))
+const queued = await one('select search_minutes,priority_report from explore_replay_queue where world_id=$1', [held])
+assert.ok(queued.search_minutes >= 60 && queued.search_minutes <= 120)
+assert.equal(queued.priority_report, false)
+assert.equal((await one('select staged_at >= submitted_at as valid from explore_replay_queue where world_id=$1', [held])).valid, true)
+
+const priorityWorlds = []
+for (const suffix of ['8', '9']) {
+  const user = '00000000-0000-4000-8000-00000000000' + suffix
+  await db.query("insert into voyager_profiles(id,display_name,role,registered_at) values($1,'Priority operative','applicant',now())", [user])
+  await db.query('insert into auth.users(id,is_anonymous) values($1,false)', [user])
+  const key = '10000000-0000-4000-8000-00000000001' + suffix
+  const id = await hold(user, key)
+  assert.equal(await hold(user, key), id, 'Retry keeps the original priority entry')
+  const staged = await one('select search_minutes,priority_report from explore_replay_queue where world_id=$1', [id])
+  assert.ok(staged.search_minutes >= 30 && staged.search_minutes <= 60)
+  assert.equal(staged.priority_report, true)
+  // The fixture can create both reports inside one clock tick. Give them distinct arrival times.
+  await db.query("update explore_replay_queue set submitted_at=now()-make_interval(secs=>$2) where world_id=$1", [id, 10 - Number(suffix)])
+  priorityWorlds.push(id)
+}
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(nextOld)).status, 'processing')
+assert.equal(await readRound(priorityWorlds[0]), undefined, 'No new report interrupts the current search')
+
+let previous = nextOld
+for (const id of [...priorityWorlds, held]) {
+  await db.query("update dreamcatcher_jobs set status='withdrawn' where world_id=$1", [previous])
+  await db.exec('select advance_dreamcatcher_rounds()')
+  const round = await readRound(id)
+  assert.equal(round.status, 'processing', 'New reports go next in FIFO order, then the oldest backlog resumes')
+  const staged = await one('select search_minutes from explore_replay_queue where world_id=$1', [id])
+  assert.equal(round.search_minutes, staged.search_minutes)
+  assert.equal(Date.parse(round.presentation_ready_at) - Date.parse(round.processing_started_at), round.search_minutes * 60_000)
+  previous = id
+}
+console.log('PASS: v148 preserves current search and prioritizes new 30–60 minute reports before the 60–120 minute backlog')
 await db.close()

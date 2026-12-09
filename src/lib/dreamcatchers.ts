@@ -19,6 +19,7 @@ export type DreamcatcherJob = {
   queueOrderId?: string
   roundStatus?: string
   sharedQueue?: boolean
+  priorityReport?: boolean
   searchStartedAt?: string
   searchPreviews?: string[]
 }
@@ -57,16 +58,16 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   // The historical rows remain on their source array until their replay reaches the head.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const staged = await (admin as any).from('explore_replay_queue')
-    .select('world_id,submitted_at,worlds(name,submitted_by)')
+    .select('*,worlds(name,submitted_by)')
     .is('admitted_at', null).order('submitted_at').order('world_id')
   if (staged.error && !['42P01', 'PGRST205'].includes(staged.error.code)) throw new Error('Explore replay queue is unavailable.')
-  type StagedWorld = { world_id: string; submitted_at: string; worlds: { name: string; submitted_by: string } | null }
+  type StagedWorld = { world_id: string; submitted_at: string; priority_report?: boolean; worlds: { name: string; submitted_by: string } | null }
   const stagedRows = (staged.data ?? []) as StagedWorld[]
   const stagedIds = new Set(stagedRows.map(row => row.world_id))
   const stagedJobs = stagedRows.map((row): DreamcatcherJob => ({
     id: row.world_id, worldId: row.world_id, title: row.worlds?.name ?? 'Untitled proposal',
     status: 'awaiting_dispatch', roundStatus: 'waiting_capacity',
-    sharedQueue: true, queuedAt: row.submitted_at,
+    sharedQueue: true, queuedAt: row.submitted_at, priorityReport: row.priority_report,
   }))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

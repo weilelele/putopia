@@ -50,10 +50,10 @@ describe('Dashboard dispatch eligibility without investigation history', () => {
     expect(legacy(mixed)).toMatchObject({ awaitingYou: 2, awaitingExploreVotes: 1 })
     expect(legacy({ ...mixed, responded: [task.id] })).toMatchObject({ awaitingYou: 1, awaitingExploreVotes: 0 })
   })
-  it('keeps expired empty rounds available only to their initiator', () => {
+  it('removes expired empty rounds from the Dashboard even for the initiator', () => {
     const after = Date.parse(round.closes_at!)
     expect(rounds({ now: after })).toMatchObject({ openWorlds: [], awaitingYou: 0 })
-    expect(rounds({ now: after, viewer: { id: 'initiator', role: 'voyager' } })).toMatchObject({ openWorlds: [{ taskId: 'task', endsAt: null }], awaitingYou: 1 })
+    expect(rounds({ now: after, viewer: { id: 'initiator', role: 'voyager' } })).toMatchObject({ openWorlds: [], awaitingExploreVotes: 0 })
     expect(rounds({ now: after, viewer: { id: 'initiator', role: 'voyager' }, roundResponses: [{ task_id: task.id }] }).awaitingYou).toBe(0)
   })
   it('uses effective membership for restricted rounds when the profile role is stale', () => {
