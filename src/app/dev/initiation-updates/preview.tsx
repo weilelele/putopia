@@ -30,7 +30,7 @@ export function InitiationUpdatesPreview() {
   const [failReads, setFailReads] = useState(false)
   const fail = useRef(false)
   const [requestCount, setRequestCount] = useState(0)
-  const load = useCallback(async (): Promise<InitiationUpdatesResult> => ({ status: 'ready', userId: account.current, hasPaid: true,
+  const load = useCallback(async (): Promise<InitiationUpdatesResult> => ({ status: 'ready', userId: account.current,
     updates: account.current === USER ? eventsRef.current.filter(event => !receipts.current.has(event.id)) : [],
   }), [])
   const read = useCallback(async (expected: string, ids: string[]): Promise<InitiationUpdateReadResult> => {

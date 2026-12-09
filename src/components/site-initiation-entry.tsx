@@ -3,19 +3,18 @@
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
+import type { UserRole } from '@/types/database'
 import { hasGlobalNavigation, ownerTab } from '@/lib/ui-navigation'
 import { FloatingInitiationEntry } from './floating-initiation-entry'
-import { useInitiationPayment } from './initiation-updates-provider'
 
-/** Show the unpaid invitation on browsing routes, including direct arrivals. */
+/** Show the invitation until the current account becomes a Voyager or Architect. */
 export function SiteInitiationEntry() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const pathname = usePathname()
-  return <InitiationEntry key={user.id ?? 'guest'} pathname={pathname} />
+  return <InitiationEntry key={user.id ?? 'guest'} pathname={pathname} role={user.role} loading={loading} />
 }
 
-export function InitiationEntry({ pathname }: { pathname: string }) {
-  const hasPaid = useInitiationPayment()
+export function InitiationEntry({ pathname, role, loading = false }: { pathname: string; role: UserRole; loading?: boolean }) {
   const [sourceVisible, setSourceVisible] = useState(false)
 
   useEffect(() => {
@@ -44,7 +43,7 @@ export function InitiationEntry({ pathname }: { pathname: string }) {
   }, [])
 
   const browsing = ownerTab(pathname) !== null && hasGlobalNavigation(pathname)
-  if (hasPaid !== false || !browsing || pathname.startsWith('/voyager-initiation') || (pathname === '/console' && sourceVisible)) return null
+  if (loading || role === 'voyager' || role === 'architect' || !browsing || pathname.startsWith('/voyager-initiation') || (pathname === '/console' && sourceVisible)) return null
 
   return <FloatingInitiationEntry attention />
 }
