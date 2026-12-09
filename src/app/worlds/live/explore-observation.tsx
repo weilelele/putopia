@@ -6,7 +6,7 @@ import { CommentThread } from '@/components/comment-thread'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { WorldByline } from '@/components/world-byline'
 import { getExploreObservationReport } from '@/lib/actions/worlds'
-import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
+import { getWorldInvestigation, type PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { stillImage } from '@/lib/dashboard-media'
 import type { DreamcatcherJob } from '@/lib/dreamcatchers'
 import type { ExploreSubmitter } from '@/lib/explore-submitters'
@@ -87,31 +87,46 @@ function QueuedReport({ job, onOpen }: { job: DreamcatcherJob; onOpen: (target: 
 
 type Composition = { dirty: boolean; busy: boolean }
 
-export function ExploreObservationSheet({ target, investigation, signalsAvailable, onClose, onOpenVote }: {
+export function ExploreObservationSheet({ target, investigation, signalsAvailable, loginRedirect, onClose, onOpenVote }: {
   target: ObservationTarget
   investigation?: PublicInvestigation
-  signalsAvailable: boolean
+  /** A standalone entry point can omit this to load the published signals on demand. */
+  signalsAvailable?: boolean
+  loginRedirect?: string
   onClose: () => void
-  onOpenVote: (investigationId: string, taskId: string) => void
+  onOpenVote?: (investigationId: string, taskId: string) => void
 }) {
   const loaded = useObservationReport(target.worldId, target.report)
   const report = loaded.report === 'error' ? null : loaded.report
   const title = report?.title || target.title || 'Observation'
+  const [fetched, setFetched] = useState<PublicInvestigation | null | 'error'>()
+  const loadSignals = signalsAvailable === undefined && !investigation
+  const worldId = target.worldId
+  useEffect(() => {
+    if (!loadSignals) return
+    let active = true
+    getWorldInvestigation(worldId).then(({ investigation }) => {
+      if (active) setFetched(investigation?.roundBased ? investigation : null)
+    }).catch(() => { if (active) setFetched('error') })
+    return () => { active = false }
+  }, [loadSignals, worldId])
+  const signals = investigation ?? (fetched === 'error' ? null : fetched)
+  const signalsLoading = loadSignals && fetched === undefined
   const [composition, setComposition] = useState<Partial<Record<'comment' | 'reply', Composition>>>({})
   const updateComposition = useCallback((kind: 'comment' | 'reply', dirty: boolean, busy: boolean) => {
     setComposition(previous => ({ ...previous, [kind]: { dirty, busy } }))
   }, [])
   const dirty = !!(composition.comment?.dirty || composition.reply?.dirty)
   const busy = !!(composition.comment?.busy || composition.reply?.busy)
-  const latest = investigation?.days.at(-1)
-  const vote = investigation?.days.find(day => day.task.id === target.returnTaskId) ?? latest
+  const latest = signals?.days.at(-1)
+  const vote = signals?.days.find(day => day.task.id === target.returnTaskId) ?? latest
   const stills = (latest?.task.assets ?? []).flatMap(asset => {
     const src = asset.asset_role === 'option' && stillImage(asset.media, asset.processed_url, asset.display_url)
     return src ? [{ id: asset.id, src }] : []
   })
 
   return <ArchiveSheet open onClose={onClose} title={title} dirty={dirty} busy={busy} className={styles.observationDialog} bodyLabel="Observation content">
-    {report || investigation?.originalSubmitter ? <ExploreSubmitterByline submitter={report ? report.submitter : investigation?.originalSubmitter} /> : null}
+    {report || signals?.originalSubmitter ? <ExploreSubmitterByline submitter={report ? report.submitter : signals?.originalSubmitter} /> : null}
     <section aria-label="Original report">
       <ReportText {...loaded} />
     </section>
@@ -124,15 +139,17 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
         {stills.slice(0, 4).map((still, index) => <span role="img" aria-label={`Signal ${index + 1}`} className={styles.stillTile} key={still.id}>
           <ExploreSignalStill src={still.src} sizes="100px" />
         </span>)}
-      </div> : <p className={styles.observationNote}>{latest || !signalsAvailable ? 'Signal previews are unavailable.' : 'No signals received yet.'}</p>}
-      {investigation && vote &&
-        <ArchiveButton variant="ghost" size="compact" onClick={() => onOpenVote(investigation.id, vote.task.id)} disabled={dirty || busy}>
+      </div> : <p className={styles.observationNote} role={signalsLoading ? 'status' : undefined}>
+        {signalsLoading ? 'Loading signals…' : latest || signalsAvailable === false || fetched === 'error' ? 'Signal previews are unavailable.' : 'No signals received yet.'}
+      </p>}
+      {signals && vote && onOpenVote &&
+        <ArchiveButton variant="ghost" size="compact" onClick={() => onOpenVote(signals.id, vote.task.id)} disabled={dirty || busy}>
           View vote <ChevronRight aria-hidden size={14} />
         </ArchiveButton>}
     </section>
     {report && <div className={styles.observationSection}>
       <CommentThread subjectType="world" subjectId={target.worldId} subjectTitle={title} posthogEvent="world_comment_sent" compact
-        loginRedirect={`/worlds?observation=${encodeURIComponent(target.worldId)}`} onCompositionChange={updateComposition} />
+        loginRedirect={loginRedirect ?? `/worlds?observation=${encodeURIComponent(target.worldId)}`} onCompositionChange={updateComposition} />
     </div>}
   </ArchiveSheet>
 }
