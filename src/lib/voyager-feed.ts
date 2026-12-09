@@ -9,7 +9,7 @@ export type FeedEntry = {
   can_manage?: boolean; author_role: UserRole; like_count: number; reply_count: number; liked: boolean; down_count: number; downvoted: boolean
 }
 export type FeedCursor = { created_at: string; id: string }
-export type FeedPage = { viewer: FeedViewer | null; entries: FeedEntry[]; next: FeedCursor | null; locked: boolean; post?: FeedEntry | null }
+export type FeedPage = { viewer: FeedViewer | null; entries: FeedEntry[]; next: FeedCursor | null; locked: boolean; post?: FeedEntry | null; replyContext?: FeedEntry[] }
 export const FEED_LIMIT = 20
 export const FEED_TEXT_LIMIT = 500
 export const validFeedId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
