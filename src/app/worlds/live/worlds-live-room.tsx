@@ -20,6 +20,7 @@ import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
+import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
 import { DeviceSearchProgress } from './device-search-progress'
@@ -43,9 +44,15 @@ function localTime(timeZone: string, now: number) {
   return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, minute: '2-digit', second: '2-digit', timeZone }).format(new Date(now))
 }
 
-function jobStatus(job: DreamcatcherJob) {
+function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | undefined, now: number) {
   if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
-  if (job.status === 'awaiting_vote') return 'Voting open'
+  if (job.status === 'awaiting_vote') {
+    const task = investigation?.days.at(-1)?.task
+    if (task?.closeAt && Date.parse(task.closeAt) <= now) {
+      return task.participantCount === 0 ? 'Awaiting your vote' : 'Voting closed'
+    }
+    return 'Voting open'
+  }
   if (job.roundStatus === 'awaiting_assets' || isActiveDeviceSearch(job)) return 'Searching for signal'
   return 'Queuing'
 }
@@ -79,7 +86,11 @@ export function WorldsLiveRoom({
 }) {
   const router = useRouter()
   const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
-  const [entryTab, setEntryTab] = useState<RoomTab | null>(focusExploreVotes ? 'dispatch' : null)
+  const [entryTab, setEntryTab] = useState<RoomTab | null>(() => {
+    if (focusExploreVotes) return 'dispatch'
+    const task = voteTaskId && investigations.find(item => item.days.at(-1)?.task.id === voteTaskId)?.days.at(-1)?.task
+    return task && task.initiatorOnly && task.canRespond ? 'observations' : null
+  })
   const votesSection = useRef<HTMLElement>(null)
   // Older sessions may still hold the removed Queue or Chat tabs.
   const activeTab = entryTab ?? (savedTab === 'observations' ? 'observations' : 'dispatch')
@@ -107,10 +118,12 @@ export function WorldsLiveRoom({
   const searchStatus = queueHead ? 'Searching for signal' : undefined
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
-  const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased).toSorted((a, b) => {
-    const open = (item: PublicInvestigation) => item.days.some(day => !day.task.closed && !day.task.mySelection)
-    return Number(open(b)) - Number(open(a)) || (b.days.at(-1)?.revealAt ?? '').localeCompare(a.days.at(-1)?.revealAt ?? '')
-  }), [investigations])
+  const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased), [investigations])
+  const publicVotes = roomInvestigations.flatMap(investigation => {
+    const day = investigation.days.at(-1)
+    return day && isPublicExploreVote(day.task, now) ? [{ investigation, day }] : []
+  }).sort((a, b) => Number(!!a.day.task.mySelection) - Number(!!b.day.task.mySelection)
+    || (b.day.revealAt ?? '').localeCompare(a.day.revealAt ?? ''))
   const observationSignals = observation && roomInvestigations.find(item => item.worldId === observation.worldId)
 
   useEffect(() => {
@@ -261,20 +274,19 @@ export function WorldsLiveRoom({
           </div>
 
           {activeTab === 'dispatch' ? <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
-            {roomInvestigations.map((investigation) => {
-              const day = investigation.days.findLast((item) => !item.task.closed) ?? investigation.days.at(-1)
-              const options = day?.task.assets.filter((asset) => asset.asset_role === 'option') ?? []
+            {publicVotes.map(({ investigation, day }) => {
+              const options = day.task.assets.filter((asset) => asset.asset_role === 'option')
               const creator = investigation.originalSubmitter
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => setDetail({ investigationId: investigation.id, taskId: day?.task.id })} aria-haspopup="dialog" type="button">
+              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => setDetail({ investigationId: investigation.id, taskId: day.task.id })} aria-haspopup="dialog" type="button">
                 <ExploreSignalMosaic className={styles.dispatchMosaic} images={options.flatMap(asset => {
                   const image = stillImage(asset.media, asset.processed_url, asset.display_url)
                   return image ? [image] : []
                 })} sizes="44px" />
-                <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {(day?.dayIndex ?? 0) + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day?.task.mySelection || day?.task.initiatorOnly || day?.task.closed ? <small>{day?.task.mySelection ? 'CHOICE RECORDED' : day?.task.initiatorOnly ? 'WAITING FOR ORIGINAL SUBMITTER' : 'ROUND CLOSED'}</small> : null}</span>
+                <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {day.dayIndex + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day.task.mySelection ? <small>CHOICE RECORDED</small> : null}</span>
                 <ChevronRight aria-hidden size={18} />
               </ArchiveButton>
             })}
-            {!roomInvestigations.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
+            {!publicVotes.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
           </div> : null}
 
           {activeTab === 'observations' && !loggedIn ? <div className={roomStyles.signIn} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab"><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div> : null}
@@ -284,7 +296,7 @@ export function WorldsLiveRoom({
               <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
                 aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
                 <span className={roomStyles.queueTitle}>{job.title}</span>
-                <span className={roomStyles.queueMeta}>{jobStatus(job)}</span>
+                <span className={roomStyles.queueMeta}>{jobStatus(job, roomInvestigations.find(item => item.worldId === job.worldId), now)}</span>
                 <ChevronRight aria-hidden size={14} />
               </button>
             ))}

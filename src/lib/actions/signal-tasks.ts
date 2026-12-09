@@ -1704,6 +1704,7 @@ export async function getWorldInvestigation(worldId: string): Promise<WorldInves
     .from('signal_threads')
     .select('id, title, type, world_id')
     .eq('world_id', worldId)
+    .eq('orchestration', 'legacy_daily')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

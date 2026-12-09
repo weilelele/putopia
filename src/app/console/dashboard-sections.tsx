@@ -57,8 +57,20 @@ export function DashboardVoting({ initial, voteTaskId }: { initial: Promise<Even
   const [pending, startTransition] = useTransition()
   const [retryFailed, setRetryFailed] = useState(false)
   const [vote, setVote] = useState<{ taskId: string; title?: string } | null>(() => voteTaskId ? { taskId: voteTaskId } : null)
+  const [expiredThrough, setExpiredThrough] = useState(0)
   const opener = useRef<HTMLButtonElement>(null)
   const data = updated ?? streamed
+  const visibleEvents = data.events.filter(event => !event.endsAt || Date.parse(event.endsAt) > expiredThrough)
+  const nextDeadline = Math.min(...visibleEvents.flatMap(event => event.endsAt ? [Date.parse(event.endsAt)] : []))
+  useEffect(() => {
+    if (!Number.isFinite(nextDeadline)) return
+    const timer = window.setTimeout(() => {
+      setExpiredThrough(Math.max(nextDeadline, Date.now()))
+      setUpdated(null)
+      router.refresh()
+    }, Math.max(0, nextDeadline - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [nextDeadline, router])
   const incomplete = data.errors.length > 0 || retryFailed
   const retry = () => startTransition(async () => {
     try { setUpdated(await getDashboardEvents()); setRetryFailed(false) } catch { setRetryFailed(true) }
@@ -69,7 +81,7 @@ export function DashboardVoting({ initial, voteTaskId }: { initial: Promise<Even
     requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }))
   }
   return <section aria-labelledby="voting-heading"><div className="dashboard-section-heading"><h2 id="voting-heading">Voting</h2></div>
-    {data.events.length ? <EventRail events={data.events} onOpenVote={(event, button) => {
+    {visibleEvents.length ? <EventRail key={visibleEvents.map(event => event.id).join(',')} events={visibleEvents} onOpenVote={(event, button) => {
       if (!event.voteTaskId) return
       opener.current = button
       setVote({ taskId: event.voteTaskId, title: event.title })
