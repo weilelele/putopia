@@ -15,6 +15,7 @@ import { sendEmail } from '@/lib/email'
 import { sendPushToUser } from '@/lib/push/apns'
 import { resolveUserEmail } from '@/lib/signal/world-confirmed-email'
 import { buildSchedule, DEFAULT_GAP_HOURS } from '@/lib/signal/reveal'
+import { EXPLORE_VOTES_HREF } from '@/lib/worlds-navigation'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any
@@ -128,14 +129,14 @@ export async function runSignalRecall(opts?: { skipUserIds?: Set<string> }): Pro
         recipientIds = [...participants]
       }
 
-      const url = worldId ? `${SITE_URL}/worlds/${encodeURIComponent(worldId)}` : `${SITE_URL}/signal`
+      const route = worldId ? `/worlds/${encodeURIComponent(worldId)}` : EXPLORE_VOTES_HREF
+      const url = `${SITE_URL}${route}`
 
       for (const userId of recipientIds) {
         // dedup guard: claim the (task,user) slot first; skip if already logged
         const { error: logErr } = await admin.from('signal_recall_log').insert({ task_id: task.id, user_id: userId })
         if (logErr) continue // unique violation → already reminded
 
-        const route = worldId ? `/worlds/${encodeURIComponent(worldId)}` : '/signal'
         const push = await sendPushToUser(userId, {
           eventType: 'signal_recall',
           title: 'A NEW SIGNAL HAS APPEARED',

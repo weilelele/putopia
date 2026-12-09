@@ -69,7 +69,7 @@ function FeedSkeleton() {
 export default async function WorldsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; submitted?: string; report?: string | string[]; vote?: string | string[]; observation?: string | string[] }>
+  searchParams: Promise<{ section?: string; submitted?: string; report?: string | string[]; vote?: string | string[]; observation?: string | string[]; focus?: string | string[] }>
 }) {
   const params = await searchParams
   const submittedName = params.submitted

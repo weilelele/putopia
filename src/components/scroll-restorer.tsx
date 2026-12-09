@@ -3,19 +3,21 @@ import { useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { routeScrollKey, safeAppPath } from '@/lib/ui-navigation'
 import { getRouteScrollContainer as scroller } from '@/lib/route-scroll-container'
+import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
 
 function read(key: string) { try { return sessionStorage.getItem(key) } catch { return null } }
 function save(key: string, value: string) { try { sessionStorage.setItem(key, value) } catch { /* Private storage may be unavailable. */ } }
 /** Save the actual scrolling surface before navigation; restore tab/query context. */
 export function ScrollRestorer() {
   const pathname = usePathname()
-  const search = useSearchParams().toString()
-  const route = routeScrollKey(pathname, search)
+  const search = useSearchParams()
+  const route = routeScrollKey(pathname, search.toString())
+  const focusExploreVotes = (pathname === '/worlds' || pathname === '/worlds/live') && search.get('focus') === EXPLORE_VOTES_FOCUS
   useEffect(() => {
     const key = `mc:scroll:${route}`
     const previousMode = history.scrollRestoration
     history.scrollRestoration = 'manual'
-    let restoring = true
+    let restoring = !focusExploreVotes
     let navigating = false
     const y = Number(read(key) ?? 0)
     const restore = () => {
@@ -57,6 +59,6 @@ export function ScrollRestorer() {
       window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop)
       history.scrollRestoration = previousMode
     }
-  }, [route])
+  }, [route, focusExploreVotes])
   return null
 }

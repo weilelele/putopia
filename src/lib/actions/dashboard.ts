@@ -55,7 +55,7 @@ export async function getDashboardEvents() {
       image: images?.[0], images, voteTaskId: world.taskId, endsAt: world.endsAt, openedAt: world.openedAt,
     }
   })
-  return { events, awaitingYou: dispatch?.awaitingYou ?? null, errors }
+  return { events, awaitingYou: dispatch?.awaitingExploreVotes ?? null, errors }
 }
 
 /** Complete snapshot retained for offline consumers; the route streams each section. */

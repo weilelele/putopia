@@ -165,6 +165,7 @@
 .queueFooter { display: flex; justify-content: flex-end; border-top: 1px solid var(--bd-faint); }
 .queueToggle { gap: var(--s-2); font-size: var(--fs-compact); }
 .queueToggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.votesSection { scroll-margin-block-start: var(--s-4); }
 .contentTabs :global(.archive-tabs) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
 .contentTabs :global(.archive-tabs__tab) { min-width: 0; overflow-wrap: anywhere; padding: var(--s-2) var(--s-1); font-size: var(--fs-caption); letter-spacing: 0; }
 .contentTabs + .signIn { padding: var(--s-4); }
