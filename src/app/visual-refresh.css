@@ -2236,51 +2236,6 @@ button.archive-stat-strip__item {
 }
 
 /* Signal dispatch — media stays primary; controls recede into the archive grid. */
-.signal-feed-page {
-  flex: 1;
-  height: 100svh;
-  overflow-y: auto;
-  color: var(--archive-paper);
-  font-family: var(--font-mono);
-}
-
-.signal-feed-page > div {
-  width: 100%;
-  max-width: 880px;
-  margin-inline: auto;
-}
-
-.signal-feed-header {
-  margin-bottom: 1.75rem;
-}
-
-.signal-feed-title-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.signal-feed-title-row .archive-page-header {
-  margin: 0;
-}
-
-.signal-about-button {
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--archive-line);
-  border-radius: 0;
-  color: var(--color-nucleus);
-  background: transparent;
-  cursor: pointer;
-}
-
-.signal-about-button:hover {
-  color: var(--color-deep);
-  background: var(--color-nucleus);
-}
-
 .signal-modal-backdrop {
   background: rgba(5, 8, 23, 0.94);
 }

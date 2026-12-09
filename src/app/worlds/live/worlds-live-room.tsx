@@ -14,7 +14,7 @@ import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
@@ -23,6 +23,7 @@ import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/li
 import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
 import { DeviceSearchProgress } from './device-search-progress'
+import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
 import roomStyles from './worlds-room.module.css'
 import playerStyles from './dreamcatcher-live-video.module.css'
 import styles from '../../live-observation-room.module.css'
@@ -60,6 +61,7 @@ export function WorldsLiveRoom({
   activeWorld,
   voteTaskId,
   observationId,
+  focusExploreVotes = false,
   signalsAvailable,
 }: {
   rooms: DreamcatcherRoom[]
@@ -72,12 +74,15 @@ export function WorldsLiveRoom({
   activeWorld: string | null | undefined
   voteTaskId?: string
   observationId?: string
+  focusExploreVotes?: boolean
   signalsAvailable: boolean
 }) {
   const router = useRouter()
-  const [savedTab, setActiveTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
+  const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
+  const [entryTab, setEntryTab] = useState<RoomTab | null>(focusExploreVotes ? 'dispatch' : null)
+  const votesSection = useRef<HTMLElement>(null)
   // Older sessions may still hold the removed Queue or Chat tabs.
-  const activeTab = ['dispatch', 'observations'].includes(savedTab) ? savedTab : 'dispatch'
+  const activeTab = entryTab ?? (savedTab === 'observations' ? 'observations' : 'dispatch')
   const [queueExpanded, setQueueExpanded] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
@@ -109,6 +114,16 @@ export function WorldsLiveRoom({
   const observationSignals = observation && roomInvestigations.find(item => item.worldId === observation.worldId)
 
   useEffect(() => {
+    if (!focusExploreVotes) return
+    const frame = requestAnimationFrame(() => {
+      const section = votesSection.current
+      section?.scrollIntoView({ block: 'start', behavior: 'instant' })
+      section?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusExploreVotes])
+
+  useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
@@ -126,6 +141,11 @@ export function WorldsLiveRoom({
       <section className={styles.sectionPanel}><div className={styles.emptyRoom}>NO PARALLAX ARRAYS PUBLISHED<br />Please check back later. Existing worlds remain in the archive.</div></section>
     </main>
   )
+
+  function setActiveTab(tab: RoomTab) {
+    setEntryTab(null)
+    setSavedTab(tab)
+  }
 
   function submitDream(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -233,7 +253,7 @@ export function WorldsLiveRoom({
           </div>}
         </section>
 
-        <section className={styles.sectionPanel}>
+        <section id={EXPLORE_VOTES_FOCUS} ref={votesSection} className={`${styles.sectionPanel} ${roomStyles.votesSection}`}>
           <div className={roomStyles.contentTabs}>
             <ArchiveTabs ariaLabel="Parallax Array room content" activeId={activeTab}
               items={[{id:'dispatch',label:'EXPLORE VOTES'},{id:'observations',label:'MINE'}].map(item=>({...item,panelId:`world-room-${item.id}`}))}

@@ -8,6 +8,7 @@ import { ArchiveSheet } from './archive-sheet'
 import styles from './dashboard-voyager-header.module.css'
 import { useInitiationUpdates } from './initiation-updates-provider'
 import { initiationEntryUpdate, initiationUpdateHref } from '@/lib/initiation-updates'
+import { EXPLORE_VOTES_HREF } from '@/lib/worlds-navigation'
 export interface DashboardVoyager { role: string; name: string; avatarUrl: string | null; awaitingYou: number | null; deviceDays: number }
 /** Account summary is dashboard content; profile editing remains in Voyagers. */
 export function DashboardVoyagerHeader({ voyager }: { voyager: DashboardVoyager }) {
@@ -30,7 +31,7 @@ export function DashboardVoyagerHeader({ voyager }: { voyager: DashboardVoyager 
         </ArchiveLinkButton>
       </div>
       <div className={styles.metrics}>
-        <ArchiveLinkButton href="/signal" variant="ghost" className={styles.dispatch}><span>SIGNAL DISPATCH</span><span><strong>{voyager.awaitingYou ?? '—'}</strong> awaiting you</span></ArchiveLinkButton>
+        <ArchiveLinkButton href={EXPLORE_VOTES_HREF} variant="ghost" className={styles.dispatch}><span>SIGNAL DISPATCH</span><span><strong>{voyager.awaitingYou ?? '—'}</strong> awaiting you</span></ArchiveLinkButton>
         <ArchiveButton variant="ghost" className={styles.days} onClick={() => setDeviceOpen(true)} aria-label={`${voyager.deviceDays} Console holding days`}><SmartImage src="/assets/vi-icon.png" alt="" width={40} height={24} sizes="40px" /><span><strong>{voyager.deviceDays}</strong><span>DAYS</span></span></ArchiveButton>
       </div>
     </div>

@@ -3,77 +3,19 @@
 import { PublisherIdentity } from '@/components/news-content'
 import { SignalDescription, SignalVotingRules } from '@/components/signal-description'
 import { useState, useEffect } from 'react'
-import { ArchiveSheet } from '@/components/archive-sheet'
 import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveCard } from '@/components/archive-card'
-import { ArchiveLinkButton } from '@/components/archive-link-button'
-import { ArchivePageHeader } from '@/components/archive-page-header'
 import { LazyImage } from '@/components/lazy-image'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { stillImage } from '@/lib/dashboard-media'
-import { getInvestigationFeed, submitSignalResponse } from '@/lib/actions/signal-tasks'
+import { submitSignalResponse } from '@/lib/actions/signal-tasks'
 import type {
-  InvestigationFeedData,
   PublicInvestigation,
   PublicSignalTask,
   PublicSignalAsset,
   SearchingState,
 } from '@/lib/actions/signal-tasks'
 import { scanSecondsLeft } from '@/lib/signal/scan'
-
-function AboutModal({ onClose }: { onClose: () => void }) {
-  return <ArchiveSheet open title="Signal Dispatch" onClose={onClose}>
-    <p>We&apos;ve intercepted a vast stream of disordered signals from across the multiverse.
-      Your intuition is the only instrument that can make sense of them —
-      help us decipher the noise, and connect to more parallel worlds.</p>
-  </ArchiveSheet>
-}
-
-export function InvestigationFeed({ initial }: { initial: InvestigationFeedData }) {
-  const [feed, setFeed] = useState<InvestigationFeedData>(initial)
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const refresh = async () => setFeed(await getInvestigationFeed())
-
-  return (
-    <main className="main signal-feed-page">
-      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
-        {/* header */}
-
-        <div className="signal-feed-header">
-          <ArchiveLinkButton href="/worlds/live" variant="ghost">← EXPLORE</ArchiveLinkButton>
-          <div className="signal-feed-title-row">
-            <ArchivePageHeader title="SIGNAL" accent="DISPATCH" />
-            <ArchiveButton type="submit" variant="secondary"
-              onClick={() => setAboutOpen(true)}
-              title="What is this?"
-              className="signal-about-button"
-            >?</ArchiveButton>
-          </div>
-          {!feed.loggedIn && (
-            <div style={{ fontSize: 'var(--fs-caption)', color: '#E8A020', marginTop: 8, letterSpacing: '0.1em' }}>
-              ● Browse only — <a href="/login" style={{ color: '#C84406' }}>log in</a> to respond
-            </div>
-          )}
-        </div>
-
-        {feed.investigations.length === 0 ? (
-          <div style={{ color: 'rgba(245,245,245,0.4)', fontSize: 14, padding: '48px 0', textAlign: 'center' }}>
-            No active investigations.
-          </div>
-        ) : (
-          feed.investigations.map((inv) => (
-            <InvestigationCard
-              key={inv.id}
-              investigation={inv}
-              onFiled={refresh}
-            />
-          ))
-        )}
-      </div>
-    </main>
-  )
-}
 
 export function InvestigationCard({
   investigation, onFiled, showTitle = true,

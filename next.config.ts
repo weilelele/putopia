@@ -1,10 +1,14 @@
 import type { NextConfig } from "next";
+import { EXPLORE_VOTES_HREF } from './src/lib/worlds-navigation'
 
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ['ffmpeg-static'],
   outputFileTracingIncludes: {
     '/api/signals/playback': ['node_modules/ffmpeg-static/ffmpeg'],
+  },
+  async redirects() {
+    return [{ source: '/signal', destination: EXPLORE_VOTES_HREF, permanent: true }]
   },
   async rewrites() {
     return [

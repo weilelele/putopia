@@ -44,6 +44,12 @@ describe('Dashboard dispatch eligibility without investigation history', () => {
     expect(rounds({ viewer: null })).toMatchObject({ openWorlds: [{ id: world.id }], awaitingYou: 0 })
     expect(rounds({ responded: [task.id] }).awaitingYou).toBe(0)
   })
+  it('counts only outstanding Explore ballots for the shortcut into Worlds', () => {
+    const legacyTask = { ...task, id: 'legacy' }
+    const mixed = { tasks: [{ ...task, dreamcatcher_round_id: round.id }, legacyTask], rounds: [round] }
+    expect(legacy(mixed)).toMatchObject({ awaitingYou: 2, awaitingExploreVotes: 1 })
+    expect(legacy({ ...mixed, responded: [task.id] })).toMatchObject({ awaitingYou: 1, awaitingExploreVotes: 0 })
+  })
   it('keeps expired empty rounds available only to their initiator', () => {
     const after = Date.parse(round.closes_at!)
     expect(rounds({ now: after })).toMatchObject({ openWorlds: [], awaitingYou: 0 })

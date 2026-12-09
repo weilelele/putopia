@@ -4,6 +4,7 @@ import { listDreamcatcherRooms } from '@/lib/dreamcatchers'
 import { getInvestigationFeed } from '@/lib/actions/signal-tasks'
 import { DREAMCATCHER_LIVE_VIDEO_SOURCE, getDreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live-source'
 import { getActiveParallaxWorld, getRegisteredParallaxViewer } from '@/lib/parallax-access'
+import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 }
 
 export default async function WorldsLivePage({ searchParams }: {
-  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[]; observation?: string | string[] }>
+  searchParams?: Promise<{ report?: string | string[]; vote?: string | string[]; observation?: string | string[]; focus?: string | string[] }>
 } = {}) {
   const [rooms, feed, viewer, liveVideoLibrary, params] = await Promise.all([
     listDreamcatcherRooms(),
@@ -35,9 +36,10 @@ export default async function WorldsLivePage({ searchParams }: {
     requestedObservation === activeWorld || rooms.some(room => [...room.queue, ...(room.myObservations ?? [])].some(job => job.worldId === requestedObservation))
     || feed?.investigations.some(item => item.roundBased && item.worldId === requestedObservation)
   ) ? requestedObservation : undefined
+  const focusExploreVotes = params?.focus === EXPLORE_VOTES_FOCUS && !reportSlug && !voteTaskId && !observationId
   return (
     <WorldsLiveRoom
-      key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}`}
+      key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}:${focusExploreVotes}`}
       reportSlug={reportSlug}
       investigations={feed?.investigations ?? []}
       signalsAvailable={!!feed}
@@ -49,6 +51,7 @@ export default async function WorldsLivePage({ searchParams }: {
       rooms={rooms}
       voteTaskId={voteTaskId}
       observationId={observationId}
+      focusExploreVotes={focusExploreVotes}
     />
   )
 }
