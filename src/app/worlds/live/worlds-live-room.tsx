@@ -67,6 +67,11 @@ function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | un
   return 'Queuing'
 }
 
+function MyVotingStatus({ data, job, now }: { data: Promise<PublicInvestigation[] | null>; job: DreamcatcherJob; now: number }) {
+  const items = use(data)
+  return <p className={styles.formStatus} role="status">{jobStatus(job, items?.find(item => item.worldId === job.worldId), now)}</p>
+}
+
 function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, onObservation, onVote }: {
   data: Promise<PublicInvestigation[] | null>
   activeTab: RoomTab
@@ -174,6 +179,14 @@ export function WorldsLiveRoom({
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
   const myObservations = rooms.flatMap(room => room.myObservations ?? [])
+  const myQueueIndex = orderedQueue.findIndex(job => job.worldId === activeWorld)
+  const myVotingJob = myQueueIndex < 0 ? myObservations.find(job => job.worldId === activeWorld && job.status === 'awaiting_vote') : undefined
+  let myQueueStatus: string | undefined
+  if (myQueueIndex >= 0) {
+    myQueueStatus = activeSearch && queueHead === activeSearch && activeSearch.worldId === activeWorld
+      ? 'Searching for your signal.'
+      : `Your observation is #${myQueueIndex + 1} in the search queue.`
+  }
 
   useEffect(() => {
     if (!focusExploreVotes) return
@@ -301,7 +314,8 @@ export function WorldsLiveRoom({
               : canUseArray ? <ArchiveButton variant="primary" className={styles.primaryButton} disabled={activeWorld === undefined || selected.status === 'offline'} onClick={() => { setSubmissionKey(crypto.randomUUID()); setSubmitOpen(true) }}>Report My Scene</ArchiveButton>
               : <ArchiveLinkButton href={`/${loggedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(`/worlds?report=${selected.slug}`)}`} variant="primary">{loggedIn ? 'Complete Registration' : 'Log In to Report'}</ArchiveLinkButton>}
           </div>
-          {activeWorld ? <p className={styles.formStatus}>Your next report opens when the final result is published.</p> : null}
+          {myQueueStatus ? <p className={styles.formStatus} role="status">{myQueueStatus}</p> : null}
+          {myVotingJob && <Suspense fallback={null}><MyVotingStatus data={investigations} job={myVotingJob} now={now} /></Suspense>}
           {activeWorld === undefined ? <p className={styles.formStatus}>Observation status is unavailable. Refresh to try again.</p> : null}
         </section>
 
