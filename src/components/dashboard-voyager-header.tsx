@@ -6,7 +6,7 @@ import { ArchiveButton } from './archive-button'
 import { ArchiveLinkButton } from './archive-link-button'
 import { ArchiveSheet } from './archive-sheet'
 import styles from './dashboard-voyager-header.module.css'
-import { useInitiationUpdates, useInitiationPayment } from './initiation-updates-provider'
+import { useInitiationUpdates } from './initiation-updates-provider'
 import { initiationEntryUpdate, initiationUpdateHref } from '@/lib/initiation-updates'
 import { EXPLORE_VOTES_HREF } from '@/lib/worlds-navigation'
 export interface DashboardVoyager { role: string; name: string; avatarUrl: string | null; awaitingYou: number | null; deviceDays: number }
@@ -14,7 +14,6 @@ export interface DashboardVoyager { role: string; name: string; avatarUrl: strin
 export function DashboardVoyagerHeader({ voyager }: { voyager: DashboardVoyager }) {
   const [deviceOpen, setDeviceOpen] = useState(false)
   const updates = useInitiationUpdates()
-  const hasPaid = useInitiationPayment()
   const update = initiationEntryUpdate(updates)
   const isVoyager = voyager.role === 'voyager' || voyager.role === 'architect'
   return <section className={`dashboard-voyager ${styles.header}`} aria-label="Your membership status">
@@ -25,7 +24,7 @@ export function DashboardVoyagerHeader({ voyager }: { voyager: DashboardVoyager 
           <span className={styles.avatar}>{voyager.avatarUrl ? <SmartImage src={voyager.avatarUrl} alt={voyager.name} width={32} height={32} sizes="32px" /> : <span aria-label={voyager.name}>{voyager.name.slice(0,2).toUpperCase()}</span>}</span>
           <span className={styles.name}>{voyager.name}</span>
         </div>
-        <ArchiveLinkButton href={initiationUpdateHref(updates[0])} variant="ghost" className={styles.initiation} data-initiation-source data-attention={update ? 'update' : hasPaid === false ? 'invite' : undefined} aria-label={`${voyager.role}: Voyager Initiation${update ? `. ${update.summary}` : ''}`}>
+        <ArchiveLinkButton href={initiationUpdateHref(updates[0])} variant="ghost" className={styles.initiation} data-initiation-source data-attention={update ? 'update' : !isVoyager ? 'invite' : undefined} aria-label={`${voyager.role}: Voyager Initiation${update ? `. ${update.summary}` : ''}`}>
           <span className={styles.initiationSurface} aria-hidden />
           <span className={styles.initiationCopy}><span>VOYAGER INITIATION</span></span>
           <ArrowRight aria-hidden size={20} strokeWidth={update ? 2.5 : 2} />

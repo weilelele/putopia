@@ -6,10 +6,9 @@ import { useAuth } from '@/lib/auth-context'
 import { getInitiationUpdates } from '@/lib/actions/initiation-updates'
 import { INITIATION_UPDATES_READ_EVENT, validUpdateIds, type InitiationUpdate, type InitiationUpdatesResult } from '@/lib/initiation-updates'
 
-const UpdatesContext = createContext<{ updates: InitiationUpdate[]; hasPaid: boolean | null }>({ updates: [], hasPaid: null })
+const UpdatesContext = createContext<InitiationUpdate[]>([])
 const STORAGE_KEY = 'mc:initiation:read-change'
-export function useInitiationUpdates() { return useContext(UpdatesContext).updates }
-export function useInitiationPayment() { return useContext(UpdatesContext).hasPaid }
+export function useInitiationUpdates() { return useContext(UpdatesContext) }
 
 export function InitiationUpdatesProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
@@ -22,7 +21,6 @@ export function InitiationUpdatesSession({ userId, children, load = getInitiatio
 }) {
   const pathname = usePathname()
   const [updates, setUpdates] = useState<InitiationUpdate[]>([])
-  const [hasPaid, setHasPaid] = useState<boolean | null>(null)
   const confirmed = useRef(new Set<string>())
   useEffect(() => {
     if (!userId) return
@@ -36,10 +34,7 @@ export function InitiationUpdatesSession({ userId, children, load = getInitiatio
       try {
         const result = await load()
         if (!active) return
-        if (result.status !== 'signed_out' && result.userId === userId) {
-          if (result.status === 'ready') setUpdates(result.updates.filter(update => !confirmed.current.has(update.id)))
-          setHasPaid(current => current === true ? true : result.hasPaid ?? null)
-        }
+        if (result.status === 'ready' && result.userId === userId) setUpdates(result.updates.filter(update => !confirmed.current.has(update.id)))
         // An outage preserves the last confirmed unread list; it never marks read.
       } catch { /* The invitation remains usable during a notification outage. */ }
       finally {
@@ -73,7 +68,7 @@ export function InitiationUpdatesSession({ userId, children, load = getInitiatio
       document.removeEventListener('visibilitychange', onReturn)
     }
   }, [userId, pathname, load])
-  return <UpdatesContext.Provider value={{ updates: userId ? updates : [], hasPaid: userId ? hasPaid : null }}>{children}</UpdatesContext.Provider>
+  return <UpdatesContext.Provider value={userId ? updates : []}>{children}</UpdatesContext.Provider>
 }
 
 export function announceInitiationReads(userId: string, acknowledged: string[]) {
