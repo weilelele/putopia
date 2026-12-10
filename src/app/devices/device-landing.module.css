@@ -195,97 +195,6 @@
   background: var(--color-nucleus);
 }
 
-.frequencyScene {
-  position: relative;
-  isolation: isolate;
-  min-height: 14rem;
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-  background: var(--color-void);
-}
-
-.frequencyBackdrop {
-  z-index: -2;
-  object-fit: cover;
-}
-
-.frequencyScene::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: color-mix(in srgb, var(--color-deep) 26%, transparent);
-  content: '';
-}
-
-.frequencySignals {
-  --arc-radius-y: 45%;
-  --arc-center-y: 66%;
-  --scan-duration: 12s;
-
-  position: absolute;
-  inset: 0 var(--s-4);
-  pointer-events: none;
-}
-
-.frequencyArc {
-  position: absolute;
-  inset: calc(var(--arc-center-y) - var(--arc-radius-y)) 0 auto;
-  height: calc(2 * var(--arc-radius-y));
-  border: 1px solid var(--color-star-dim);
-  border-radius: 50%;
-  clip-path: inset(0 0 50%);
-}
-
-.frequencyOrb {
-  position: absolute;
-  inset: 0 auto auto 0;
-  display: grid;
-  place-items: center;
-  width: var(--s-5);
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: 1px solid var(--color-star-dim);
-  border-radius: 50%;
-  background: var(--color-void);
-  color: var(--color-star);
-  font-size: var(--fs-body);
-  line-height: 1;
-  offset-path: ellipse(50% var(--arc-radius-y) at 50% var(--arc-center-y));
-  offset-distance: calc(50% + 50% * var(--signal-phase));
-  offset-rotate: 0deg;
-}
-
-.frequencyOrb[data-known='true'] {
-  width: var(--s-6);
-  border-color: var(--color-star);
-}
-
-.frequencyOrb img {
-  object-fit: cover;
-}
-
-@supports not (offset-path: ellipse(50% 45% at 50% 66%)) {
-  .frequencySignals {
-    display: none;
-  }
-}
-
-@keyframes scan-frequencies {
-  from {
-    offset-distance: 50%;
-    opacity: 0;
-  }
-
-  9%, 91% {
-    opacity: 1;
-  }
-
-  to {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-}
-
 .antennaImages {
   position: relative;
   aspect-ratio: 3 / 2;
@@ -396,15 +305,6 @@
   [data-motion='true'] .bandTrack::after {
     transition: height 180ms ease-out;
   }
-
-  .frequencyOrb {
-    animation: scan-frequencies var(--scan-duration) linear infinite paused;
-    animation-delay: calc(-1 * var(--scan-duration) * var(--signal-phase));
-  }
-
-  .frequencyScene[data-scanning='true'] .frequencyOrb {
-    animation-play-state: running;
-  }
 }
 
 @media (min-width: 768px) {
@@ -461,15 +361,5 @@
   .bandChoice {
     padding-left: var(--s-4);
     font-size: var(--fs-compact);
-  }
-
-  .frequencyOrb {
-    width: 44px;
-    height: 44px;
-  }
-
-  .frequencyOrb[data-known='true'] {
-    width: 52px;
-    height: 52px;
   }
 }
