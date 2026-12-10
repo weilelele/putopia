@@ -114,7 +114,6 @@ export async function submitWorldReport(input: {
   const { error } = await table.insert({ world_id: input.worldId, kind: input.kind, author_id: authorId, posted_by_id: postedById, body, image_urls: imageUrls } as never)
   if (error) return { error: 'Could not save the report. Please try again.' }
   revalidatePath('/worlds')
-  revalidatePath(`/worlds/${input.worldId}`)
   return { error: null }
 }
 
@@ -140,11 +139,10 @@ export async function designateFirstObserver(worldId: string, reportId: string |
   const { error } = await admin.from('worlds').update({ first_observer_report_id: reportId } as never).eq('id', worldId)
   if (error) return { error: 'Could not save. Apply schema_v85 first.' }
   revalidatePath('/worlds')
-  revalidatePath(`/worlds/${worldId}`)
   return { error: null }
 }
 
-/** World ids in the Observe list's order — what swiping on a world page walks through. */
+/** World ids in the Observe list's order for swiping between details. */
 export async function getObserveOrder(): Promise<string[]> {
   const worlds = [...(await getAllWorlds())].reverse()
   const observers = await getFirstObservers(worlds.map((w) => w.id)).catch(() => ({} as Awaited<ReturnType<typeof getFirstObservers>>))

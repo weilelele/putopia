@@ -13,6 +13,10 @@ describe('UI navigation contract', () => {
     expect(routeScrollKey('/intel', 'tab=public')).toBe('/intel?tab=public')
     expect(routeScrollKey('/intel', '?tab=classified')).toBe('/intel?tab=classified')
   })
+  it('keeps the host scroll position when opening a linked observation', () => {
+    expect(routeScrollKey('/worlds', 'section=observe&observation=world-1')).toBe('/worlds?section=observe')
+    expect(routeScrollKey('/console', 'observation=world-1')).toBe('/console')
+  })
   it('keeps the same five primary destinations in order', () => {
     expect(PRIMARY_NAV.map(item => item.href)).toEqual(['/console', '/intel', '/devices', '/worlds', '/voyagers'])
   })

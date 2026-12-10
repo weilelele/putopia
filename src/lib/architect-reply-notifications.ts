@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { sendTrackedEmail } from '@/lib/tracked-email'
 import { sendPushToUser } from '@/lib/push/apns'
 import { isRetiredChatSubject } from '@/lib/retired-chat'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 import type { CommentSubjectType } from '@/types/database'
 
 export type ReplyReference = { kind: 'comment' | 'feed'; id: string }
@@ -27,7 +28,7 @@ type ReplyRow = {
 function commentPath(type: CommentSubjectType, id: string): string | null {
   switch (type) {
     case 'intel': return `/intel/${encodeURIComponent(id)}`
-    case 'world': return `/worlds/${encodeURIComponent(id)}`
+    case 'world': return worldObservationHref(id)
     case 'device': return `/devices/${encodeURIComponent(id)}`
     case 'device_batch': return `/devices/batches/${encodeURIComponent(id)}/discussion`
     default: return null

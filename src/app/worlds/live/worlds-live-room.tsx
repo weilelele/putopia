@@ -12,7 +12,8 @@ import { ArchiveSheet } from '@/components/archive-sheet'
 import { WorldsSectionTabs } from '@/components/worlds-section-tabs'
 import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
-import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
+import { ExploreQueueEntry, type ObservationTarget } from './explore-observation'
+import { useOpenObservation } from '@/components/world-observation-provider'
 import { useRouter } from 'next/navigation'
 import { Suspense, use, useEffect, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
@@ -78,7 +79,7 @@ function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, on
   loggedIn: boolean
   myObservations: DreamcatcherJob[]
   now: number
-  onObservation: (target: ObservationTarget) => void
+  onObservation: (target: ObservationTarget, opener: HTMLElement) => void
   onVote: (detail: Detail) => void
 }) {
   const items = use(data)
@@ -88,7 +89,7 @@ function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, on
     if (!own.length) return <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div>
     return own.map(job => (
       <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
-        aria-haspopup="dialog" onClick={() => onObservation({ worldId: job.worldId, title: job.title })}>
+        aria-haspopup="dialog" onClick={event => onObservation({ worldId: job.worldId, title: job.title }, event.currentTarget)}>
         <span className={roomStyles.queueTitle}>{job.title}</span>
         <span className={roomStyles.queueMeta}>{jobStatus(job, items?.find(item => item.worldId === job.worldId), now)}</span>
         <ChevronRight aria-hidden size={14} />
@@ -128,7 +129,6 @@ export function WorldsLiveRoom({
   reportSlug,
   activeWorld,
   voteTaskId,
-  observationId,
   focusExploreVotes = false,
 }: {
   rooms: DreamcatcherRoom[]
@@ -141,10 +141,10 @@ export function WorldsLiveRoom({
   reportSlug?: string
   activeWorld: string | null | undefined
   voteTaskId?: string
-  observationId?: string
   focusExploreVotes?: boolean
 }) {
   const router = useRouter()
+  const openObservation = useOpenObservation()
   const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
   const [entryTab, setEntryTab] = useState<RoomTab | null>(() => {
     if (focusExploreVotes) return 'dispatch'
@@ -158,9 +158,7 @@ export function WorldsLiveRoom({
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
   const [reportReceived, setReportReceived] = useState(false)
-  const [observation, setObservation] = useState<ObservationTarget | null>(() => observationId ? { worldId: observationId } : null)
   const [detail, setDetail] = useState<Detail | null>(() => {
-    if (observationId) return null
     const item = linkedInvestigations?.find(inv => inv.days.some(day => day.task.id === voteTaskId))
     return item ? { investigationId: item.id, taskId: voteTaskId } : null
   })
@@ -260,17 +258,11 @@ export function WorldsLiveRoom({
 
   function closeVote() {
     setDetail(null)
-    if (voteTaskId || observationId) router.replace('/worlds', { scroll: false })
+    if (voteTaskId) router.replace('/worlds', { scroll: false })
   }
 
-  function closeObservation() {
-    setObservation(null)
-    if (observationId || voteTaskId) router.replace('/worlds', { scroll: false })
-  }
-
-  function openObservationVote(investigationId: string, taskId: string) {
-    setObservation(null)
-    setDetail({ investigationId, taskId })
+  function showObservation(target: ObservationTarget, opener: HTMLElement) {
+    openObservation?.(target, opener)
   }
 
   return (
@@ -310,7 +302,7 @@ export function WorldsLiveRoom({
               <span>{selected.status === 'offline' ? 'Reports closed' : 'Queue open'}</span>
               <button className={roomStyles.deviceHelp} aria-label="How this Parallax Array works" aria-haspopup="dialog" onClick={() => setInfoOpen(true)} type="button"><CircleHelp aria-hidden size={16} /></button>
             </div>
-            {activeWorld ? <ArchiveButton variant="primary" aria-haspopup="dialog" onClick={() => setObservation({ worldId: activeWorld })}>View My Observation</ArchiveButton>
+            {activeWorld ? <ArchiveButton variant="primary" aria-haspopup="dialog" onClick={event => showObservation({ worldId: activeWorld }, event.currentTarget)}>View My Observation</ArchiveButton>
               : canUseArray ? <ArchiveButton variant="primary" className={styles.primaryButton} disabled={activeWorld === undefined || selected.status === 'offline'} onClick={() => { setSubmissionKey(crypto.randomUUID()); setSubmitOpen(true) }}>Report My Scene</ArchiveButton>
               : <ArchiveLinkButton href={`/${loggedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(`/worlds?report=${selected.slug}`)}`} variant="primary">{loggedIn ? 'Complete Registration' : 'Log In to Report'}</ArchiveLinkButton>}
           </div>
@@ -323,7 +315,7 @@ export function WorldsLiveRoom({
           <div className={roomStyles.queueHeading}><h2>SEARCH QUEUE{orderedQueue.length ? ` · ${orderedQueue.length}` : ''}</h2>{!orderedQueue.length ? <span>No observations waiting</span> : null}</div>
           <div id="device-queue-items">
             {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map(job => <ExploreQueueEntry key={job.id}
-              job={job} status={job === queueHead && searchStatus ? searchStatus : 'Queuing'} onOpen={setObservation} />)}
+              job={job} status={job === queueHead && searchStatus ? searchStatus : 'Queuing'} onOpen={showObservation} />)}
           </div>
           {orderedQueue.length > 3 && <div className={roomStyles.queueFooter}>
             <button type="button" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => setQueueExpanded(value => !value)}>
@@ -342,7 +334,7 @@ export function WorldsLiveRoom({
           <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
             <Suspense fallback={<p className={styles.emptyRoom} role="status">Loading {activeTab === 'dispatch' ? 'votes' : 'observations'}…</p>}>
               <RoomInvestigations data={investigations} activeTab={activeTab} loggedIn={loggedIn} myObservations={myObservations}
-                now={now} onObservation={setObservation} onVote={setDetail} />
+                now={now} onObservation={showObservation} onVote={setDetail} />
             </Suspense>
           </div>
 
@@ -375,7 +367,6 @@ export function WorldsLiveRoom({
 
       {detail && <ExploreVoteDialog key={detail.taskId ?? detail.investigationId}
         taskId={detail.taskId} title={detail.title} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
-      {observation && <ExploreObservationSheet key={observation.worldId} target={observation} onClose={closeObservation} onOpenVote={openObservationVote} />}
     </main>
   )
 }

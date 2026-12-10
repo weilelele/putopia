@@ -12,6 +12,7 @@ import { AdPixels } from '@/components/ad-pixels'
 import { SiteCalibrationReminder } from '@/components/site-calibration-reminder'
 import { SiteInitiationEntry } from '@/components/site-initiation-entry'
 import { InitiationUpdatesProvider } from '@/components/initiation-updates-provider'
+import { WorldObservationProvider } from '@/components/world-observation-provider'
 
 const courierPrime = localFont({
   src: [
@@ -61,14 +62,16 @@ export default function RootLayout({
         <PwaProvider>
           <AuthProvider>
             <InitiationUpdatesProvider>
-              <Suspense fallback={null}><ScrollRestorer /></Suspense>
-              <div className="app-shell w-full">
-                <Sidebar />
-                {children}
-              </div>
-              <BottomNav />
-              <Suspense fallback={null}><SiteInitiationEntry /></Suspense>
-              <Suspense fallback={null}><SiteCalibrationReminder environment={process.env.VERCEL_ENV ?? 'unknown'} /></Suspense>
+              <WorldObservationProvider>
+                <Suspense fallback={null}><ScrollRestorer /></Suspense>
+                <div className="app-shell w-full">
+                  <Sidebar />
+                  {children}
+                </div>
+                <BottomNav />
+                <Suspense fallback={null}><SiteInitiationEntry /></Suspense>
+                <Suspense fallback={null}><SiteCalibrationReminder environment={process.env.VERCEL_ENV ?? 'unknown'} /></Suspense>
+              </WorldObservationProvider>
             </InitiationUpdatesProvider>
           </AuthProvider>
         </PwaProvider>
