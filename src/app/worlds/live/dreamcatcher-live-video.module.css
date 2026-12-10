@@ -1,3 +1,8 @@
+.player { position: absolute; inset: 0; }
+.player .videoFeed { background: transparent; }
+.videoLayer { position: absolute; inset: 0; }
+.videoLayer[data-playing='false'] { opacity: 0; }
+
 .video {
   /* Playback has separate controls; swipes on the picture belong to the page. */
   pointer-events: none;
@@ -20,18 +25,6 @@
   right: var(--s-2);
   z-index: 3;
   background: var(--color-deep);
-}
-
-.unavailable {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  padding: var(--s-4);
-  color: var(--color-star);
-  background: var(--color-deep);
-  font-size: var(--fs-caption);
 }
 
 .metadata {

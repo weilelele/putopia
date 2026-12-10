@@ -14,15 +14,15 @@ import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { Suspense, use, useEffect, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
-import { isDreamcatcherWorking, type DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
-import { DreamcatcherLiveVideo } from './dreamcatcher-live-video'
+import { isDreamcatcherWorking } from '@/lib/dreamcatcher-live'
+import { DeferredDreamcatcherLiveVideo } from './deferred-dreamcatcher-live-video'
 import { DeviceSearchProgress } from './device-search-progress'
 import { EXPLORE_VOTES_FOCUS } from '@/lib/worlds-navigation'
 import roomStyles from './worlds-room.module.css'
@@ -30,7 +30,17 @@ import playerStyles from './dreamcatcher-live-video.module.css'
 import styles from '../../live-observation-room.module.css'
 
 type RoomTab = 'dispatch' | 'observations'
-type Detail = { investigationId: string; taskId?: string }
+type Detail = { investigationId: string; taskId?: string; title?: string }
+type SearchPreviews = { roundId: string; urls: string[] } | null
+
+function SearchProgressWithPreviews({ data, roundId, ...props }: {
+  data: Promise<SearchPreviews>; roundId?: string; startedAt: string; now: number; worldTitle: string
+}) {
+  const previews = use(data)
+  return <DeviceSearchProgress {...props} previews={previews?.roundId === roundId ? previews?.urls : undefined} />
+}
+
+
 
 const STATUS_LABEL: Record<DreamcatcherStatus, string> = {
   processing: 'Searching for signal',
@@ -57,10 +67,56 @@ function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | un
   return 'Queuing'
 }
 
+function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, onObservation, onVote }: {
+  data: Promise<PublicInvestigation[] | null>
+  activeTab: RoomTab
+  loggedIn: boolean
+  myObservations: DreamcatcherJob[]
+  now: number
+  onObservation: (target: ObservationTarget) => void
+  onVote: (detail: Detail) => void
+}) {
+  const items = use(data)
+  if (activeTab === 'observations') {
+    if (!loggedIn) return <div className={roomStyles.signIn}><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div>
+    const own = myObservations
+    if (!own.length) return <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div>
+    return own.map(job => (
+      <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
+        aria-haspopup="dialog" onClick={() => onObservation({ worldId: job.worldId, title: job.title })}>
+        <span className={roomStyles.queueTitle}>{job.title}</span>
+        <span className={roomStyles.queueMeta}>{jobStatus(job, items?.find(item => item.worldId === job.worldId), now)}</span>
+        <ChevronRight aria-hidden size={14} />
+      </button>
+    ))
+  }
+  if (!items) return <p className={styles.emptyRoom} role="alert">Votes are temporarily unavailable.</p>
+  const publicVotes = items.flatMap(investigation => {
+    const day = investigation.days.at(-1)
+    return investigation.roundBased && day && isPublicExploreVote(day.task, now) ? [{ investigation, day }] : []
+  }).sort((a, b) => Number(!!a.day.task.mySelection) - Number(!!b.day.task.mySelection)
+    || (b.day.revealAt ?? '').localeCompare(a.day.revealAt ?? ''))
+  if (!publicVotes.length) return <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div>
+  return publicVotes.map(({ investigation, day }) => {
+    const options = day.task.assets.filter(asset => asset.asset_role === 'option')
+    const creator = investigation.originalSubmitter
+    return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id}
+      onClick={() => onVote({ investigationId: investigation.id, taskId: day.task.id, title: investigation.title })} aria-haspopup="dialog" type="button">
+      <ExploreSignalMosaic className={styles.dispatchMosaic} images={options.flatMap(asset => {
+        const image = stillImage(asset.media, asset.processed_url, asset.display_url)
+        return image ? [image] : []
+      })} sizes="44px" />
+      <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {day.dayIndex + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day.task.mySelection ? <small>CHOICE RECORDED</small> : null}</span>
+      <ChevronRight aria-hidden size={18} />
+    </ArchiveButton>
+  })
+}
+
 export function WorldsLiveRoom({
   rooms,
   investigations,
-  liveVideoLibrary,
+  linkedInvestigations,
+  searchPreviews,
   liveVideoRoomSlugs,
   loggedIn,
   canUseArray,
@@ -69,11 +125,11 @@ export function WorldsLiveRoom({
   voteTaskId,
   observationId,
   focusExploreVotes = false,
-  signalsAvailable,
 }: {
   rooms: DreamcatcherRoom[]
-  investigations: PublicInvestigation[]
-  liveVideoLibrary: DreamcatcherLiveVideoLibrary | null
+  investigations: Promise<PublicInvestigation[] | null>
+  linkedInvestigations?: PublicInvestigation[]
+  searchPreviews: Promise<SearchPreviews>
   liveVideoRoomSlugs: readonly string[]
   loggedIn: boolean
   canUseArray: boolean
@@ -82,13 +138,12 @@ export function WorldsLiveRoom({
   voteTaskId?: string
   observationId?: string
   focusExploreVotes?: boolean
-  signalsAvailable: boolean
 }) {
   const router = useRouter()
   const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
   const [entryTab, setEntryTab] = useState<RoomTab | null>(() => {
     if (focusExploreVotes) return 'dispatch'
-    const task = voteTaskId && investigations.find(item => item.days.at(-1)?.task.id === voteTaskId)?.days.at(-1)?.task
+    const task = voteTaskId && linkedInvestigations?.find(item => item.days.at(-1)?.task.id === voteTaskId)?.days.at(-1)?.task
     return task && task.initiatorOnly && task.canRespond ? 'observations' : null
   })
   const votesSection = useRef<HTMLElement>(null)
@@ -101,7 +156,7 @@ export function WorldsLiveRoom({
   const [observation, setObservation] = useState<ObservationTarget | null>(() => observationId ? { worldId: observationId } : null)
   const [detail, setDetail] = useState<Detail | null>(() => {
     if (observationId) return null
-    const item = investigations.find(inv => inv.days.some(day => day.task.id === voteTaskId))
+    const item = linkedInvestigations?.find(inv => inv.days.some(day => day.task.id === voteTaskId))
     return item ? { investigationId: item.id, taskId: voteTaskId } : null
   })
   const [dream, setDream] = useState('')
@@ -118,13 +173,7 @@ export function WorldsLiveRoom({
   const searchStatus = queueHead ? 'Searching for signal' : undefined
   const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
-  const roomInvestigations = useMemo(() => investigations.filter(item => item.roundBased), [investigations])
-  const publicVotes = roomInvestigations.flatMap(investigation => {
-    const day = investigation.days.at(-1)
-    return day && isPublicExploreVote(day.task, now) ? [{ investigation, day }] : []
-  }).sort((a, b) => Number(!!a.day.task.mySelection) - Number(!!b.day.task.mySelection)
-    || (b.day.revealAt ?? '').localeCompare(a.day.revealAt ?? ''))
-  const observationSignals = observation && roomInvestigations.find(item => item.worldId === observation.worldId)
+  const myObservations = rooms.flatMap(room => room.myObservations ?? [])
 
   useEffect(() => {
     if (!focusExploreVotes) return
@@ -194,7 +243,7 @@ export function WorldsLiveRoom({
     setStatusMessage('')
   }
 
-  const dispatch = detail ? investigations.find(item => item.id === detail.investigationId) : undefined
+  const dispatch = detail && voteTaskId ? linkedInvestigations?.find(item => item.id === detail.investigationId) : undefined
 
   function closeVote() {
     setDetail(null)
@@ -220,10 +269,10 @@ export function WorldsLiveRoom({
       <div className={styles.workspace}><div className={styles.workspaceMedia}>
       <section className={`${styles.liveFrame} ${playerStyles.frame}`} aria-label={`${selected.city} Parallax Array state video`}>
         <div className={styles.liveImage}>
-          <DreamcatcherLiveVideo key={selected.id}
-            fallbackImage={liveVideoRoomSlugs.includes(selected.slug) ? null : selected.cameraImagePath}
+          <DeferredDreamcatcherLiveVideo key={selected.id}
+            fallbackImage={selected.cameraImagePath}
             label={`${selected.name} operating at ${selected.location}`}
-            library={liveVideoRoomSlugs.includes(selected.slug) ? liveVideoLibrary : null}
+            enabled={liveVideoRoomSlugs.includes(selected.slug)}
             working={working} />
           <div className={playerStyles.metadata}>
             <span className={playerStyles.location}>{selected.location.toUpperCase()}</span>
@@ -238,8 +287,12 @@ export function WorldsLiveRoom({
             <div><div className={styles.eyebrow}>CURRENT DEVICE STATE</div><h2 id="device-status">{searchStatus ?? STATUS_LABEL[selected.status]}</h2></div>
             <strong className={styles.queueCount}>{selected.code}</strong>
           </header>
-          {queueHead?.searchStartedAt && <DeviceSearchProgress key={queueHead.queueOrderId} startedAt={queueHead.searchStartedAt}
-            now={now} previews={queueHead.searchPreviews} worldTitle={queueHead.title} />}
+          {queueHead?.searchStartedAt && <Suspense key={queueHead.queueOrderId} fallback={
+            <DeviceSearchProgress startedAt={queueHead.searchStartedAt} now={now} worldTitle={queueHead.title} />
+          }>
+            <SearchProgressWithPreviews data={searchPreviews} roundId={queueHead.queueOrderId}
+              startedAt={queueHead.searchStartedAt} now={now} worldTitle={queueHead.title} />
+          </Suspense>}
           <div className={roomStyles.deviceActions}>
             <div className={roomStyles.deviceNote}>
               <span>{selected.status === 'offline' ? 'Reports closed' : 'Queue open'}</span>
@@ -273,35 +326,12 @@ export function WorldsLiveRoom({
               onChange={id => setActiveTab(id as RoomTab)} />
           </div>
 
-          {activeTab === 'dispatch' ? <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
-            {publicVotes.map(({ investigation, day }) => {
-              const options = day.task.assets.filter((asset) => asset.asset_role === 'option')
-              const creator = investigation.originalSubmitter
-              return <ArchiveButton variant="secondary" className={styles.dispatchItem} key={investigation.id} onClick={() => setDetail({ investigationId: investigation.id, taskId: day.task.id })} aria-haspopup="dialog" type="button">
-                <ExploreSignalMosaic className={styles.dispatchMosaic} images={options.flatMap(asset => {
-                  const image = stillImage(asset.media, asset.processed_url, asset.display_url)
-                  return image ? [image] : []
-                })} sizes="44px" />
-                <span className={styles.dispatchCopy}><span className={styles.eyebrow}>ROUND {day.dayIndex + 1} · {options.length} SIGNALS</span><strong>{investigation.title}</strong><PublisherIdentity name={creator?.name || 'Unknown submitter'} avatar={creator?.avatar} />{day.task.mySelection ? <small>CHOICE RECORDED</small> : null}</span>
-                <ChevronRight aria-hidden size={18} />
-              </ArchiveButton>
-            })}
-            {!publicVotes.length ? <div className={styles.emptyRoom}>NO SIGNALS AWAITING A COMMUNITY CHOICE</div> : null}
-          </div> : null}
-
-          {activeTab === 'observations' && !loggedIn ? <div className={roomStyles.signIn} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab"><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div> : null}
-
-          {activeTab === 'observations' && loggedIn ? <div className={styles.queueList} role="tabpanel" id="world-room-observations" aria-labelledby="world-room-observations-tab">
-            {rooms.flatMap(room => room.myObservations ?? []).map(job => (
-              <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
-                aria-haspopup="dialog" onClick={() => setObservation({ worldId: job.worldId, title: job.title })}>
-                <span className={roomStyles.queueTitle}>{job.title}</span>
-                <span className={roomStyles.queueMeta}>{jobStatus(job, roomInvestigations.find(item => item.worldId === job.worldId), now)}</span>
-                <ChevronRight aria-hidden size={14} />
-              </button>
-            ))}
-            {!rooms.some(room => room.myObservations?.length) ? <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div> : null}
-          </div> : null}
+          <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
+            <Suspense fallback={<p className={styles.emptyRoom} role="status">Loading {activeTab === 'dispatch' ? 'votes' : 'observations'}…</p>}>
+              <RoomInvestigations data={investigations} activeTab={activeTab} loggedIn={loggedIn} myObservations={myObservations}
+                now={now} onObservation={setObservation} onVote={setDetail} />
+            </Suspense>
+          </div>
 
         </section>
       </div>
@@ -331,9 +361,8 @@ export function WorldsLiveRoom({
       </ArchiveSheet> : null}
 
       {detail && <ExploreVoteDialog key={detail.taskId ?? detail.investigationId}
-        taskId={detail.taskId} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
-      {observation && <ExploreObservationSheet key={observation.worldId} target={observation} investigation={observationSignals || undefined}
-        signalsAvailable={signalsAvailable} onClose={closeObservation} onOpenVote={openObservationVote} />}
+        taskId={detail.taskId} title={detail.title} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
+      {observation && <ExploreObservationSheet key={observation.worldId} target={observation} onClose={closeObservation} onOpenVote={openObservationVote} />}
     </main>
   )
 }

@@ -1,5 +1,5 @@
 import { isDeviceQueueEntry } from './dreamcatcher-queue-policy'
-import { createClient } from '@/lib/supabase/server'
+import { getRequestUser } from '@/lib/request-auth'
 import { parallaxArrayName } from './parallax-brand'
 import { createAdminClient } from '@/lib/supabase/server'
 import { publicDreamcatchers } from '@/lib/dreamcatcher-publication'
@@ -23,7 +23,6 @@ export type DreamcatcherJob = {
   /** Curated position in the shared Explore queue; lower goes first. */
   queueRank?: number | null
   searchStartedAt?: string
-  searchPreviews?: string[]
 }
 
 export type DreamcatcherRoom = {
@@ -45,8 +44,7 @@ export type DreamcatcherRoom = {
 }
 
 export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
-  const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
+  const identity = getRequestUser()
   const observedAt = Date.now()
   const admin = createAdminClient()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,9 +57,22 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   if (!rooms.length) return []
   // The historical rows remain on their source array until their replay reaches the head.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const staged = await (admin as any).from('explore_replay_queue')
+  const stagedQuery = (admin as any).from('explore_replay_queue')
     .select('*,worlds(name,submitted_by)')
     .is('admitted_at', null).order('submitted_at').order('world_id')
+  const roomIds = rooms.map(room => room.id)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Explore tables aren't in the generated types
+  const jobsQuery = (admin.from('dreamcatcher_jobs') as any)
+    .select('id, dreamcatcher_id, world_id, submitted_by, status, queued_at, worlds(name)')
+    .in('dreamcatcher_id', roomIds)
+    .in('status', ['queued', 'processing', 'awaiting_dispatch', 'awaiting_vote', 'returning'])
+    .order('queued_at', { ascending: true })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Explore tables aren't in the generated types
+  const roundsQuery = (admin as any).from('dreamcatcher_rounds')
+    .select('id, job_id, queued_at, requested_at, processing_started_at, status, explore_rules')
+    .in('dreamcatcher_id', roomIds).not('status', 'in', '(settled,cancelled)')
+  const [staged, { data: jobs, error: jobsError }, { data: roundRows, error: roundError }, { data: { user } }] =
+    await Promise.all([stagedQuery, jobsQuery, roundsQuery, identity])
   if (staged.error && !['42P01', 'PGRST205'].includes(staged.error.code)) throw new Error('Explore replay queue is unavailable.')
   type StagedWorld = { world_id: string; submitted_at: string; priority_report?: boolean; queue_rank?: number | null; worlds: { name: string; submitted_by: string } | null }
   const stagedRows = (staged.data ?? []) as StagedWorld[]
@@ -72,28 +83,12 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
     sharedQueue: true, queuedAt: row.submitted_at, priorityReport: row.priority_report, queueRank: row.queue_rank ?? null,
   }))
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: jobs, error: jobsError } = await (admin.from('dreamcatcher_jobs') as any)
-    .select('id, dreamcatcher_id, world_id, submitted_by, status, queued_at, worlds(name)')
-    .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id))
-    .in('status', ['queued', 'processing', 'awaiting_dispatch', 'awaiting_vote', 'returning'])
-    .order('queued_at', { ascending: true })
   if (jobsError) throw new Error('The Parallax Array queue is temporarily unavailable.')
-
-  const { data: roundRows, error: roundError } = await (admin as any).from('dreamcatcher_rounds') // eslint-disable-line @typescript-eslint/no-explicit-any
-    .select('id, job_id, queued_at, requested_at, processing_started_at, status, explore_rules')
-    .in('dreamcatcher_id', rooms.map((room: { id: string }) => room.id)).not('status','in','(settled,cancelled)')
   if (roundError) throw new Error('Parallax Array round status is unavailable.')
   const roundMap = new Map<string, { id: string; queued_at: string | null; requested_at?: string; processing_started_at?: string | null; status: string; explore_rules?: number }>((roundRows ?? []).map((r: {job_id:string}) => [r.job_id,r]))
   const publicQueue = rooms.flatMap(room => mapJobs(room.id)).filter(job => !stagedIds.has(job.worldId) && isDeviceQueueEntry(job))
   const bay = rooms.find(room => room.slug === BAY_AREA_PARALLAX)
   if (!bay) return []
-  const activeRound = publicQueue.find(job => job.sharedQueue && job.searchStartedAt)
-  if (activeRound?.queueOrderId) {
-    const roundId = activeRound.queueOrderId
-    const assets = await getReleasedSearchAssets(roundId, admin).catch(() => [])
-    activeRound.searchPreviews = assets.map((_, slot) => `/api/signals/search-preview/${roundId}/${slot}`)
-  }
   const mappedRooms: DreamcatcherRoom[] = [bay].map((room: Record<string, unknown>) => ({
     id: room.id as string,
     slug: room.slug as string,
@@ -136,4 +131,11 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
         }
       })
   }
+}
+
+export async function getDreamcatcherSearchPreviews(rooms: DreamcatcherRoom[]) {
+  const roundId = rooms[0]?.queue.find(job => job.sharedQueue && job.searchStartedAt)?.queueOrderId
+  if (!roundId) return null
+  const assets = await getReleasedSearchAssets(roundId)
+  return { roundId, urls: assets.map((_, slot) => `/api/signals/search-preview/${roundId}/${slot}`) }
 }
