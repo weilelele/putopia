@@ -1,4 +1,6 @@
 import { Suspense, cache } from 'react'
+import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { getAllWorlds, getDiscovererAvatars, getLatestWorldCovers } from '@/lib/actions/worlds'
 import { SectionTracker } from '@/components/section-tracker'
 import { WorldFeed } from '@/components/world-feed'
@@ -10,6 +12,8 @@ import { ArchiveCard } from '@/components/archive-card'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { stillImage } from '@/lib/dashboard-media'
 import WorldsLivePage from './live/page'
+import { loadExploreShareCard } from '@/lib/explore-share-image'
+import { exploreShareDescription, exploreShareImagePath, exploreVotePath, isShareTaskId } from '@/lib/explore-share-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +66,27 @@ function FeedSkeleton() {
       ))}
     </div>
   )
+}
+
+// ─── Share previews ───────────────────────────────────────────────────────────
+
+/** A shared Explore vote link unfurls as its round's card on Facebook, Instagram DMs and messengers. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ vote?: string | string[] }> }): Promise<Metadata> {
+  const { vote } = await searchParams
+  if (!isShareTaskId(vote)) return {}
+  const card = await loadExploreShareCard(vote).catch(() => null)
+  if (!card) return {}
+  const head = await headers()
+  const host = head.get('x-forwarded-host') ?? head.get('host')
+  const origin = host ? `${head.get('x-forwarded-proto') ?? 'https'}://${host}` : (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://multiverseco.org')
+  const title = `${card.title} · Round ${card.round} — Multiverse Collective`
+  const description = exploreShareDescription(card)
+  const image = { url: `${origin}${exploreShareImagePath(card.taskId, 'og')}`, width: 1200, height: 630, alt: description }
+  return {
+    title, description,
+    openGraph: { type: 'website', siteName: 'Multiverse Collective', title, description, url: `${origin}${exploreVotePath(card.taskId)}`, images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image.url] },
+  }
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────

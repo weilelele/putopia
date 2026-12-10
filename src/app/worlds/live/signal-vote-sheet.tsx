@@ -12,6 +12,7 @@ import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { stillImage } from '@/lib/dashboard-media'
 import { formatTimeLeft, signalVoteReceiptState, type SignalVoteReceipt } from '@/lib/signal-vote'
 import { ExploreSubmitterByline } from './explore-observation'
+import { ExploreShareActions } from './explore-share-actions'
 import styles from './signal-vote-sheet.module.css'
 
 type Day = PublicInvestigation['days'][number]
@@ -106,6 +107,7 @@ export function SignalVoteSheet({
         })}
       </div>
       <p className={styles.meta}>{task.initiatorOnly ? 'Paused · waiting for the author’s vote' : task.mySelection ? 'Vote recorded' : task.closed ? 'Voting closed' : timeLeft ? `Voting open · ${timeLeft}` : 'Voting open'}</p>
+      {!task.initiatorOnly && options.length > 0 && <ExploreShareActions taskId={task.id} title={investigation.title} round={round} />}
     </div>
   </ArchiveSheet>
 }

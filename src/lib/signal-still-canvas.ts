@@ -1,6 +1,6 @@
 export type SignalStillTreatment = 'light' | 'medium' | 'vote' | 'thumbnail' | 'strong'
 const samples = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-const SETTINGS: Record<SignalStillTreatment, { pixels: number; bars: number; shift: number; alpha: number; noise?: number }> = {
+export const SIGNAL_STILL_SETTINGS: Record<SignalStillTreatment, { pixels: number; bars: number; shift: number; alpha: number; noise?: number }> = {
     light: { pixels: 112, bars: 2, shift: 2, alpha: .10 },
     medium: { pixels: 72, bars: 4, shift: 4, alpha: .18 },
     // Vote previews retain grain and four breaks while preserving candidate silhouettes.
@@ -23,7 +23,7 @@ function paintSignalFrame(canvas: HTMLCanvasElement, image: HTMLImageElement | H
     const sourceHeight = image instanceof HTMLVideoElement ? image.videoHeight : image.naturalHeight;
     if (!sourceWidth || !sourceHeight)
         return;
-    const { pixels, bars, shift, alpha } = SETTINGS[treatment];
+    const { pixels, bars, shift, alpha } = SIGNAL_STILL_SETTINGS[treatment];
     const height = Math.max(1, Math.round(pixels / aspectRatio));
     let sample = samples.get(canvas);
     if (!sample) { sample = document.createElement('canvas'); samples.set(canvas, sample); }
@@ -37,7 +37,7 @@ function paintSignalFrame(canvas: HTMLCanvasElement, image: HTMLImageElement | H
     const cropHeight = cropWidth / aspectRatio;
     source.drawImage(image, (sourceWidth - cropWidth) / 2, (sourceHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, pixels, height);
     // Video grain is subtle and changes only with the media clock. Static grain stays fixed.
-    const grain = frame === undefined ? SETTINGS[treatment].noise ?? 0 : 8;
+    const grain = frame === undefined ? SIGNAL_STILL_SETTINGS[treatment].noise ?? 0 : 8;
     if (grain) {
         const pixels = source.getImageData(0, 0, sample.width, sample.height);
         let seed = frame === undefined ? 17 : (17 + Math.imul(frame, 97)) >>> 0;
