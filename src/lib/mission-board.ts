@@ -117,6 +117,18 @@ const additionalMissions: Record<Series, Scenario> = {
 }
 
 const weeklyMedia: Partial<Record<string, MissionImage>> = {
+  'REC-128': {
+    src: '/assets/mission-board/rec-128-console.webp',
+    alt: 'The Console at 122.7 shows a soft iron stairwell signal, with a rail ending near the landing.',
+    width: 1080,
+    height: 810,
+  },
+  'OBS-213': {
+    src: '/assets/mission-board/obs-213-console.webp',
+    alt: 'The Console at 110.6 shows faint shapes and broken reflections on an unresolved water-like surface.',
+    width: 1080,
+    height: 810,
+  },
   'CNT-076': {
     src: '/assets/mission-board/cnt-076-console-film-soft.webp',
     alt: 'The Console’s round screen shows a fuzzy amber light over the dark outline of a bridge.',
