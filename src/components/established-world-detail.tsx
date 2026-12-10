@@ -1,6 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { ReportBlockActions } from '@/components/report-block-actions'
 import { LazyImage } from '@/components/lazy-image'
@@ -68,7 +67,12 @@ function ReportList({ reports, empty, onDesignate, onChanged }: {
   )
 }
 
-export function EstablishedWorldDetail({ world }: { world: World }) {
+export function EstablishedWorldDetail({ world, loginRedirect, onNavigate, onCompositionChange }: {
+  world: World
+  loginRedirect?: string
+  onNavigate?: (worldId: string) => void
+  onCompositionChange?: (kind: 'comment' | 'reply', dirty: boolean, busy: boolean) => void
+}) {
   const name = world.name_en || world.name
   const canReport = useDeviceReporter()
   const [tab, setTab] = useState<Tab>('observed')
@@ -79,7 +83,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
   const [designateBusy, setDesignateBusy] = useState(false)
   const [designateError, setDesignateError] = useState('')
   const { user } = useAuth()
-  const router = useRouter()
+  const content = useRef<HTMLDivElement>(null)
+  const commentInProgress = useRef({ comment: false, reply: false })
   const [order, setOrder] = useState<string[]>([])
   const [observed, setObserved] = useState<WorldReportView[]>([])
   const [anomalous, setAnomalous] = useState<WorldReportView[]>([])
@@ -119,21 +124,23 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
 
   useEffect(() => { void Promise.resolve().then(load).catch(() => setLoaded(true)) }, [load])
 
-  // Swiping left/right walks the Observe list, with no on-screen hint.
+  const canNavigate = !!onNavigate
   useEffect(() => {
+    if (!canNavigate) return
     let live = true
     getObserveOrder().then((ids) => { if (live) setOrder(ids) }).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [canNavigate])
   const at = order.indexOf(world.id)
   const neighbours = { prev: at > 0 ? order[at - 1] : null, next: at >= 0 && at < order.length - 1 ? order[at + 1] : null }
-  useEffect(() => {
-    for (const id of [neighbours.prev, neighbours.next]) if (id) router.prefetch(`/worlds/${encodeURIComponent(id)}`)
-  }, [neighbours.prev, neighbours.next, router])
   useSwipe((direction) => {
     const target = neighbours[direction]
-    if (target) router.push(`/worlds/${encodeURIComponent(target)}`)
-  })
+    if (target && !Object.values(commentInProgress.current).some(Boolean)) onNavigate?.(target)
+  }, canNavigate, content)
+  const reportComposition = useCallback((kind: 'comment' | 'reply', dirty: boolean, busy: boolean) => {
+    commentInProgress.current[kind] = dirty || busy
+    onCompositionChange?.(kind, dirty, busy)
+  }, [onCompositionChange])
 
   useEffect(() => {
     let live = true
@@ -157,7 +164,7 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
   }, [world.id])
 
   return (
-    <>
+    <div ref={content}>
       {/* The first discoverer's photo leads the page, full width. */}
       <div className="world-detail__hero">
         {heroImage
@@ -167,9 +174,6 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
 
       <header className="world-detail__title">
         <span className="world-row__id">{world.id}</span>
-        <div className="world-detail__heading">
-          <h1>{name}</h1>
-        </div>
         <span className="world-tags">{tags.map((t) => <span key={t} className="world-tag">{t}</span>)}</span>
       </header>
 
@@ -202,7 +206,8 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
         )}
         {tab === 'observed' && <ReportList reports={observed} empty={loaded ? 'NO OBSERVATIONS REPORTED YET' : 'LOADING…'} onDesignate={canDesignate ? setDesignating : undefined} onChanged={() => void load()} />}
         {tab === 'anomalies' && <ReportList reports={anomalous} empty={loaded ? 'NO ANOMALIES REPORTED YET' : 'LOADING…'} onChanged={() => void load()} />}
-        {tab === 'discussion' && <CommentThread subjectType="world" subjectId={world.id} subjectTitle={name} posthogEvent="world_comment_sent" allowImages />}
+        {tab === 'discussion' && <CommentThread subjectType="world" subjectId={world.id} subjectTitle={name}
+          posthogEvent="world_comment_sent" allowImages loginRedirect={loginRedirect} onCompositionChange={reportComposition} />}
       </div>
 
       {infoOpen && (
@@ -238,6 +243,6 @@ export function EstablishedWorldDetail({ world }: { world: World }) {
           onClose={() => setReportKind(null)}
           onSubmitted={() => { setTab(reportKind === 'observation' ? 'observed' : 'anomalies'); void load() }} />
       )}
-    </>
+    </div>
   )
 }

@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { recoverDreamcatcherWithWorldLab, retryDreamcatcherGeneration } from '@/lib/actions/dreamcatcher-admin'
 import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
+import { WorldObservationLink } from '@/components/world-observation-link'
 import { ArchiveCard } from '@/components/archive-card'
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ export default async function DreamcatcherRoundsAdminPage() {
     {worldlabEnabled && !recoveryEnabled && <p>WorldLab generation is unavailable in this environment.</p>}
     {recoveryEnabled && <p>Before moving a failed Cosmo round to WorldLab, check its existing request. Moving it starts a new generation.</p>}
     {rows.map(row => <ArchiveCard key={row.id} className="archive-inline-panel">
-      <ArchiveLinkButton href={`/worlds/${encodeURIComponent(row.dreamcatcher_rounds.world_id)}`} variant="ghost">{row.dreamcatcher_rounds.world_id} · ROUND {row.dreamcatcher_rounds.round_number}</ArchiveLinkButton>
+      <WorldObservationLink worldId={row.dreamcatcher_rounds.world_id} className="archive-button archive-button--ghost archive-button--default">{row.dreamcatcher_rounds.world_id} · ROUND {row.dreamcatcher_rounds.round_number}</WorldObservationLink>
       <p>Device: {row.dreamcatcher_rounds.status} · Generation: {row.status} · Attempt {row.attempt}</p>
       {row.last_error && <p>{row.last_error}</p>}
       {row.status === 'failed' && row.attempt < 9 && <form action={retryDreamcatcherGeneration}><input type="hidden" name="requestId" value={row.id} /><ArchiveButton type="submit">RECHECK GENERATION</ArchiveButton></form>}

@@ -188,7 +188,7 @@ export async function rescanWorld(worldId: string, patch?: { description?: strin
   const { error } = await admin.from('worlds').update(update).eq('id', worldId)
   if (error) return { ok: false, error: error.message }
 
-  revalidatePath(`/worlds/${worldId}`)
+  revalidatePath('/worlds')
   return { ok: true }
 }
 
@@ -379,40 +379,30 @@ export async function graduateWorld(worldId: string): Promise<{ ok: boolean; err
     if (posterError) return { ok: false, error: posterError.message }
   }
   revalidatePath('/worlds')
-  revalidatePath(`/worlds/${worldId}`)
   return { ok: true }
 }
 
-export async function getWorldById(id: string) {
-  const admin = createAdminClient()
-  const { data } = await admin
-    .from('worlds')
-    .select('*')
-    .eq('id', id)
-    .single()
-
-  return data
-}
-
 /** Public report fields for the Explore disclosure and its observation dialog. */
-export async function getExploreObservationReport(worldId: string) {
+export async function getExploreObservationReport(worldId: string, includeWorld = false) {
+  if (!worldId || worldId.length > 160) return null
   const admin = createAdminClient()
   const { data, error } = await admin.from('worlds')
-    .select('name,description,is_test,submitted_by').eq('id', worldId).maybeSingle()
+    .select('id, name, name_en, description, discoverer_id, discoverer_name, discovery_date, gradient_from, gradient_to, image_path, is_verified, lifecycle_state, vote_scope, submitted_by, submitted_at, scan_until, scan_resolved_at, dreamcatcher_id, is_test, first_observer_report_id, created_at')
+    .eq('id', worldId).maybeSingle()
   if (error) throw new Error('The original observation could not be loaded.')
-  if (!data || data.is_test) return null
+  if (!data || (data.is_test && (!includeWorld || (await getRegisteredParallaxViewer())?.role !== 'architect'))) return null
   let submitterId = data.submitted_by
-  if (!submitterId) {
+  if (!submitterId && (!includeWorld || data.lifecycle_state !== 'stable')) {
     // Historical worlds may have a published round predating the submission link.
     const legacy = await (admin as SupabaseClient).from('dreamcatcher_rounds').select('initiator_id')
       .eq('world_id', worldId).not('opened_at', 'is', null).not('task_id', 'is', null)
       .order('opened_at').order('id').limit(1).maybeSingle<{ initiator_id: string }>()
     if (legacy.error) throw new Error('The original observation could not be loaded.')
-    if (!legacy.data) return null
-    submitterId = legacy.data.initiator_id
+    if (!legacy.data && !includeWorld) return null
+    submitterId = legacy.data?.initiator_id ?? null
   }
-  const submitter = await readExploreSubmitters([submitterId]).then(profiles => profiles.get(submitterId) ?? null).catch(() => null)
-  return { title: data.name, text: data.description, submitter }
+  const submitter = submitterId ? await readExploreSubmitters([submitterId]).then(profiles => profiles.get(submitterId) ?? null).catch(() => null) : null
+  return { title: data.name_en || data.name, text: data.description, submitter, world: includeWorld ? data : undefined }
 }
 
 export async function createWorld(world: WorldInsert) {

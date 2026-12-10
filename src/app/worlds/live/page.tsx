@@ -27,9 +27,8 @@ export default async function WorldsLivePage({ searchParams }: {
 
   const params = await searchParams
   const voteTaskId = typeof params.vote === 'string' ? params.vote : undefined
-  const requestedObservation = typeof params.observation === 'string' ? params.observation : undefined
   // Old deep links can refer to archived rounds or legacy tasks.
-  const linkedFeed = voteTaskId || requestedObservation ? getInvestigationFeed(true).catch(() => null) : null
+  const linkedFeed = voteTaskId ? getInvestigationFeed(true).catch(() => null) : null
   const investigations = Promise.all([viewerPromise, roomsPromise]).then(([viewer, rooms]) =>
     rooms.length ? getRoundInvestigations(viewer, undefined, false,
       new Set(rooms.flatMap(room => (room.myObservations ?? []).map(job => job.worldId)))) : []).catch(() => null)
@@ -38,14 +37,10 @@ export default async function WorldsLivePage({ searchParams }: {
   const reportSlug = viewer && activeWorld === null
     ? rooms.find(room => typeof params.report === 'string' && room.status !== 'offline')?.slug
     : undefined
-  const observationId = !reportSlug && !voteTaskId && requestedObservation && (
-    requestedObservation === activeWorld || rooms.some(room => [...room.queue, ...(room.myObservations ?? [])].some(job => job.worldId === requestedObservation))
-    || linked?.investigations.some(item => item.roundBased && item.worldId === requestedObservation)
-  ) ? requestedObservation : undefined
-  const focusExploreVotes = params.focus === EXPLORE_VOTES_FOCUS && !reportSlug && !voteTaskId && !observationId
+  const focusExploreVotes = params.focus === EXPLORE_VOTES_FOCUS && !reportSlug && !voteTaskId && !params.observation
   return (
     <WorldsLiveRoom
-      key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${observationId ?? ''}:${focusExploreVotes}`}
+      key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${focusExploreVotes}`}
       reportSlug={reportSlug}
       investigations={investigations}
       linkedInvestigations={linked?.investigations}
@@ -56,7 +51,6 @@ export default async function WorldsLivePage({ searchParams }: {
       activeWorld={activeWorld}
       rooms={rooms}
       voteTaskId={voteTaskId}
-      observationId={observationId}
       focusExploreVotes={focusExploreVotes}
     />
   )

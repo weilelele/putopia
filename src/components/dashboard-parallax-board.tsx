@@ -1,16 +1,17 @@
 'use client'
 
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import dynamic from 'next/dynamic'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ArchiveButton } from './archive-button'
 import { ArchiveLinkButton } from './archive-link-button'
 import SmartImage from './smart-image'
+import { WorldObservationLink } from './world-observation-link'
+import { useOpenObservation } from './world-observation-provider'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 import type { readDashboardParallax } from '@/lib/dashboard-parallax'
 import styles from './dashboard-parallax-board.module.css'
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof readDashboardParallax>>>
-const ExploreObservationSheet = dynamic(() => import('@/app/worlds/live/explore-observation').then(module => module.ExploreObservationSheet))
 const FRAME_RESOLUTION = 24
 
 function sampleFrame(canvas: Element | null, image: HTMLImageElement) {
@@ -30,27 +31,17 @@ function sampleCachedFrame(canvas: HTMLCanvasElement | null) {
   if (image instanceof HTMLImageElement && image.complete) sampleFrame(canvas, image)
 }
 
-export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Report My Scene', observationId }: { snapshot: Snapshot; reportHref?: string; reportLabel?: string; observationId?: string }) {
+export function DashboardParallaxBoard({ snapshot, reportHref, activeWorld, observationId }: { snapshot: Snapshot; reportHref?: string; activeWorld?: string; observationId?: string }) {
   const { current, next, status, frames, processing, waiting } = snapshot
   const statusRecord = status === 'offline' || status === 'paused' ? undefined : current
   const [showNext, setShowNext] = useState(() => !!next && next.worldId === observationId)
-  const [observation, setObservation] = useState(() => observationId ? [statusRecord, next].find(record => record?.worldId === observationId) : undefined)
-  const observationTrigger = useRef<HTMLButtonElement>(null)
+  const openObservation = useOpenObservation()
   const isNext = !!next && showNext
   const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : snapshot.awaitingWorldLab ? 'Awaiting WorldLab' : current ? 'Now observing' : 'Array ready'
   const label = isNext ? 'Up next' : statusLabel
   const record = isNext ? next : statusRecord
   const incoming = frames.slice(4).reverse()
   const images = [...incoming, ...frames.slice(0, 4)]
-
-  function closeObservation() {
-    setObservation(undefined)
-    requestAnimationFrame(() => observationTrigger.current?.focus({ preventScroll: true }))
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has('observation')) return
-    url.searchParams.delete('observation')
-    window.history.replaceState(null, '', url)
-  }
 
   return <section className={styles.board} aria-labelledby="dashboard-array-title">
     <h2 id="dashboard-array-title">Parallax Array</h2>
@@ -71,7 +62,7 @@ export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Re
     </div>
     <div className={styles.pager}>
       <div className={styles.record} aria-live="polite" aria-atomic="true">
-        {record ? <ArchiveButton ref={observationTrigger} variant="ghost" className={styles.sceneTrigger} aria-haspopup="dialog" onClick={() => setObservation(record)}>
+        {record ? <ArchiveButton variant="ghost" className={styles.sceneTrigger} aria-haspopup="dialog" onClick={event => openObservation?.(record, event.currentTarget)}>
           <span className={styles.recordCopy}><span className={styles.status}>{label}</span><span className={styles.scene}>{record.title}</span></span>
           <ChevronRight className={styles.detailArrow} size={16} aria-hidden />
         </ArchiveButton> : <p className={styles.status}>{label}</p>}
@@ -83,10 +74,9 @@ export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Re
       </div>}
     </div>
     <div className={styles.actions}>
-      {reportHref && <ArchiveLinkButton href={reportHref} variant="primary">{reportLabel}</ArchiveLinkButton>}
+      {activeWorld ? <WorldObservationLink worldId={activeWorld} href={worldObservationHref(activeWorld, '/console')} className="archive-button archive-button--primary archive-button--default">View My Observation</WorldObservationLink>
+        : reportHref && <ArchiveLinkButton href={reportHref} variant="primary">Report My Scene</ArchiveLinkButton>}
       <ArchiveLinkButton className={styles.explore} href="/worlds" variant="ghost">Explore Worlds <ArrowRight size={14} aria-hidden /></ArchiveLinkButton>
     </div>
-    {observation && <ExploreObservationSheet key={observation.worldId} target={observation}
-      loginRedirect={`/console?observation=${encodeURIComponent(observation.worldId)}`} onClose={closeObservation} />}
   </section>
 }

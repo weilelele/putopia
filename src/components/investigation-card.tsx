@@ -7,6 +7,7 @@ import { ArchiveButton } from '@/components/archive-button'
 import { ArchiveCard } from '@/components/archive-card'
 import { LazyImage } from '@/components/lazy-image'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
+import { WorldObservationLink } from '@/components/world-observation-link'
 import { stillImage } from '@/lib/dashboard-media'
 import { submitSignalResponse } from '@/lib/actions/signal-tasks'
 import type {
@@ -42,12 +43,12 @@ export function InvestigationCard({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: showTitle ? 'space-between' : 'flex-end', marginBottom: 16 }}>
         {showTitle && (
           investigation.worldId ? (
-            <a
-              href={`/worlds/${encodeURIComponent(investigation.worldId)}`}
+            <WorldObservationLink
+              worldId={investigation.worldId}
               style={{ margin: 0, fontSize: 15, fontWeight: 700, letterSpacing: '0.15em', color: '#F5F5F5', textTransform: 'uppercase', textDecoration: 'none' }}
             >
               {investigation.title} <span style={{ color: '#C84406', fontSize: 12 }}>→</span>
-            </a>
+            </WorldObservationLink>
           ) : (
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, letterSpacing: '0.15em', color: '#F5F5F5', textTransform: 'uppercase' }}>
               {investigation.title}

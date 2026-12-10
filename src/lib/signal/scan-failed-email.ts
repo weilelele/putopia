@@ -8,6 +8,7 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { sendEmail } from '@/lib/email'
 import { sendPushToUser } from '@/lib/push/apns'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 import { resolveUserEmail } from './world-confirmed-email'
 import { SCAN_NOTIFICATIONS_ENABLED } from './scan-notification-policy'
 
@@ -38,7 +39,7 @@ function buildHtml(worldId: string, worldName: string): string {
   <p style="margin:0 0 18px 0;font-size:12px;line-height:1.9;color:#8A9AB5;">We swept the multiverse for the signals of <span style="color:#FF6B35;">${safeName}</span>, but the trace was too faint to lock onto.</p>
   <p style="margin:0 0 26px 0;font-size:12px;line-height:1.9;color:#C7D2E6;">The notes you filed were limited, so we couldn&rsquo;t aim the instruments precisely. Tell us more about the world you foresaw &mdash; the smallest detail can be the difference &mdash; and we&rsquo;ll run the scan again.</p>
   <table cellpadding="0" cellspacing="0" border="0"><tr><td style="background-color:#FF6B35;">
-    <a href="${SITE}/worlds/${worldId}" style="display:inline-block;padding:14px 32px;font-size:11px;font-weight:700;letter-spacing:0.2em;color:#0A0E27;text-decoration:none;text-transform:uppercase;">[ ADD MORE &amp; RE-SCAN ]</a>
+    <a href="${SITE}${worldObservationHref(worldId)}" style="display:inline-block;padding:14px 32px;font-size:11px;font-weight:700;letter-spacing:0.2em;color:#0A0E27;text-decoration:none;text-transform:uppercase;">[ ADD MORE &amp; RE-SCAN ]</a>
   </td></tr></table>
 </td></tr>
 <tr><td style="padding-top:24px;"><p style="margin:0;font-size:9px;color:#2A3A5A;text-align:center;line-height:1.8;letter-spacing:0.05em;">EXPLORING PARALLEL WORLDS, TOGETHER<br/><a href="${SITE}" style="color:#4A5570;text-decoration:none;">multiverseco.org</a></p></td></tr>
@@ -66,7 +67,7 @@ export async function sendScanFailedEmail(worldId: string): Promise<void> {
     eventType: 'world_scan_failed',
     title: 'THE SCAN CAME BACK EMPTY',
     body: `${worldName} needs more field notes before the next scan.`,
-    route: `/worlds/${worldId}`,
+    route: worldObservationHref(worldId),
     collapseId: `world-scan-${worldId}`,
   })
   if (push.delivered > 0) return

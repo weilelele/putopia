@@ -15,7 +15,7 @@ import { sendEmail } from '@/lib/email'
 import { sendPushToUser } from '@/lib/push/apns'
 import { resolveUserEmail } from '@/lib/signal/world-confirmed-email'
 import { buildSchedule, DEFAULT_GAP_HOURS } from '@/lib/signal/reveal'
-import { EXPLORE_VOTES_HREF } from '@/lib/worlds-navigation'
+import { EXPLORE_VOTES_HREF, worldObservationHref } from '@/lib/worlds-navigation'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any
@@ -129,7 +129,7 @@ export async function runSignalRecall(opts?: { skipUserIds?: Set<string> }): Pro
         recipientIds = [...participants]
       }
 
-      const route = worldId ? `/worlds/${encodeURIComponent(worldId)}` : EXPLORE_VOTES_HREF
+      const route = worldId ? worldObservationHref(worldId) : EXPLORE_VOTES_HREF
       const url = `${SITE_URL}${route}`
 
       for (const userId of recipientIds) {

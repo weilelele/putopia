@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { WorldObservationLink } from '@/components/world-observation-link'
 import type { CSSProperties, ReactNode } from 'react'
 import { LazyImage } from '@/components/lazy-image'
 import SmartImage from '@/components/smart-image'
@@ -61,8 +61,8 @@ export function WorldPoster({
   const bg = cover ?? world.image_path ?? null
 
   return (
-    <Link
-      href={`/worlds/${encodeURIComponent(world.id)}`}
+    <WorldObservationLink
+      worldId={world.id}
       className="world-poster"
       style={{
         display: 'block', textDecoration: 'none', position: 'relative',
@@ -119,6 +119,6 @@ export function WorldPoster({
           )}
         </div>
       </div>
-    </Link>
+    </WorldObservationLink>
   )
 }

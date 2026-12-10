@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { MemberProfileContent } from '@/components/member-profile-content'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
+import { WorldObservationLink } from '@/components/world-observation-link'
 import { MessageSquare, Radio } from 'lucide-react'
 import Link from 'next/link'
 import { WorldPoster } from '@/components/world-poster'
@@ -329,9 +330,9 @@ function ContentCard({ item, onMember, onLocked }: { item: FeedItem; onMember?: 
   }
 
   return (
-    <Link href={item.href} style={cardStyle}>
+    <WorldObservationLink href={item.href} style={cardStyle}>
       {inner}
-    </Link>
+    </WorldObservationLink>
   )
 }
 

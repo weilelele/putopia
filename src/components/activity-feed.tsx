@@ -4,7 +4,7 @@ import { MemberProfileContent } from './member-profile-content'
 import { ArchiveLinkButton } from './archive-link-button'
 import { ArchiveButton } from '@/components/archive-button'
 import { useState } from 'react'
-import Link from 'next/link'
+import { WorldObservationLink } from './world-observation-link'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import type { ActivityEvent } from '@/lib/actions/activity-events'
 import { getVoyagerById } from '@/lib/actions/profile'
@@ -197,14 +197,14 @@ function FeedRow({ event, onProfileOpen }: { event: ActivityEvent; onProfileOpen
   }
 
   return (
-    <Link
+    <WorldObservationLink
       href={event.target_href ?? '#'}
       style={rowStyle}
       onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.025)')}
       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
     >
       {inner}
-    </Link>
+    </WorldObservationLink>
   )
 }
 

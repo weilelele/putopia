@@ -35,7 +35,7 @@ describe('only notify the original submitter when a round is published', () => {
     const copy = buildDreamcatcherEmail({ ...notice, siteUrl: 'https://example.com' })
     expect(copy.html).toContain('&lt;Dream&gt;')
     expect(copy.html).not.toContain('<Dream>')
-    expect(copy.text).toContain('https://example.com/worlds/world')
+    expect(copy.text).toContain('https://example.com/worlds?observation=world')
     expect(copy.html.match(/<img /g)).toHaveLength(2)
     expect(copy.html).toContain('/assets/vi-icon.png')
     expect(copy.html).toContain('/assets/vi-wordmark.png')
