@@ -4,6 +4,20 @@ export const PARALLAX_FINAL_ROUND = 3
 
 /** A viewer with a completed registration. */
 export type RoundViewer = { id: string; role: string } | null
+/** Conservative shortlist before loading assets, profiles and every vote.
+ * Assume zero responses: an expired owner fallback may still need a full read
+ * to prove it closed. Never discard a publicly open round or its history. */
+export function candidateRoundWorldIds(rounds: {
+  world_id: string; status: RoundStatus; opened_at: string | null
+  closes_at: string | null; initiator_id: string
+}[], viewer: RoundViewer, now: number): Set<string> {
+  return new Set(rounds.filter(round => {
+    const access = roundVoteAccess({ status: round.status, openedAt: round.opened_at,
+      closesAt: round.closes_at, initiatorId: round.initiator_id,
+      participantCount: 0, discovererId: null, voteScope: 'all', viewer, now })
+    return access.publicOpen || access.canVote
+  }).map(round => round.world_id))
+}
 export function roundVoteAccess(input: {
   status: RoundStatus; openedAt: string | null; closesAt: string | null; participantCount: number
   initiatorId: string; discovererId: string | null; voteScope: string; viewer: RoundViewer; now: number
