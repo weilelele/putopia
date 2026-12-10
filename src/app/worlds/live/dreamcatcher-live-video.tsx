@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { memo, useEffect, useRef, useState } from 'react'
 import { ArchiveButton } from '@/components/archive-button'
 import { SurveillanceVideo } from '@/components/surveillance-video'
@@ -19,13 +18,12 @@ import playerStyles from './dreamcatcher-live-video.module.css'
 type Props = {
   library: DreamcatcherLiveVideoLibrary | null
   working: boolean
-  fallbackImage: string | null
   label: string
 }
 
 /** The room clock ticks independently; it must not restart the current clip. */
 export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
-  library, working, fallbackImage, label,
+  library, working, label,
 }: Props) {
   const [cursor, setCursor] = useState<DreamcatcherPlaybackCursor>({
     phase: working ? 'working' : 'resting', index: 0, sequence: 0,
@@ -43,20 +41,8 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
   const { phase } = synced
   const pool = library?.[phase] ?? []
   const asset = pool.length ? pool[synced.index % pool.length] : null
-  const poster = asset?.posterUrl ?? library?.resting[0]?.posterUrl ?? fallbackImage
   const steady = phase === 'resting' || phase === 'working'
   const poolSignature = pool.map((item) => item.assetId).join(':')
-  const nextUrl = steady && pool.length > 1 ? pool[(synced.index + 1) % pool.length].url : null
-
-  useEffect(() => {
-    if (!nextUrl) return
-    const preload = document.createElement('video')
-    preload.muted = true
-    preload.preload = 'metadata'
-    preload.src = nextUrl
-    preload.load()
-    return () => { preload.removeAttribute('src'); preload.load() }
-  }, [nextUrl])
 
   useEffect(() => {
     if (!steady || pool.length < 2) return
@@ -78,20 +64,15 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
   }, [phase, steady, pool.length, poolSignature])
 
   return (
-    <div className={styles.signalFeed} data-asset-id={asset?.assetId}
+    <div className={`${styles.signalFeed} ${playerStyles.videoFeed}`} data-asset-id={asset?.assetId}
       data-reconnecting={reconnectingPhase === phase ? 'true' : 'false'}
       data-signal-filter="analog-interference" data-signal-phase={phase}>
       {asset ? (
-        <StateClip key={`${phase}:${asset.assetId}:${synced.sequence}`} url={asset.url} poster={poster}
+        <StateClip key={`${phase}:${asset.assetId}:${synced.sequence}`} url={asset.url}
           label={label} loop={steady}
           onEnded={() => setCursor((current) => advanceDreamcatcherPlayback(current, working, library))} />
-      ) : (
-        <>
-          {poster && <Image alt={label} fill unoptimized loading="eager" sizes="(max-width: 640px) 100vw, 1200px" src={poster} />}
-          <span className={playerStyles.unavailable} role="status">SIGNAL UNAVAILABLE</span>
-        </>
-      )}
-      {(asset || poster) && <span className={playerStyles.interference} aria-hidden />}
+      ) : <span className={playerStyles.liveBadge} role="status">SIGNAL UNAVAILABLE</span>}
+      {asset && <span className={playerStyles.interference} aria-hidden />}
       <span aria-live="polite" className={styles.signalNotice}>
         {reconnectingPhase === phase ? 'SIGNAL REACQUIRING' : null}
       </span>
@@ -99,8 +80,8 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
   )
 })
 
-function StateClip({ url, label, loop, poster, onEnded }: {
-  url: string; label: string; loop: boolean; poster: string | null; onEnded: () => void
+function StateClip({ url, label, loop, onEnded }: {
+  url: string; label: string; loop: boolean; onEnded: () => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
@@ -130,20 +111,19 @@ function StateClip({ url, label, loop, poster, onEnded }: {
   return (
     <>
       {failed ? (
-        <>
-          {poster && <Image alt={label} fill unoptimized sizes="(max-width: 640px) 100vw, 1200px" src={poster} />}
-          <span className={playerStyles.unavailable} role="status">VIDEO COULD NOT LOAD</span>
-        </>
+        <span className={playerStyles.liveBadge} role="status">VIDEO COULD NOT LOAD</span>
       ) : (
-        <SurveillanceVideo key={attempt} preset="worlds-b" mediaRef={videoRef} label={label} className={`${styles.liveVideo} ${playerStyles.video}`}
-          loop={loop} poster={poster ?? undefined} src={url}
-          onEnded={loop ? undefined : onEnded} onError={() => setFailed(true)}
-          onPlaying={() => { setBlocked(false); setPlaying(true) }} />
+        <div className={playerStyles.videoLayer} data-playing={playing && !blocked}>
+          <SurveillanceVideo key={attempt} preset="worlds-b" mediaRef={videoRef} label={label} className={`${styles.liveVideo} ${playerStyles.video}`}
+            loop={loop} src={url}
+            onEnded={loop ? undefined : onEnded} onError={() => setFailed(true)}
+            onPlaying={() => { setBlocked(false); setPlaying(true) }} />
+        </div>
       )}
       {playing && !failed && !blocked ? <span className={playerStyles.liveBadge}><span aria-hidden className={playerStyles.liveDot} />LIVE</span> : null}
       {failed || blocked ? <div className={playerStyles.controls}>
         <ArchiveButton variant="secondary" onClick={failed
-          ? () => { setFailed(false); setAttempt((value) => value + 1) }
+          ? () => { setPlaying(false); setFailed(false); setAttempt((value) => value + 1) }
           : resume}>RETRY VIDEO</ArchiveButton>
       </div> : null}
     </>

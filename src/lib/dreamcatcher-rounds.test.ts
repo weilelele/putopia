@@ -18,7 +18,7 @@ const records = {
   signal_responses: [] as {task_id:string;user_id:string;selected_asset_id:string}[],
   explore_replay_queue: [] as {world_id:string}[],
 }
-function mockClient(responses: typeof records.signal_responses = [], staged: typeof records.explore_replay_queue = [], deletions: typeof records.account_deletions = [], legacy = false) {
+function mockClient(responses: typeof records.signal_responses = [], staged: typeof records.explore_replay_queue = [], deletions: typeof records.account_deletions = [], legacy = false, overrides: Partial<Record<keyof typeof records, unknown[]>> = {}) {
   const calls: string[] = []
   state.client = createClient('https://database.invalid', 'test-only', {
     auth: { persistSession:false,autoRefreshToken:false },
@@ -34,6 +34,7 @@ function mockClient(responses: typeof records.signal_responses = [], staged: typ
         const oldest = { ...records.dreamcatcher_rounds[0], opened_at: '2019-01-01T00:00:00Z' }
         rows = [oldest, { ...oldest, id:'replayed', initiator_id:'changed-owner', opened_at:opened, explore_cycle:2 }]
       }
+      rows = (overrides[table] ?? rows) as typeof rows
       const offset=Number(url.searchParams.get('offset')??0)
       const limit=Number(url.searchParams.get('limit')??500)
       return new Response(JSON.stringify(rows.slice(offset,offset+limit)),{status:200,headers:{'content-type':'application/json'}})
@@ -43,6 +44,36 @@ function mockClient(responses: typeof records.signal_responses = [], staged: typ
 }
 beforeEach(()=>mockClient())
 describe('public round feed boundaries',()=>{
+  it('keeps earlier published days when a world still has an open round', async () => {
+    mockClient([], [], [], false, {
+      dreamcatcher_rounds: [
+        { ...records.dreamcatcher_rounds[0], id: 'past', task_id: 'past-task', round_number: 1, status: 'settled' },
+        { ...records.dreamcatcher_rounds[0], closes_at: new Date(Date.now() + 60_000).toISOString() },
+      ],
+      signal_tasks: [records.signal_tasks[0], { ...records.signal_tasks[0], id: 'past-task' }],
+    })
+    const rows = await getRoundInvestigations({ id: 'reader', role: 'applicant' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0].days.map(day => day.task.id)).toEqual(['past-task', 'task'])
+    expect(rows[0].days[0].task.closed).toBe(true)
+    expect(rows[0].days[1].task.closed).toBe(false)
+    expect(rows[0].days[1].task.canRespond).toBe(false)
+    const overview = await getRoundInvestigations({ id: 'reader', role: 'applicant' }, undefined, false, new Set())
+    expect(overview[0].days.map(day => day.task.id)).toEqual(['task'])
+  })
+  it('does not load archived assets or votes when no round can be visible', async () => {
+    const calls = mockClient()
+    expect(await getRoundInvestigations({ id: 'reader', role: 'applicant' })).toEqual([])
+    expect(calls).toEqual(['dreamcatcher_rounds', 'explore_replay_queue'])
+  })
+  it('keeps a closed ballot status for an ongoing observation in Mine', async () => {
+    mockClient([recordedResponse])
+    const viewer = { id: 'owner', role: 'applicant' }
+    const overview = await getRoundInvestigations(viewer, undefined, false, new Set(['world']))
+    expect(overview[0].days[0].task.closed).toBe(true)
+    expect(overview[0].days[0].task.participantCount).toBe(1)
+    expect(await getRoundInvestigations(viewer, undefined, false, new Set())).toEqual([])
+  })
   it('hides an old ballot while its proposal waits to be replayed', async () => {
     mockClient([], [{world_id:'world'}])
     expect(await getRoundInvestigations({id:'owner',role:'applicant'},'world',true)).toEqual([])
