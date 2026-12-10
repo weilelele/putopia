@@ -1,0 +1,181 @@
+{
+  "as_of_utc": "2026-12-10T01:32:33.077629+00:00",
+  "cohort_active_now": [
+    {
+      "active_30d_now": 0,
+      "cohort": "2026-05",
+      "console_buyers": 0,
+      "paid": 0,
+      "registered": 25
+    },
+    {
+      "active_30d_now": 42,
+      "cohort": "2026-06",
+      "console_buyers": 2,
+      "paid": 45,
+      "registered": 1641
+    },
+    {
+      "active_30d_now": 10,
+      "cohort": "2026-07",
+      "console_buyers": 0,
+      "paid": 15,
+      "registered": 278
+    },
+    {
+      "active_30d_now": 0,
+      "cohort": "2026-08",
+      "console_buyers": 0,
+      "paid": 0,
+      "registered": 1
+    },
+    {
+      "active_30d_now": 0,
+      "cohort": "2026-09",
+      "console_buyers": 0,
+      "paid": 0,
+      "registered": 119
+    },
+    {
+      "active_30d_now": 4,
+      "cohort": "2026-10",
+      "console_buyers": 2,
+      "paid": 8,
+      "registered": 486
+    },
+    {
+      "active_30d_now": 803,
+      "cohort": "2026-11",
+      "console_buyers": 2,
+      "paid": 7,
+      "registered": 1207
+    },
+    {
+      "active_30d_now": 4,
+      "cohort": "2026-12",
+      "console_buyers": 0,
+      "paid": 0,
+      "registered": 4
+    }
+  ],
+  "confirmed_by_offer": [
+    {
+      "avg_amount_minor_units": 3800,
+      "currency": "usd",
+      "gross_minor_units": 41800,
+      "is_console": false,
+      "offer": "initial",
+      "payments": 11,
+      "source": "initiation",
+      "tracked_refunds_minor_units": 0
+    },
+    {
+      "avg_amount_minor_units": 48800,
+      "currency": "usd",
+      "gross_minor_units": 292800,
+      "is_console": true,
+      "offer": "standard",
+      "payments": 6,
+      "source": "initiation",
+      "tracked_refunds_minor_units": 0
+    },
+    {
+      "avg_amount_minor_units": 1200,
+      "currency": "usd",
+      "gross_minor_units": 69600,
+      "is_console": false,
+      "offer": "voyager_pack",
+      "payments": 58,
+      "source": "voyager",
+      "tracked_refunds_minor_units": 0
+    }
+  ],
+  "first_confirmed_payment": "2026-06-13T14:00:16.577+00:00",
+  "funnel": {
+    "console_buyers": 6,
+    "paying_users": 75,
+    "paying_users_not_registered": 0,
+    "registered": 3761,
+    "registered_active_30d": 863
+  },
+  "monthly": [
+    {
+      "month": "2026-05",
+      "new_console_buyers": 0,
+      "new_paying_users": 0,
+      "new_registered": 25
+    },
+    {
+      "month": "2026-06",
+      "new_console_buyers": 0,
+      "new_paying_users": 34,
+      "new_registered": 1641
+    },
+    {
+      "month": "2026-07",
+      "new_console_buyers": 0,
+      "new_paying_users": 18,
+      "new_registered": 278
+    },
+    {
+      "month": "2026-08",
+      "new_console_buyers": 0,
+      "new_paying_users": 0,
+      "new_registered": 1
+    },
+    {
+      "month": "2026-09",
+      "new_console_buyers": 0,
+      "new_paying_users": 0,
+      "new_registered": 119
+    },
+    {
+      "month": "2026-10",
+      "new_console_buyers": 1,
+      "new_paying_users": 10,
+      "new_registered": 486
+    },
+    {
+      "month": "2026-11",
+      "new_console_buyers": 5,
+      "new_paying_users": 13,
+      "new_registered": 1207
+    },
+    {
+      "month": "2026-12",
+      "new_console_buyers": 0,
+      "new_paying_users": 0,
+      "new_registered": 4
+    }
+  ],
+  "segments": [
+    {
+      "active_30d": 0,
+      "active_30d_pct": 0,
+      "segment": "console_buyer",
+      "users": 6
+    },
+    {
+      "active_30d": 834,
+      "active_30d_pct": 22.6,
+      "segment": "free",
+      "users": 3686
+    },
+    {
+      "active_30d": 29,
+      "active_30d_pct": 42,
+      "segment": "paid_no_console",
+      "users": 69
+    }
+  ],
+  "timing_days": {
+    "median_register_to_console": 18.5,
+    "median_register_to_first_payment": 0.2
+  },
+  "upgrade_and_repeat": {
+    "console_buyers_who_paid_for_something_else_first": 0,
+    "paid_no_console_users": 69,
+    "users_with_2plus_payments": 0
+  },
+  "definition_source": "scripts/pitch-traction-snapshot.sql"
+}
