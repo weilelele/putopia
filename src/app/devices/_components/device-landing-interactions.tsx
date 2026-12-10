@@ -82,6 +82,7 @@ const bands = [
 ] as const
 
 const demos = {
+  frequency: 'A hand turns the left dial. The screen moves from static to a ruined bridge as the signal locks in.',
   band: 'Right dial switching between three views of one room',
   energy: 'A hand holds the top button. In this example, dust sweeps across the world on the Console screen.',
 }
@@ -220,47 +221,6 @@ export function ConsoleDemo({ kind }: { kind: DemoKind }) {
         </div>
       </div>
       {failed && <p className={styles.demoCaption} role="status">The video is unavailable.</p>}
-    </figure>
-  )
-}
-
-const introAssets = '/assets/console-intro'
-const signals = [
-  null, 'library', null,
-  null, 'meadow', null,
-  null, 'night', null,
-] as const
-
-export function FrequencyDemo() {
-  const motion = useContext(DemoMotion)
-  const sceneRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  useVisibleDemo(sceneRef, motion, setVisible)
-
-  return (
-    <figure className={styles.demo}>
-      <div ref={sceneRef} className={styles.frequencyScene} data-scanning={motion && visible}>
-        <Image
-          src={`${introAssets}/scene.webp`}
-          alt="A Console on a workbench with unknown signals and glimpses of possible worlds."
-          fill
-          sizes="(min-width: 1100px) 680px, calc(100vw - 32px)"
-          className={styles.frequencyBackdrop}
-        />
-        <div className={styles.frequencySignals} aria-hidden="true">
-          <span className={styles.frequencyArc} />
-          {signals.map((image, index) => (
-            <span
-              key={index}
-              className={styles.frequencyOrb}
-              data-known={Boolean(image)}
-              style={{ '--signal-phase': (index + 0.5) / signals.length } as CSSProperties}
-            >
-              {image ? <Image src={`${assets}/signal-${image}.webp`} alt="" fill unoptimized loading="eager" /> : '?'}
-            </span>
-          ))}
-        </div>
-      </div>
     </figure>
   )
 }
