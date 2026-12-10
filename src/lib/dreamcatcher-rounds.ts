@@ -1,6 +1,6 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/server'
-import { roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
+import { candidateRoundWorldIds, roundVoteAccess, type RoundStatus, type RoundViewer } from './dreamcatcher-round-model'
 import type { PublicInvestigation, PublicSignalAsset } from '@/lib/actions/signal-tasks'
 import { getPendingReplayWorldIds } from './parallax-access'
 import { readExploreSubmitters, type ExploreSubmitter } from './explore-submitters'
@@ -46,7 +46,12 @@ function groupByTask<T extends { task_id: string }>(rows: T[]): Map<string, T[]>
 }
 
 /** Public after publication. An observation paused for an author vote is private to its initiator. */
-export async function getRoundInvestigations(viewer: RoundViewer, worldId?: string, includeHistory = false): Promise<PublicInvestigation[]> {
+export async function getRoundInvestigations(
+  viewer: RoundViewer,
+  worldId?: string,
+  includeHistory = false,
+  overviewWorldIds?: ReadonlySet<string>,
+): Promise<PublicInvestigation[]> {
   const admin = db()
   const rounds = await readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
@@ -54,6 +59,7 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
     if (worldId) query = query.eq('world_id', worldId)
     return query
   })
+  const now = Date.now()
   if (!rounds.length) return []
   const staged = await getPendingReplayWorldIds()
   const latestCycle = new Map<string, number>()
@@ -66,10 +72,17 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
       firstPublished.set(round.world_id, { openedAt: round.opened_at, id: round.id, initiatorId: round.initiator_id })
     }
   }
-  const publishedRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
+  const visibleRounds = rounds.filter(round => round.task_id && round.opened_at && !staged.has(round.world_id) && (round.explore_cycle ?? 1) === latestCycle.get(round.world_id))
+  const candidates = includeHistory ? null : candidateRoundWorldIds(visibleRounds, viewer, now)
+  // The room overview displays only the latest round. The Mine rows also
+  // need the status of closed rounds for observations still on the device.
+  const latestPublished = overviewWorldIds ? new Map(visibleRounds.map(round => [round.world_id, round.id])) : null
+  const publishedRounds = visibleRounds.filter(round => {
+    if (latestPublished && latestPublished.get(round.world_id) !== round.id) return false
+    return !candidates || candidates.has(round.world_id) || overviewWorldIds?.has(round.world_id)
+  })
   const investigations = new Map<string, PublicInvestigation>()
   const waitingForAuthor = new Set<string>()
-  const now = Date.now()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
   for (let offset = 0; offset < publishedRounds.length; offset += 100) {
     const batch = publishedRounds.slice(offset, offset + 100)
@@ -142,7 +155,7 @@ export async function getRoundInvestigations(viewer: RoundViewer, worldId?: stri
     }
   }
   return [...investigations.entries()].flatMap(([worldId, inv]) =>
-    !waitingForAuthor.has(worldId) && (includeHistory || inv.days.some(d => !d.task.closed)) ? [inv] : [])
+    !waitingForAuthor.has(worldId) && (includeHistory || overviewWorldIds?.has(worldId) || inv.days.some(d => !d.task.closed)) ? [inv] : [])
 }
 
 export async function advanceDreamcatcherRounds() {

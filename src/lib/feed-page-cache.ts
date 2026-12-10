@@ -1,6 +1,15 @@
 import { retainFeedReplyContext } from './feed-replies'
 import type { FeedPage } from './voyager-feed'
 
+export type FeedSnapshot = { page: FeedPage; loadedAt: number }
+
+/** An old router payload must never seed a different account's vote/owner flags. */
+export function matchingFeedSnapshot(snapshot: FeedSnapshot | undefined, viewer: { id?: string; role: string }): FeedSnapshot | undefined {
+  if (!snapshot || (snapshot.page.viewer?.id ?? undefined) !== viewer.id) return undefined
+  if ((snapshot.page.viewer?.role ?? 'guest') !== viewer.role) return undefined
+  return snapshot
+}
+
 /** Refresh the head without downloading every page just to restore scroll. */
 export function mergeFeedPage(previous: FeedPage | undefined, fresh: FeedPage, append = false): FeedPage {
   if (!previous || fresh.locked || previous.viewer?.id !== fresh.viewer?.id) return fresh

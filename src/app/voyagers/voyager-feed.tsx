@@ -12,7 +12,7 @@ import { ArchiveRouteLoading } from '@/components/archive-route-state'
 import { ArchiveTextarea, ArchiveSelect } from '@/components/archive-input'
 import { useAuth } from '@/lib/auth-context'
 import { createKeyedClientDataCache } from '@/lib/client-data-cache'
-import { mergeFeedPage, editCachedFeedEntry, removeCachedFeedEntry, addCachedFeedReply } from '@/lib/feed-page-cache'
+import { matchingFeedSnapshot, mergeFeedPage, editCachedFeedEntry, removeCachedFeedEntry, addCachedFeedReply, type FeedSnapshot } from '@/lib/feed-page-cache'
 import { groupFeedReplies, type FeedReplyThread } from '@/lib/feed-replies'
 import { boundedFeedRequest, readFeedDraft, writeFeedDraft, type FeedDraft } from '@/lib/feed-recovery'
 import { getRouteScrollContainer } from '@/lib/route-scroll-container'
@@ -33,7 +33,7 @@ function cacheFor(services: object) {
   if (!store) { store = createKeyedClientDataCache<FeedPage>(30_000); feedCaches.set(services, store) }
   return store
 }
-type VoyagerFeedProps = { postId?: string; services?: typeof liveFeed; baseHref?: string; mediaSource?: (entry: FeedEntry) => string; requestTimeout?: number }
+type VoyagerFeedProps = { postId?: string; services?: typeof liveFeed; baseHref?: string; mediaSource?: (entry: FeedEntry) => string; requestTimeout?: number; initialFeed?: FeedSnapshot }
 const protectedMedia = (entry: FeedEntry) => `/api/voyager-feed/media/${entry.id}`
 
 export function VoyagerFeed(props: VoyagerFeedProps) {
@@ -42,10 +42,11 @@ export function VoyagerFeed(props: VoyagerFeedProps) {
   return <VoyagerFeedContent key={`${user.id ?? 'guest'}:${user.role}:${accessRole}:${props.postId ?? ''}`} {...props} />
 }
 
-function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers', mediaSource = protectedMedia, requestTimeout = 15000 }: VoyagerFeedProps) {
+function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers', mediaSource = protectedMedia, requestTimeout = 15000, initialFeed }: VoyagerFeedProps) {
   const { user, accessRole, loading: authLoading } = useAuth()
   const store = cacheFor(services)
   const cache = store.forKey(`${user.id ?? 'guest'}:${user.role}:${accessRole}:${baseHref}:${postId ?? 'feed'}`)
+  const seed = postId || services !== liveFeed ? undefined : matchingFeedSnapshot(initialFeed, user)
   const readVersion = useRef(0)
   const router = useRouter()
   const root = useRef<HTMLElement>(null)
@@ -55,8 +56,8 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
     if (authLoading) return
     if (draftAccount !== user.id) { feedPositions.clear(); draftAccount = user.id ?? null }
   }, [authLoading, user.id])
-  const [page, setPage] = useState<FeedPage | null>(() => cache.peek() ?? null)
-  const [loading, setLoading] = useState(() => cache.peek() === undefined)
+  const [page, setPage] = useState<FeedPage | null>(() => cache.peek() ?? seed?.page ?? null)
+  const [loading, setLoading] = useState(() => cache.peek() === undefined && !seed)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -135,12 +136,15 @@ function VoyagerFeedContent({ postId, services = liveFeed, baseHref = '/voyagers
   useEffect(() => {
     let cancelled = false
     const version = ++readVersion.current
+    // Seed only an empty cache, never overwrite a confirmed edit or a newer
+    // paginated range on return. Stale router snapshots revalidate normally.
+    if (!cache.peek() && seed && Date.now() - seed.loadedAt < 30_000) cache.set(seed.page)
     cache.load(async () => mergeFeedPage(cache.peek(), await boundedFeedRequest(services.getVoyagerFeed(postId), requestTimeout)))
       .then(result => { if (!cancelled && version === readVersion.current) setPage(result) })
       .catch(() => { if (!cancelled && version === readVersion.current) setError('The feed could not be loaded. Please retry.') })
       .finally(() => { if (!cancelled && version === readVersion.current) setLoading(false) })
     return () => { cancelled = true }
-  }, [postId, services, requestTimeout, cache])
+  }, [postId, services, requestTimeout, cache, seed])
   const restored = useRef(false)
   useEffect(() => {
     if (!page || restored.current) return

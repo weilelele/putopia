@@ -1608,7 +1608,14 @@ export async function getInvestigationFeed(includeRoundHistory = false): Promise
   // Architects see the same member view here — future (not-yet-revealed) days are
   // hidden. The full authoring preview lives in /admin/signal-tasks.
 
-  const roundInvestigations = await getRoundInvestigations(await getRegisteredParallaxViewer(), undefined, includeRoundHistory)
+  const [roundInvestigations, legacyInvestigations] = await Promise.all([
+    getRegisteredParallaxViewer().then(viewer => getRoundInvestigations(viewer, undefined, includeRoundHistory)),
+    readLegacyInvestigations(admin, me),
+  ])
+  return { investigations: [...roundInvestigations, ...legacyInvestigations], role, loggedIn: !!me }
+}
+
+async function readLegacyInvestigations(admin: DB, me: Viewer): Promise<PublicInvestigation[]> {
   const now = new Date()
 
   const { data: threadData } = await admin
@@ -1617,22 +1624,21 @@ export async function getInvestigationFeed(includeRoundHistory = false): Promise
     .eq('orchestration', 'legacy_daily')
     .order('created_at', { ascending: false })
   const threads = (threadData ?? []) as (ThreadRow & { reveal_anchor_at: string | null; gap_hours: number | null })[]
-  if (!threads.length) return { investigations: roundInvestigations, role, loggedIn: !!me }
+  if (!threads.length) return []
 
-  const { data: taskData } = await admin
+  const [{ data: taskData }, meta] = await Promise.all([admin
     .from('signal_tasks')
     .select('id, thread_id, type, prompt, day_index, published_at')
     .eq('is_published', true)
-    .in('thread_id', threads.map((t) => t.id))
+    .in('thread_id', threads.map((t) => t.id)),
+    worldMetaMap(admin, threads.map((t) => t.world_id)),
+  ])
   const tasksByThread = new Map<string, TaskRowPub[]>()
   for (const t of (taskData ?? []) as (TaskRowPub & { thread_id: string })[]) {
     const arr = tasksByThread.get(t.thread_id) ?? []
     arr.push({ id: t.id, type: t.type, prompt: t.prompt, day_index: t.day_index, published_at: t.published_at })
     tasksByThread.set(t.thread_id, arr)
   }
-
-  // World meta first — it carries scan_until, the anchor fallback for each thread.
-  const meta = await worldMetaMap(admin, threads.map((t) => t.world_id))
 
   // Resolve each thread's timeline (in memory), gathering all task ids to batch.
   type Resolved = { visible: VisibleDay[]; openIndex: number; searching: ReturnType<typeof scheduleView>['searching'] }
@@ -1666,7 +1672,7 @@ export async function getInvestigationFeed(includeRoundHistory = false): Promise
   }
   ranked.sort((a, b) => b.freshness - a.freshness)
 
-  return { investigations: [...roundInvestigations, ...ranked.map((r) => r.inv)], role, loggedIn: !!me }
+  return ranked.map((r) => r.inv)
 }
 
 export interface WorldInvestigationData {

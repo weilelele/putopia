@@ -60,6 +60,6 @@ async function ParallaxSection({ snapshot, signedIn, viewer, observationId }: {
     : data.status === 'offline' ? undefined
     : account ? destination
     : `/${signedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(destination)}`
-  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref} observationId={observationId}
+  return <DashboardParallaxBoard snapshot={data} viewerId={account?.id ?? null} reportHref={reportHref} observationId={observationId}
     reportLabel={activeWorld ? 'View My Observation' : undefined} />
 }

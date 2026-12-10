@@ -1,8 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { stillImage, type CoverAsset } from './dashboard-media'
-import { deviceQueueOrder } from './dreamcatcher-queue-policy'
-import { listDreamcatcherRooms } from './dreamcatchers'
+import { readParallaxQueue } from './dreamcatchers'
 import { createAdminClient } from './supabase/server'
 import { getPendingReplayWorldIds } from './parallax-access'
 
@@ -28,25 +27,12 @@ async function recentFrames(roomId: string) {
 }
 
 export async function readDashboardParallax() {
-  const [room] = await listDreamcatcherRooms()
-  if (!room) return null
-  const jobs = deviceQueueOrder(room.queue)
-  const active = jobs.filter(job => (job.roundStatus ?? job.status) === 'processing' || (job.sharedQueue && job.roundStatus === 'awaiting_assets'))
-  const inProgress = active.length || !room.awaitingWorldLab ? active : jobs.slice(0, 1)
-  const current = inProgress[0]
-  const next = jobs[inProgress.length]
+  const snapshot = await readParallaxQueue()
+  if (!snapshot) return null
+  const { room, queue } = snapshot
   const frames = await recentFrames(room.id).catch(error => {
     console.warn('[dashboard/parallax] Published observation images unavailable', error)
     return []
   })
-  return {
-    slug: room.slug,
-    status: room.status,
-    current: current && { worldId: current.worldId, title: current.title },
-    awaitingWorldLab: room.awaitingWorldLab,
-    next: next && { worldId: next.worldId, title: next.title },
-    processing: inProgress.length,
-    waiting: jobs.length - inProgress.length,
-    frames,
-  }
+  return { slug: room.slug, status: room.status, observedAt: room.observedAt, queue, frames }
 }
