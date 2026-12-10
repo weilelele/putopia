@@ -71,8 +71,7 @@ export const DreamcatcherLiveVideo = memo(function DreamcatcherLiveVideo({
         <StateClip key={`${phase}:${asset.assetId}:${synced.sequence}`} url={asset.url}
           label={label} loop={steady}
           onEnded={() => setCursor((current) => advanceDreamcatcherPlayback(current, working, library))} />
-      ) : <span className={playerStyles.liveBadge} role="status">SIGNAL UNAVAILABLE</span>}
-      {asset && <span className={playerStyles.interference} aria-hidden />}
+      ) : <span className={playerStyles.signalPlaceholder} role="status">SIGNAL UNAVAILABLE</span>}
       <span aria-live="polite" className={styles.signalNotice}>
         {reconnectingPhase === phase ? 'SIGNAL REACQUIRING' : null}
       </span>
@@ -111,7 +110,7 @@ function StateClip({ url, label, loop, onEnded }: {
   return (
     <>
       {failed ? (
-        <span className={playerStyles.liveBadge} role="status">VIDEO COULD NOT LOAD</span>
+        <span className={playerStyles.signalPlaceholder} role="status">VIDEO COULD NOT LOAD</span>
       ) : (
         <div className={playerStyles.videoLayer} data-playing={playing && !blocked}>
           <SurveillanceVideo key={attempt} preset="worlds-b" mediaRef={videoRef} label={label} className={`${styles.liveVideo} ${playerStyles.video}`}
@@ -120,7 +119,10 @@ function StateClip({ url, label, loop, onEnded }: {
             onPlaying={() => { setBlocked(false); setPlaying(true) }} />
         </div>
       )}
-      {playing && !failed && !blocked ? <span className={playerStyles.liveBadge}><span aria-hidden className={playerStyles.liveDot} />LIVE</span> : null}
+      {playing && !failed && !blocked ? <>
+        <span className={playerStyles.interference} aria-hidden />
+        <span className={playerStyles.liveBadge}><span aria-hidden className={playerStyles.liveDot} />LIVE</span>
+      </> : !failed && <span className={playerStyles.signalPlaceholder}>NO SIGNAL</span>}
       {failed || blocked ? <div className={playerStyles.controls}>
         <ArchiveButton variant="secondary" onClick={failed
           ? () => { setPlaying(false); setFailed(false); setAttempt((value) => value + 1) }

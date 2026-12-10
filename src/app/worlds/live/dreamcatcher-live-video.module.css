@@ -1,5 +1,29 @@
-.player { position: absolute; inset: 0; }
+.player {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.signalPlaceholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  color: var(--color-star-dim);
+  font-size: var(--fs-caption);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
 .player .videoFeed { background: transparent; }
+
+.videoFeed:not(:has(.videoLayer[data-playing='true']))::before,
+.videoFeed:not(:has(.videoLayer[data-playing='true']))::after {
+  display: none;
+}
+
 .videoLayer { position: absolute; inset: 0; }
 .videoLayer[data-playing='false'] { opacity: 0; }
 
