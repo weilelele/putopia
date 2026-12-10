@@ -8,6 +8,7 @@ import { rollScanUntil } from '@/lib/signal/scan'
 import { logActivity } from './activity-events'
 import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/publishing-identity'
 import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
+import { getRequestIdentity } from '@/lib/request-auth'
 import { readExploreSubmitters } from '@/lib/explore-submitters'
 import { stillImage } from '@/lib/dashboard-media'
 
@@ -119,11 +120,7 @@ export async function submitDreamcatcherWorld(payload: {
   }
 
   const admin = createAdminClient()
-  const { data: profile } = await admin
-    .from('voyager_profiles')
-    .select('display_name, role')
-    .eq('id', user.id)
-    .maybeSingle()
+  const { profile } = await getRequestIdentity()
   if (!profile) return { error: 'Your Voyager profile could not be loaded.', data: null }
 
   if (!/^[0-9a-f-]{36}$/i.test(payload.submissionKey)) return { error: 'Invalid submission key', data: null }
@@ -138,21 +135,18 @@ export async function submitDreamcatcherWorld(payload: {
     if (error.code === 'PGRST202') return { error: 'Observation submission is temporarily unavailable.', data: null }
     return { error: error.code === '23505' ? 'This submission is already recorded. Check My Observations before trying again.' : error.message, data: null }
   }
-  const { data: world } = await admin.from('worlds').select('*').eq('id', worldId).single()
-  if (!world) return { error: 'Observation accepted. Refresh to see its progress.', data: null }
+  if (typeof worldId !== 'string' || !worldId) throw new Error('Observation receipt unavailable')
   const discovererName = profile.display_name?.trim() || 'Operative'
-  revalidatePath('/worlds/live')
-  revalidatePath('/worlds')
   logActivity({
     actor_id: user.id,
     actor_name: discovererName,
     actor_role: profile.role,
     event_type: 'world_added',
-    target_id: world.id,
+    target_id: worldId,
     target_title: name,
-    target_href: `/worlds/${encodeURIComponent(world.id)}`,
+    target_href: `/worlds/${encodeURIComponent(worldId)}`,
   })
-  return { error: null, data: world }
+  return { error: null, data: { worldId, title: name } }
 }
 
 /**

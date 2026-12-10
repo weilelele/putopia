@@ -1,7 +1,7 @@
 'use client'
 import { PublisherIdentity } from '@/components/news-content'
 import { ExploreVoteDialog } from '@/components/explore-vote-dialog'
-import { deviceQueueOrder, isActiveDeviceSearch } from '@/lib/dreamcatcher-queue-policy'
+import { isActiveDeviceSearch } from '@/lib/dreamcatcher-queue-policy'
 import { RootBrandHeader } from '@/components/root-brand-header'
 import { ArchiveTabs } from '@/components/archive-tabs'
 import { ArchiveButton } from '@/components/archive-button'
@@ -14,12 +14,13 @@ import { ExploreSignalMosaic } from '@/components/explore-signal-mosaic'
 import { stillImage } from '@/lib/dashboard-media'
 import { ExploreObservationSheet, ExploreQueueEntry, type ObservationTarget } from './explore-observation'
 import { useRouter } from 'next/navigation'
-import { Suspense, use, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { Suspense, use, useEffect, useRef, useState, useTransition } from 'react'
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
 import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
-import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
+import type { DreamcatcherJob, DreamcatcherStatus, ParallaxQueue, ParallaxQueueSnapshot } from '@/lib/dreamcatchers'
+import { publishParallaxQueue, useParallaxQueueUpdate } from '@/lib/parallax-queue-client'
 import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
 import { isDreamcatcherWorking } from '@/lib/dreamcatcher-live'
 import { DeferredDreamcatcherLiveVideo } from './deferred-dreamcatcher-live-video'
@@ -65,11 +66,11 @@ function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | un
   return 'Queuing'
 }
 
-function RoomInvestigations({ data, activeTab, loggedIn, rooms, now, onObservation, onVote }: {
+function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, onObservation, onVote }: {
   data: Promise<PublicInvestigation[] | null>
   activeTab: RoomTab
   loggedIn: boolean
-  rooms: DreamcatcherRoom[]
+  myObservations: DreamcatcherJob[]
   now: number
   onObservation: (target: ObservationTarget) => void
   onVote: (detail: Detail) => void
@@ -77,7 +78,7 @@ function RoomInvestigations({ data, activeTab, loggedIn, rooms, now, onObservati
   const items = use(data)
   if (activeTab === 'observations') {
     if (!loggedIn) return <div className={roomStyles.signIn}><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div>
-    const own = rooms.flatMap(room => room.myObservations ?? [])
+    const own = myObservations
     if (!own.length) return <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div>
     return own.map(job => (
       <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
@@ -111,7 +112,7 @@ function RoomInvestigations({ data, activeTab, loggedIn, rooms, now, onObservati
 }
 
 export function WorldsLiveRoom({
-  rooms,
+  snapshot,
   investigations,
   linkedInvestigations,
   searchPreviews,
@@ -119,12 +120,11 @@ export function WorldsLiveRoom({
   loggedIn,
   canUseArray,
   reportSlug,
-  activeWorld,
   voteTaskId,
   observationId,
   focusExploreVotes = false,
 }: {
-  rooms: DreamcatcherRoom[]
+  snapshot: ParallaxQueueSnapshot | null
   investigations: Promise<PublicInvestigation[] | null>
   linkedInvestigations?: PublicInvestigation[]
   searchPreviews: Promise<SearchPreviews>
@@ -132,7 +132,6 @@ export function WorldsLiveRoom({
   loggedIn: boolean
   canUseArray: boolean
   reportSlug?: string
-  activeWorld: string | null | undefined
   voteTaskId?: string
   observationId?: string
   focusExploreVotes?: boolean
@@ -148,6 +147,13 @@ export function WorldsLiveRoom({
   // Older sessions may still hold the removed Queue or Chat tabs.
   const activeTab = entryTab ?? (savedTab === 'observations' ? 'observations' : 'dispatch')
   const [queueExpanded, setQueueExpanded] = useState(false)
+  const [extraEntries, setExtraEntries] = useState<{ version: string; entries: DreamcatcherJob[] }>({ version: '', entries: [] })
+  const [queueLoading, setQueueLoading] = useState(false)
+  const [queueError, setQueueError] = useState('')
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [receipt, setReceipt] = useState<{ worldId: string; title: string } | null>(null)
+  const queueRequest = useRef(0)
+  const refreshRequest = useRef(0)
   const [infoOpen, setInfoOpen] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
   const [reportReceived, setReportReceived] = useState(false)
@@ -162,14 +168,22 @@ export function WorldsLiveRoom({
   const [submissionUnknown, setSubmissionUnknown] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [isPending, startTransition] = useTransition()
-  const selected = rooms[0]
-  const [now, setNow] = useState(rooms[0]?.observedAt ?? 0)
-  const orderedQueue = useMemo(() => deviceQueueOrder(rooms.flatMap(room => room.queue)), [rooms])
-  const activeSearch = orderedQueue.find(isActiveDeviceSearch)
-  const queueHead = selected?.status === 'paused' || selected?.status === 'offline'
-    ? undefined : activeSearch ?? (selected?.awaitingWorldLab ? orderedQueue[0] : undefined)
+  const cachedUpdate = useParallaxQueueUpdate(snapshot?.viewerId ?? null, snapshot?.room.observedAt ?? 0)
+  const current = snapshot ? cachedUpdate ?? snapshot : null
+  const selected = current?.room
+  const queue = current?.queue
+  const [now, setNow] = useState(snapshot?.room.observedAt ?? 0)
+  const queueHead = selected?.status === 'paused' || selected?.status === 'offline' ? null : queue?.current
   const searchStatus = queueHead ? 'Searching for signal' : undefined
-  const working = isDreamcatcherWorking(selected?.status ?? 'idle', selected?.queue ?? [])
+  const working = isDreamcatcherWorking(selected?.status ?? 'idle', queue?.current ? [queue.current] : [])
+  const laterEntries = extraEntries.version === queue?.version ? extraEntries.entries : []
+  const shownEntries = [...(queue?.entries ?? []), ...(queueExpanded ? laterEntries : [])]
+  const pendingReceipt = receipt
+  const activeWorld = pendingReceipt?.worldId ?? current?.activeWorld
+  const myObservations = current?.myObservations ?? []
+  const visibleObservations = pendingReceipt && !myObservations.some(job => job.worldId === pendingReceipt.worldId)
+    ? [...myObservations, { id: pendingReceipt.worldId, worldId: pendingReceipt.worldId, title: pendingReceipt.title, status: 'awaiting_dispatch' as const }]
+    : myObservations
   const clock = localTime(selected?.timeZone ?? 'UTC', now)
 
   useEffect(() => {
@@ -189,10 +203,10 @@ export function WorldsLiveRoom({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh()
+      if (document.visibilityState === 'visible' && !isPending) router.refresh()
     }, 30_000)
     return () => window.clearInterval(timer)
-  }, [router])
+  }, [router, isPending])
 
   if (!selected) return (
     <main className={`main ${styles.page} ${roomStyles.scrollPage}`} data-route-scroll>
@@ -206,9 +220,48 @@ export function WorldsLiveRoom({
     setSavedTab(tab)
   }
 
+  async function refreshQueue() {
+    const requestId = ++refreshRequest.current
+    const response = await fetch('/api/worlds/queue')
+    if (!response.ok) throw new Error('Queue refresh failed')
+    const next: ParallaxQueueSnapshot | null = await response.json()
+    if (!next || next.viewerId !== snapshot?.viewerId) throw new Error('Queue session changed')
+    if (requestId === refreshRequest.current) {
+      publishParallaxQueue(next)
+      setReceipt(null)
+      setRefreshFailed(false)
+    }
+    return next
+  }
+
+  async function loadMoreQueue() {
+    if (!queue || queueLoading || shownEntries.length >= queue.total) return
+    const requestId = ++queueRequest.current
+    setQueueLoading(true)
+    setQueueError('')
+    const offset = queue.entries.length + laterEntries.length
+    try {
+      const response = await fetch(`/api/worlds/queue?offset=${offset}&version=${encodeURIComponent(queue.version)}`)
+      if (!response.ok) throw new Error('Queue page unavailable')
+      const page: ParallaxQueue | null = await response.json()
+      if (requestId !== queueRequest.current) return
+      if (!page) throw new Error('Queue page unavailable')
+      if (page.changed) {
+        await refreshQueue()
+        if (requestId === queueRequest.current) setQueueError('The queue has changed. Load more to see its current order.')
+      } else {
+        setExtraEntries({ version: page.version, entries: [...laterEntries, ...page.entries] })
+      }
+    } catch {
+      if (requestId === queueRequest.current) setQueueError('The queue could not be loaded. Please try again.')
+    } finally {
+      if (requestId === queueRequest.current) setQueueLoading(false)
+    }
+  }
+
   function submitDream(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canUseArray || activeWorld !== null || !dream.trim() || selected.status === 'offline' || isPending || submissionUnknown) return
+    if (!canUseArray || activeWorld !== null || !dream.trim() || selected?.status === 'offline' || isPending || submissionUnknown) return
     setStatusMessage('')
     const key = submissionKey || crypto.randomUUID()
     setSubmissionKey(key)
@@ -223,10 +276,14 @@ export function WorldsLiveRoom({
           setStatusMessage(result.error)
           return
         }
+        queueRequest.current++
+        setQueueLoading(false)
+        setQueueError('')
+        setReceipt(result.data)
         setDream('')
         setReportReceived(true)
         setActiveTab('observations')
-        router.refresh()
+        void refreshQueue().catch(() => setRefreshFailed(true))
       } catch {
         setSubmissionUnknown(true)
         setStatusMessage('Result unconfirmed. Refresh the queue to check your submission before trying again.')
@@ -302,15 +359,24 @@ export function WorldsLiveRoom({
         </section>
 
         <section className={roomStyles.queueOverview} aria-label="Device queue">
-          <div className={roomStyles.queueHeading}><h2>SEARCH QUEUE{orderedQueue.length ? ` · ${orderedQueue.length}` : ''}</h2>{!orderedQueue.length ? <span>No observations waiting</span> : null}</div>
+          <div className={roomStyles.queueHeading}><h2>SEARCH QUEUE{queue?.total ? ` · ${queue.total}` : ''}</h2>{!queue?.total ? <span>No observations waiting</span> : null}</div>
           <div id="device-queue-items">
-            {(queueExpanded ? orderedQueue : orderedQueue.slice(0, 3)).map(job => <ExploreQueueEntry key={job.id}
-              job={job} status={job === queueHead && searchStatus ? searchStatus : 'Queuing'} onOpen={setObservation} />)}
+            {shownEntries.map(job => <ExploreQueueEntry key={job.id}
+              job={job} status={job.id === queueHead?.id && searchStatus ? searchStatus : 'Queuing'} onOpen={setObservation} />)}
           </div>
-          {orderedQueue.length > 3 && <div className={roomStyles.queueFooter}>
-            <button type="button" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => setQueueExpanded(value => !value)}>
+          {queue && queue.total > queue.entries.length && <div className={roomStyles.queueFooter}>
+            <button type="button" className={roomStyles.queueToggle} aria-expanded={queueExpanded} aria-controls="device-queue-items" onClick={() => {
+              setQueueExpanded(!queueExpanded)
+              if (!queueExpanded && !laterEntries.length) void loadMoreQueue()
+            }}>
               {queueExpanded ? 'Collapse queue' : 'Expand queue'} <ChevronDown aria-hidden size={16} />
             </button>
+            {queueExpanded && shownEntries.length < queue.total && <ArchiveButton type="button" variant="ghost" size="compact"
+              disabled={queueLoading} onClick={() => void loadMoreQueue()}>{queueLoading ? 'Loading…' : 'Load more'}</ArchiveButton>}
+          </div>}
+          {queueError && <p className={styles.formStatus} role="status">{queueError}</p>}
+          {refreshFailed && <div className={styles.formStatus} role="status">
+            Queue update unavailable. <ArchiveButton type="button" variant="ghost" size="compact" onClick={() => void refreshQueue().catch(() => setRefreshFailed(true))}>Retry update</ArchiveButton>
           </div>}
         </section>
 
@@ -323,7 +389,7 @@ export function WorldsLiveRoom({
 
           <div className={styles.queueList} role="tabpanel" id={`world-room-${activeTab}`} aria-labelledby={`world-room-${activeTab}-tab`}>
             <Suspense fallback={<p className={styles.emptyRoom} role="status">Loading {activeTab === 'dispatch' ? 'votes' : 'observations'}…</p>}>
-              <RoomInvestigations data={investigations} activeTab={activeTab} loggedIn={loggedIn} rooms={rooms}
+              <RoomInvestigations data={investigations} activeTab={activeTab} loggedIn={loggedIn} myObservations={visibleObservations}
                 now={now} onObservation={setObservation} onVote={setDetail} />
             </Suspense>
           </div>
@@ -349,9 +415,18 @@ export function WorldsLiveRoom({
         {reportReceived ? <p role="status">When your turn comes, the Array will search for your signal. It may take 30–60 minutes, depending on the signal’s strength and what it carries.</p> : <form className={styles.submissionForm} onSubmit={submitDream}>
           <label htmlFor="dream-description">WHAT DID YOU OBSERVE?</label>
           <ArchiveTextarea autoFocus className={styles.textArea} id="dream-description" maxLength={2000} minLength={20} onChange={(event) => setDream(event.target.value)} placeholder="Describe something you saw, remembered, or experienced…" rows={5} value={dream} />
-          <ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>
+          <ArchiveButton variant="primary" className={styles.primaryButton} disabled={dream.trim().length < 20 || selected?.status === 'offline' || isPending || submissionUnknown} type="submit">{isPending ? 'JOINING…' : 'JOIN SEARCH QUEUE'}</ArchiveButton>
           {statusMessage ? <p role="status" className={styles.formStatus}>{statusMessage}</p> : null}
-          {submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => window.location.reload()}>Reload and check queue</ArchiveButton>}
+          {submissionUnknown && <ArchiveButton variant="primary" type="button" className={styles.primaryButton} onClick={() => {
+            void refreshQueue().then(next => {
+              setSubmissionUnknown(false)
+              if (next.activeWorld) {
+                setSubmitOpen(false)
+                setActiveTab('observations')
+                setObservation({ worldId: next.activeWorld })
+              } else setStatusMessage('No report found yet. You can retry the same submission.')
+            }).catch(() => setStatusMessage('The queue could not be checked. Please try again.'))
+          }}>Check queue</ArchiveButton>}
         </form>}
       </ArchiveSheet> : null}
 

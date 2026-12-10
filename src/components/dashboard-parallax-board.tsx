@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { ArchiveButton } from './archive-button'
 import { ArchiveLinkButton } from './archive-link-button'
 import SmartImage from './smart-image'
+import { useParallaxQueueUpdate } from '@/lib/parallax-queue-client'
 import type { readDashboardParallax } from '@/lib/dashboard-parallax'
 import styles from './dashboard-parallax-board.module.css'
 
@@ -30,14 +31,27 @@ function sampleCachedFrame(canvas: HTMLCanvasElement | null) {
   if (image instanceof HTMLImageElement && image.complete) sampleFrame(canvas, image)
 }
 
-export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Report My Scene', observationId }: { snapshot: Snapshot; reportHref?: string; reportLabel?: string; observationId?: string }) {
-  const { current, next, status, frames, processing, waiting } = snapshot
+export function DashboardParallaxBoard({ snapshot, viewerId = null, reportHref, reportLabel = 'Report My Scene', observationId }: {
+  snapshot: Snapshot; viewerId?: string | null; reportHref?: string; reportLabel?: string; observationId?: string
+}) {
+  const update = useParallaxQueueUpdate(viewerId, snapshot.observedAt)
+  const { current, next, processing, total, awaitingWorldLab } = update?.queue ?? snapshot.queue
+  const { frames } = snapshot
+  const status = update?.room.status ?? snapshot.status
+  const waiting = total - processing
+  const activeWorld = update?.activeWorld
+  const actionHref = activeWorld ? `/worlds/${encodeURIComponent(activeWorld)}`
+    : update && viewerId && activeWorld === null
+      ? (status === 'offline' ? undefined : `/worlds?report=${encodeURIComponent(snapshot.slug)}`)
+      : reportHref
+  const actionLabel = activeWorld ? 'View My Observation'
+    : update && viewerId && activeWorld === null ? 'Report My Scene' : reportLabel
   const statusRecord = status === 'offline' || status === 'paused' ? undefined : current
   const [showNext, setShowNext] = useState(() => !!next && next.worldId === observationId)
   const [observation, setObservation] = useState(() => observationId ? [statusRecord, next].find(record => record?.worldId === observationId) : undefined)
   const observationTrigger = useRef<HTMLButtonElement>(null)
   const isNext = !!next && showNext
-  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : snapshot.awaitingWorldLab ? 'Awaiting WorldLab' : current ? 'Now observing' : 'Array ready'
+  const statusLabel = status === 'offline' ? 'Offline' : status === 'paused' ? 'Paused' : awaitingWorldLab ? 'Awaiting WorldLab' : current ? 'Now observing' : 'Array ready'
   const label = isNext ? 'Up next' : statusLabel
   const record = isNext ? next : statusRecord
   const incoming = frames.slice(4).reverse()
@@ -83,7 +97,7 @@ export function DashboardParallaxBoard({ snapshot, reportHref, reportLabel = 'Re
       </div>}
     </div>
     <div className={styles.actions}>
-      {reportHref && <ArchiveLinkButton href={reportHref} variant="primary">{reportLabel}</ArchiveLinkButton>}
+      {actionHref && <ArchiveLinkButton href={actionHref} variant="primary">{actionLabel}</ArchiveLinkButton>}
       <ArchiveLinkButton className={styles.explore} href="/worlds" variant="ghost">Explore Worlds <ArrowRight size={14} aria-hidden /></ArchiveLinkButton>
     </div>
     {observation && <ExploreObservationSheet key={observation.worldId} target={observation}
