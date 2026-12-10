@@ -270,7 +270,6 @@ export function WorldsLiveRoom({
       <section className={`${styles.liveFrame} ${playerStyles.frame}`} aria-label={`${selected.city} Parallax Array state video`}>
         <div className={styles.liveImage}>
           <DeferredDreamcatcherLiveVideo key={selected.id}
-            fallbackImage={selected.cameraImagePath}
             label={`${selected.name} operating at ${selected.location}`}
             enabled={liveVideoRoomSlugs.includes(selected.slug)}
             working={working} />

@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import SmartImage from '@/components/smart-image'
 import type { DreamcatcherLiveVideoLibrary } from '@/lib/dreamcatcher-live'
 import styles from './dreamcatcher-live-video.module.css'
 
@@ -10,16 +9,13 @@ type LoadedVideo = {
   library: DreamcatcherLiveVideoLibrary
 }
 
-export function DeferredDreamcatcherLiveVideo({ enabled, fallbackImage, label, working }: {
+export function DeferredDreamcatcherLiveVideo({ enabled, label, working }: {
   enabled: boolean
-  fallbackImage: string
   label: string
   working: boolean
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
-  const [showStill, setShowStill] = useState(false)
-  const [stillSettled, setStillSettled] = useState(false)
   const [loaded, setLoaded] = useState<LoadedVideo | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
@@ -42,23 +38,7 @@ export function DeferredDreamcatcherLiveVideo({ enabled, fallbackImage, label, w
   }, [])
 
   useEffect(() => {
-    if (!visible || showStill) return
-    // Paint the room and reserve the existing media frame before requesting the still.
-    let frameId = requestAnimationFrame(() => {
-      frameId = requestAnimationFrame(() => setShowStill(true))
-    })
-    return () => cancelAnimationFrame(frameId)
-  }, [visible, showStill])
-
-  useEffect(() => {
-    if (!enabled || !visible || !showStill || stillSettled) return
-    // A stalled image should not indefinitely hold up the live signal.
-    const timeout = window.setTimeout(() => setStillSettled(true), 1600)
-    return () => window.clearTimeout(timeout)
-  }, [enabled, visible, showStill, stillSettled])
-
-  useEffect(() => {
-    if (!enabled || !visible || !stillSettled || loaded || unavailable) return
+    if (!enabled || !visible || loaded || unavailable) return
     const controller = new AbortController()
     let idle: number | undefined
     const timer = window.setTimeout(() => {
@@ -85,15 +65,12 @@ export function DeferredDreamcatcherLiveVideo({ enabled, fallbackImage, label, w
       if (idle !== undefined) window.cancelIdleCallback(idle)
       controller.abort()
     }
-  }, [enabled, loaded, stillSettled, unavailable, visible])
+  }, [enabled, loaded, unavailable, visible])
 
   const Player = enabled ? loaded?.Player : undefined
   return <div ref={frame} className={styles.player}>
-    {showStill &&
-      <SmartImage key={fallbackImage} src={fallbackImage} alt={`${label} — still image`}
-        sizes="(max-width: 767px) 100vw, (max-width: 1200px) 65vw, 780px" quality={60}
-        onLoad={() => setStillSettled(true)} onError={() => setStillSettled(true)} />}
-    {Player && loaded && <Player library={loaded.library} label={label} working={working} />}
-    {unavailable && <span className={styles.liveBadge} role="status">SIGNAL UNAVAILABLE</span>}
+    {Player && loaded
+      ? <Player library={loaded.library} label={label} working={working} />
+      : <span className={styles.signalPlaceholder} role="status">{unavailable ? 'SIGNAL UNAVAILABLE' : 'NO SIGNAL'}</span>}
   </div>
 }
