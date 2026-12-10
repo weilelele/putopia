@@ -24,3 +24,7 @@
 
 .tileCountValue { display: flex; align-items: center; justify-content: center; gap: 2px; }
 .tileCountValue svg { color: var(--color-nucleus); }
+
+.share { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-2); }
+.share :global(.archive-button) { gap: 6px; }
+.shareStatus { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; user-select: all; font-size: var(--fs-caption); color: var(--color-star-dim); text-align: center; }
