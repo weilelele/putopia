@@ -8,11 +8,18 @@ export function isActiveDeviceSearch(job: { status: string; roundStatus?: string
   return job.roundStatus === 'processing' || (job.sharedQueue === true && job.roundStatus === 'awaiting_assets') || (!job.roundStatus && job.status === 'processing')
 }
 
-/** Match the scheduler: active work, new reports, then the remaining queue in arrival order. */
-export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string; sharedQueue?: boolean; priorityReport?: boolean }>(jobs: readonly T[]): T[] {
+/** Match the scheduler: active work, curated ranks, new reports, then the remaining queue in arrival order. */
+export function deviceQueueOrder<T extends { id: string; status: string; roundStatus?: string; queuedAt?: string; queueOrderId?: string; sharedQueue?: boolean; priorityReport?: boolean; queueRank?: number | null }>(jobs: readonly T[]): T[] {
   return jobs.filter(isDeviceQueueEntry).toSorted((a, b) => {
     const activeOrder = Number(isActiveDeviceSearch(b)) - Number(isActiveDeviceSearch(a))
     if (activeOrder) return activeOrder
+    const aRank = a.queueRank ?? null, bRank = b.queueRank ?? null
+    if (aRank !== null || bRank !== null) {
+      // Ranked reports precede unranked work, as `queue_rank nulls last` does.
+      if (aRank === null) return 1
+      if (bRank === null) return -1
+      if (aRank !== bRank) return aRank - bRank
+    }
     const priorityOrder = Number(b.priorityReport === true) - Number(a.priorityReport === true)
     if (priorityOrder) return priorityOrder
     // Legacy callers without timestamps already supply oldest-first order.

@@ -20,6 +20,8 @@ export type DreamcatcherJob = {
   roundStatus?: string
   sharedQueue?: boolean
   priorityReport?: boolean
+  /** Curated position in the shared Explore queue; lower goes first. */
+  queueRank?: number | null
   searchStartedAt?: string
 }
 
@@ -72,13 +74,13 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   const [staged, { data: jobs, error: jobsError }, { data: roundRows, error: roundError }, { data: { user } }] =
     await Promise.all([stagedQuery, jobsQuery, roundsQuery, identity])
   if (staged.error && !['42P01', 'PGRST205'].includes(staged.error.code)) throw new Error('Explore replay queue is unavailable.')
-  type StagedWorld = { world_id: string; submitted_at: string; priority_report?: boolean; worlds: { name: string; submitted_by: string } | null }
+  type StagedWorld = { world_id: string; submitted_at: string; priority_report?: boolean; queue_rank?: number | null; worlds: { name: string; submitted_by: string } | null }
   const stagedRows = (staged.data ?? []) as StagedWorld[]
   const stagedIds = new Set(stagedRows.map(row => row.world_id))
   const stagedJobs = stagedRows.map((row): DreamcatcherJob => ({
     id: row.world_id, worldId: row.world_id, title: row.worlds?.name ?? 'Untitled proposal',
     status: 'awaiting_dispatch', roundStatus: 'waiting_capacity',
-    sharedQueue: true, queuedAt: row.submitted_at, priorityReport: row.priority_report,
+    sharedQueue: true, queuedAt: row.submitted_at, priorityReport: row.priority_report, queueRank: row.queue_rank ?? null,
   }))
 
   if (jobsError) throw new Error('The Parallax Array queue is temporarily unavailable.')
