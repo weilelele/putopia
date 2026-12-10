@@ -502,4 +502,54 @@ for (const id of [...priorityWorlds, held]) {
   previous = id
 }
 console.log('PASS: v148 preserves current search and prioritizes new 30–60 minute reports before the 60–120 minute backlog')
+
+await db.exec(await readFile('supabase/schema_v145.sql', 'utf8'))
+async function openShortBallot(worldId, optionCount, sequence) {
+  const round = await readRound(worldId)
+  assert.equal(round.status, 'processing')
+  const work = await one('select * from claim_dreamcatcher_worldlab(1)')
+  assert.equal(work.input.worldId, worldId)
+  const batchId = `bat_70000000000${sequence}`
+  const requestId = `putopia-dreamcatcher-${work.id}`
+  const targets = Array.from({ length: round.round_number === 1 ? 4 : optionCount }, (_, i) => ({ candidateId: `short-${i}` }))
+  const payload = { requestId, worldId, roundNumber: round.round_number, targets }
+  const assets = targets.slice(0, optionCount).map(({ candidateId }, order) => ({
+    assetId: `vid_7000000000${sequence}${order}`, candidateId, order, media: 'video',
+    url: 'https://example.com/short.mp4', processedUrl: 'https://example.com/short-archive.mp4', posterUrl: 'https://example.com/short.webp',
+  }))
+  await db.query('select prepare_dreamcatcher_worldlab($1,$2,$3)', [work.id, work.lease, payload])
+  await db.query('select save_dreamcatcher_worldlab($1,$2,$3,null,null,null)', [work.id, work.lease, { batchId }])
+  await db.query('select complete_dreamcatcher_worldlab($1,$2,$3,$4)', [work.id, work.lease, { payload, batchId }, { sessionId: `explore-r${round.round_number}-${requestId}`, assets }])
+  await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '1 second' where id=$1", [round.id])
+  await db.exec('select advance_dreamcatcher_rounds()')
+  const published = await readRound(worldId)
+  assert.equal(published.status, 'voting_open')
+  const choice = await one('select id from signal_task_assets where task_id=$1 order by display_order limit 1', [published.task_id])
+  await db.query('select respond_registered_parallax_round($1,$2,$3)', [published.task_id, choice.id, registeredVoter])
+  await db.query("update dreamcatcher_rounds set closes_at=now()-interval '1 second' where id=$1", [published.id])
+}
+
+await openShortBallot(held, 2, 1)
+await assert.rejects(db.query('select advance_dreamcatcher_rounds()'), /must finish its voting rounds/)
+assert.equal((await readRound(held)).status, 'voting_open', 'The old guard rolls back settlement and the scheduler')
+await db.exec(await readFile('supabase/schema_v150.sql', 'utf8'))
+const updateStable = id => db.query("update worlds set lifecycle_state='stable' where id=$1", [id])
+await assert.rejects(updateStable(held), /must finish its voting rounds/)
+const threeOptionWorld = await hold('00000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000028')
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(held)).status, 'settled')
+assert.equal((await one('select lifecycle_state from worlds where id=$1', [held])).lifecycle_state, 'stable')
+assert.equal((await one('select count(*)::int n from world_final_assets where world_id=$1', [held])).n, 1)
+assert.equal((await readRound(threeOptionWorld)).status, 'processing', 'The next report starts once the scheduler can settle the short ballot')
+
+await openShortBallot(threeOptionWorld, 3, 2)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(threeOptionWorld)).round_number, 2)
+await assert.rejects(updateStable(threeOptionWorld), /must finish its voting rounds/)
+await openShortBallot(threeOptionWorld, 2, 3)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(threeOptionWorld)).status, 'settled')
+assert.equal((await one('select lifecycle_state from worlds where id=$1', [threeOptionWorld])).lifecycle_state, 'stable')
+assert.equal((await one('select count(*)::int n from world_final_assets where world_id=$1', [threeOptionWorld])).n, 1)
+console.log('PASS: the variable-round guard settles both 2 → 1 and 3 → 2 → 1 ballots, preserves the early-publication guard, and releases the search lane')
 await db.close()
