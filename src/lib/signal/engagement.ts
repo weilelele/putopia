@@ -23,6 +23,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { sendEmail } from '@/lib/email'
 import { resolveUserEmail } from '@/lib/signal/world-confirmed-email'
 import { buildSchedule, DEFAULT_GAP_HOURS } from '@/lib/signal/reveal'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any
@@ -417,7 +418,7 @@ async function sendOwnerEmail(admin: DB, to: string, c: Candidate): Promise<void
     paras: [lead, escapeHtml(final.appeal)],
     optionUrls,
     ctaLabel: '[ TUNE YOUR WORLD ]',
-    ctaHref: `${SITE}/worlds/${c.world.worldId}`,
+    ctaHref: `${SITE}${worldObservationHref(c.world.worldId)}`,
   })
   await sendEmail({ to, subject: final.subject, html })
 }
@@ -434,7 +435,7 @@ async function sendVoterEmail(admin: DB, to: string, c: Candidate): Promise<void
     ],
     optionUrls,
     ctaLabel: '[ CAST YOUR SIGNAL ]',
-    ctaHref: `${SITE}/worlds/${c.world.worldId}`,
+    ctaHref: `${SITE}${worldObservationHref(c.world.worldId)}`,
   })
   await sendEmail({ to, subject: `We've lost your signal — ${c.world.name}`, html })
 }

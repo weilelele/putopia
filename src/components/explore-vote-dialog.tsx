@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 import { ArchiveButton } from './archive-button'
 import { ArchiveSheet } from './archive-sheet'
 import { ExploreObservationSheet } from '@/app/worlds/live/explore-observation'
@@ -20,6 +21,7 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
   onClose: () => void
 }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [loaded, setLoaded] = useState<Ballot | null>()
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -100,7 +102,8 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
 
   if (observation && investigation.worldId) return <ExploreObservationSheet
     target={{ worldId: investigation.worldId, title: investigation.title, returnTaskId: day?.task.id }}
-    investigation={investigation} signalsAvailable onClose={onClose} onOpenVote={() => setObservation(false)} />
+    investigation={investigation} signalsAvailable loginRedirect={worldObservationHref(investigation.worldId, returnPath ?? pathname)}
+    onClose={onClose} onOpenVote={() => setObservation(false)} />
 
   return <SignalVoteSheet investigation={investigation} day={day} canUseArray={registered} pendingChoice={choice}
     onChoose={setChoice} onRound={id => { setActiveTask(id); setChoice(''); setVoteError('') }}

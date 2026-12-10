@@ -19,7 +19,10 @@ export function isPrimaryRoute(path: string) { return PRIMARY_NAV.some(item => i
 export function routeScrollKey(pathname: string, search = ''): string {
   const path = pathname.replace(/\/$/, '') || '/'
   const surface = path === '/devices' || /^\/devices\/batches\/[^/]+$/.test(path) ? '/devices' : pathname
-  return surface + (search ? `?${search.replace(/^\?/, '')}` : '')
+  const params = new URLSearchParams(search)
+  params.delete('observation')
+  const query = params.toString()
+  return surface + (query ? `?${query}` : '')
 }
 export function hasGlobalNavigation(path: string) {
   return path === '/login' || path === '/register' || ownerTab(path) !== null && !/^\/(vote|signal|worlds\/submit|devices\/claim)(\/|$)/.test(path)

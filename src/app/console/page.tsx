@@ -56,10 +56,8 @@ async function ParallaxSection({ snapshot, signedIn, viewer, observationId }: {
   if (!data) return null
   const destination = `/worlds?report=${encodeURIComponent(data.slug)}`
   const activeWorld = account ? await getActiveParallaxWorld(account.id).catch(() => null) : null
-  const reportHref = activeWorld ? `/worlds/${encodeURIComponent(activeWorld)}`
-    : data.status === 'offline' ? undefined
+  const reportHref = data.status === 'offline' ? undefined
     : account ? destination
     : `/${signedIn ? 'register' : 'login'}?redirect=${encodeURIComponent(destination)}`
-  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref} observationId={observationId}
-    reportLabel={activeWorld ? 'View My Observation' : undefined} />
+  return <DashboardParallaxBoard snapshot={data} reportHref={reportHref} observationId={observationId} activeWorld={activeWorld ?? undefined} />
 }

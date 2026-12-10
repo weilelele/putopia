@@ -1,11 +1,12 @@
 'use client'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { ArchiveButton } from '@/components/archive-button'
 import { WorldByline } from '@/components/world-byline'
+import { WorldObservationLink } from '@/components/world-observation-link'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 import { WorldReportSheet } from '@/components/world-report-sheet'
 import { useDeviceReporter } from '@/lib/use-device-reporter'
 import type { ReportKind } from '@/lib/world-reports'
@@ -69,7 +70,8 @@ function WorldRow({ world, open, onToggle, onReport }: {
         <div className="world-actions world-row__actions" id={panelId} onClick={(e) => e.stopPropagation()}>
           <ArchiveButton variant="secondary" size="compact" onClick={() => onReport('observation')}>REPORT OBSERVATION</ArchiveButton>
           <ArchiveButton variant="secondary" size="compact" onClick={() => onReport('anomaly')}>REPORT ANOMALY</ArchiveButton>
-          <Link className="archive-button archive-button--primary archive-button--compact world-actions__lead" href={`/worlds/${encodeURIComponent(world.id)}`} prefetch={false}>MORE INFO →</Link>
+          <WorldObservationLink className="archive-button archive-button--primary archive-button--compact world-actions__lead" worldId={world.id}
+            href={worldObservationHref(world.id, '/worlds?section=observe')} prefetch={false}>MORE INFO →</WorldObservationLink>
         </div>
       )}
     </li>

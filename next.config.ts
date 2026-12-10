@@ -9,7 +9,11 @@ const nextConfig: NextConfig = {
     '/api/share/explore/[taskId]': ['src/assets/fonts/*.ttf'],
   },
   async redirects() {
-    return [{ source: '/signal', destination: EXPLORE_VOTES_HREF, permanent: true }]
+    return [
+      { source: '/signal', destination: EXPLORE_VOTES_HREF, permanent: true },
+      // Previously shared observation links open the dialog on Worlds.
+      { source: '/worlds/:id((?!live(?:/|$)|submit(?:/|$))[^/]+)', destination: '/worlds?observation=:id', permanent: true },
+    ]
   },
   async rewrites() {
     return [

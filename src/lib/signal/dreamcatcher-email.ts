@@ -1,11 +1,12 @@
 import { parallaxArrayName } from '@/lib/parallax-brand'
+import { worldObservationHref } from '@/lib/worlds-navigation'
 
 /** One publication notification, addressed only to the original observer. */
 export function buildDreamcatcherEmail(input: { worldName: string; worldId: string; arrayName?: string; roundNumber: number; closesAt: string; siteUrl: string; kind?: 'signals_ready' | 'owner_reminder'; taskId?: string }) {
   const name = input.worldName.replace(/[\r\n]/g, ' ').slice(0, 120)
   const array = parallaxArrayName(input.arrayName ?? 'Parallax Array')
   const root = input.siteUrl.replace(/\/$/, '')
-  const url = input.taskId ? `${root}/worlds?vote=${encodeURIComponent(input.taskId)}` : `${root}/worlds/${encodeURIComponent(input.worldId)}`
+  const url = input.taskId ? `${root}/worlds?vote=${encodeURIComponent(input.taskId)}` : `${root}${worldObservationHref(input.worldId)}`
   const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const closes = new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
   const reminder = input.kind === 'owner_reminder'
