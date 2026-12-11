@@ -56,6 +56,7 @@ button{font:inherit;color:inherit}
 .stack{display:grid}
 .stack>span{grid-area:1/1;visibility:hidden}
 .stack>span.on{visibility:visible}
+#title>span:first-child{font-size:.72em;line-height:1.18}
 .chn .theme{font-size:clamp(18px,1.5vw,20px)}
 .theme{color:var(--dim);font-size:17.5px;margin:0}
 .console{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:16px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -147,6 +148,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 @media(min-width:601px) and (max-width:1100px){
   .hero{--fw:min(130vw,960px,108svh)}
   .frame{margin-top:calc(var(--fw) * -.235)}
+  .hero h1{max-width:calc(640px + 2 * max(4vw,16px))}
 }
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
@@ -206,8 +208,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 <script>
 {
 const CH=[
- {no:'00',key:'static',name:'All channels',head:'Different frequencies of me',
-  theme:'Three channels, one question: living with AI.'},
+ {no:'00',key:'static',name:'All channels',head:'Every world we imagine exists on some frequency. I build ways to tune in.',
+  theme:'Different frequencies of me'},
  {no:'01',key:'hardware',name:'Hardware Innovator',
   theme:'Bringing the virtual into the real.',
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
