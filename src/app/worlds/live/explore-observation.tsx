@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { ArchiveButton } from '@/components/archive-button'
+import { ArchiveField } from '@/components/archive-field'
+import { ArchiveTextarea } from '@/components/archive-input'
 import { ArchiveSheet } from '@/components/archive-sheet'
 import { CommentThread } from '@/components/comment-thread'
 import { ExploreSignalStill } from '@/components/explore-signal-still'
 import { WorldByline } from '@/components/world-byline'
 import { EstablishedWorldDetail } from '@/components/established-world-detail'
 import { LegacyObservationTools } from '@/components/legacy-observation-tools'
-import { getExploreObservationReport } from '@/lib/actions/worlds'
+import { getExploreObservationReport, reviseDreamcatcherObservation } from '@/lib/actions/worlds'
 import { getWorldInvestigation, type PublicInvestigation } from '@/lib/actions/signal-tasks'
 import { stillImage } from '@/lib/dashboard-media'
 import type { DreamcatcherJob } from '@/lib/dreamcatchers'
@@ -91,6 +94,11 @@ function QueuedReport({ job, onOpen }: { job: DreamcatcherJob; onOpen: (target: 
 
 type Composition = { dirty: boolean; busy: boolean }
 
+function RevisionReasons({ reasons, id }: { reasons: string[]; id?: string }) {
+  if (reasons.length === 1) return <p id={id} className={styles.revisionReason}>{reasons[0]}</p>
+  return <ul id={id} className={styles.revisionReasons}>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+}
+
 export function ExploreObservationSheet({ target, investigation, signalsAvailable, loginRedirect, onClose, onOpenVote, onNavigate }: {
   target: ObservationTarget
   investigation?: PublicInvestigation
@@ -104,6 +112,19 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
   const loaded = useObservationReport(target.worldId, target.report, true)
   const report = loaded.report === 'error' ? null : loaded.report
   const title = report?.title || target.title || 'Observation'
+  const router = useRouter()
+  const revisionField = useId()
+  const revisionForm = useId()
+  const revisionReason = useId()
+  const [draft, setDraft] = useState<string>()
+  const [savingRevision, setSavingRevision] = useState(false)
+  const [revisionError, setRevisionError] = useState('')
+  const [submittedRevision, setSubmittedRevision] = useState<{ id: string; text: string }>()
+  const revision = report?.revision?.id !== submittedRevision?.id ? report?.revision : undefined
+  const editing = !!revision && draft !== undefined
+  const descriptionChanged = editing && draft.trim() !== report?.text.trim()
+  const revisionEditor = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (editing) revisionEditor.current?.focus() }, [editing])
   const [fetched, setFetched] = useState<PublicInvestigation | null | 'error'>()
   const loadSignals = signalsAvailable === undefined && !investigation
   const [signalsAttempt, setSignalsAttempt] = useState(0)
@@ -129,8 +150,8 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
   const updateComposition = useCallback((kind: 'comment' | 'reply' | 'rescan', dirty: boolean, busy: boolean) => {
     setComposition(previous => ({ ...previous, [kind]: { dirty, busy } }))
   }, [])
-  const dirty = Object.values(composition).some(state => state.dirty)
-  const busy = Object.values(composition).some(state => state.busy)
+  const dirty = descriptionChanged || Object.values(composition).some(state => state.dirty)
+  const busy = savingRevision || Object.values(composition).some(state => state.busy)
   const latest = signals?.roundBased ? signals.days.at(-1) : undefined
   const vote = signals?.roundBased ? signals.days.find(day => day.task.id === target.returnTaskId) ?? latest : undefined
   const commentsReturn = loginRedirect ?? worldObservationHref(worldId)
@@ -140,12 +161,31 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
     return src ? [{ id: asset.id, src }] : []
   })
 
-  return <ArchiveSheet open onClose={onClose} title={title} dirty={dirty} busy={busy} className={styles.observationDialog} bodyLabel="Observation content">
-    {established ? <EstablishedWorldDetail world={world} loginRedirect={commentsReturn} onNavigate={onNavigate} onCompositionChange={updateComposition} /> : <>
+  async function submitRevision(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!revision || draft === undefined || !descriptionChanged || busy) return
+    const text = draft.trim()
+    setSavingRevision(true)
+    setRevisionError('')
+    try {
+      const { error } = await reviseDreamcatcherObservation(worldId, revision.id, text)
+      if (error) { setRevisionError(error); return }
+      setSubmittedRevision({ id: revision.id, text })
+      setDraft(undefined)
+      refresh()
+      router.refresh()
+    } catch {
+      setRevisionError('Your update could not be confirmed. Try again.')
+    } finally {
+      setSavingRevision(false)
+    }
+  }
+
+  const details = <>
     {report?.submitter || signals?.originalSubmitter ? <ExploreSubmitterByline submitter={report?.submitter ?? signals?.originalSubmitter} />
       : world?.discoverer_name ? <WorldByline label="Discovered by" byline={{ name: world.discoverer_name, profileId: world.discoverer_id, pending: false }} /> : null}
     <section aria-label="Original report">
-      <ReportText {...loaded} />
+      {submittedRevision && !report ? <p className={styles.observationText}>{submittedRevision.text}</p> : <ReportText {...loaded} />}
     </section>
     {world && <LegacyObservationTools world={world} investigation={signals} refresh={refresh} onCompositionChange={updateComposition} />}
     {(!signals || signals.roundBased) && <section className={styles.observationSection} aria-label="Signals">
@@ -169,6 +209,33 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
       <CommentThread subjectType="world" subjectId={target.worldId} subjectTitle={title} posthogEvent="world_comment_sent" compact allowImages
         loginRedirect={commentsReturn} onCompositionChange={updateComposition} />
     </div>}
-    </>}
+  </>
+
+  const footer = editing ? <ArchiveButton fullWidth type="submit" form={revisionForm} loading={savingRevision}
+    disabled={!descriptionChanged || draft.trim().length < 20}>Resubmit observation</ArchiveButton>
+    : revision ? <ArchiveButton fullWidth disabled={dirty || busy} onClick={() => setDraft(report?.text ?? '')}>Edit observation</ArchiveButton> : undefined
+
+  return <ArchiveSheet open onClose={onClose} title={editing ? 'Edit observation' : title} dirty={dirty} busy={busy}
+    className={styles.observationDialog} bodyLabel="Observation content" footer={footer}>
+    {established ? <EstablishedWorldDetail world={world} loginRedirect={commentsReturn} onNavigate={onNavigate} onCompositionChange={updateComposition} />
+      : editing ? <form id={revisionForm} className={styles.revisionEditor} onSubmit={submitRevision}>
+        <RevisionReasons reasons={revision.reasons} id={revisionReason} />
+        <ArchiveField htmlFor={revisionField} label="Original report" error={revisionError || undefined}>
+          <ArchiveTextarea ref={revisionEditor} id={revisionField} rows={6} value={draft} disabled={savingRevision} minLength={20} maxLength={2000} required
+            aria-describedby={revisionError ? `${revisionReason} ${revisionField}-error` : revisionReason} onChange={event => setDraft(event.target.value)} />
+        </ArchiveField>
+      </form> : revision ? <>
+        <section aria-label="Input review">
+          <h3 className={styles.revisionHeading}>Needs revision</h3>
+          <RevisionReasons reasons={revision.reasons} />
+        </section>
+        <details className={styles.revisionDetails}>
+          <summary>Full observation <ChevronRight size={16} aria-hidden /></summary>
+          <div className={styles.revisionDetailContent}>{details}</div>
+        </details>
+      </> : <>
+        {submittedRevision && <p role="status" className={styles.observationNote}>Observation updated and returned to the search queue.</p>}
+        {details}
+      </>}
   </ArchiveSheet>
 }

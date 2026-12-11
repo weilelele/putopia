@@ -9,6 +9,6 @@ export function worldObservationHref(worldId: string, page = '/worlds') {
 
 export function worldIdFromLegacyHref(href: string | null | undefined) {
   const match = href?.match(/^\/worlds\/([^/?#]+)(?:[?#]|$)/)
-  if (!match || ['live', 'submit'].includes(match[1])) return
+  if (!match || ['live', 'submit', 'revision'].includes(match[1])) return
   try { return decodeURIComponent(match[1]) } catch { return undefined }
 }
