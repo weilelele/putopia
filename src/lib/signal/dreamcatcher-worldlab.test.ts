@@ -3,12 +3,16 @@ import sharp from 'sharp'
 import { buildWorldLabRequest, type RoundInput } from './dreamcatcher-worldlab-model'
 import { downloadWorldLabMedia } from './dreamcatcher-worldlab-media'
 import { syncDreamcatcherWorldLab } from './dreamcatcher-worldlab'
+import { WorldLabToolError } from './worldlab-client'
+import { originalReportReasons, readInputReviewFindings } from '@/lib/observation-input-review'
 
 const mock = vi.hoisted(() => ({
   rpc: vi.fn(), submit: vi.fn(), getBatch: vi.fn(), retryFailed: vi.fn(), close: vi.fn(), upload: vi.fn(),
 }))
 vi.mock('server-only', () => ({}))
-vi.mock('./worldlab-client', () => ({ connectWorldLab: async () => mock, WorldLabToolError: class extends Error {} }))
+vi.mock('./worldlab-client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./worldlab-client')>(), connectWorldLab: async () => mock,
+}))
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({ rpc: mock.rpc, storage: { from: () => ({
     upload: mock.upload,
@@ -29,6 +33,7 @@ beforeEach(() => {
     switch (name) {
       case 'claim_dreamcatcher_worldlab': return { data: [{ id: 'observatory', lease: 'lease', input, state: structuredClone(state) }], error: null }
       case 'prepare_dreamcatcher_worldlab': state.payload = args.p_payload; return { data: true, error: null }
+      case 'reject_dreamcatcher_worldlab_input': return { data: true, error: null }
       case 'save_dreamcatcher_worldlab':
       case 'complete_dreamcatcher_worldlab':
         Object.assign(state, structuredClone(args.p_state))
@@ -40,6 +45,22 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('Parallax WorldLab worker', () => {
+  it('stops on explicit input rejection and keeps diagnostics out of routine retry and poll calls', async () => {
+    const findings = readInputReviewFindings([
+      { source: 'worldDescription', field: 'worldDescription', candidateId: null, rule: 'real_person', reason: 'Report reason', checkId: 'chk_owner' },
+      { source: 'instruction', field: 'targets[0].instruction', candidateId: 'one', rule: 'real_person', reason: 'Internal reason', checkId: 'chk_internal' },
+    ])
+    mock.submit.mockRejectedValueOnce(new WorldLabToolError('INPUT_REJECTED', findings))
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'input-rejected' }])
+    expect(mock.rpc).toHaveBeenCalledWith('reject_dreamcatcher_worldlab_input', expect.objectContaining({ p_lease: 'lease', p_findings: findings }))
+    expect(mock.rpc.mock.calls.some(([name]) => name === 'save_dreamcatcher_worldlab')).toBe(false)
+    expect(mock.submit).toHaveBeenCalledTimes(1)
+    expect(mock.getBatch).not.toHaveBeenCalled()
+    expect(mock.retryFailed).not.toHaveBeenCalled()
+    expect(originalReportReasons(findings)).toEqual(['The original report depicts an identifiable real person.'])
+    expect(originalReportReasons(findings.slice(1))).toEqual([])
+  })
+
   it('resends the saved request after a lost submit response and keeps the received batch', async () => {
     mock.submit.mockRejectedValueOnce(new Error('connection timed out')).mockResolvedValueOnce({ batchId, requestId: payload.requestId, worldId: input.worldId })
     expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'retry-sync' }])

@@ -56,6 +56,7 @@ function localTime(timeZone: string, now: number) {
 }
 
 function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | undefined, now: number) {
+  if (job.roundStatus === 'input_rejected') return job.revision ? 'Needs revision' : 'Search paused'
   if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
   if (job.status === 'awaiting_vote') {
     const task = investigation?.days.at(-1)?.task
@@ -87,14 +88,17 @@ function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, on
     if (!loggedIn) return <div className={roomStyles.signIn}><p>Log in to follow your observations.</p><ArchiveLinkButton href="/login?redirect=%2Fworlds%2Flive" variant="secondary">LOG IN</ArchiveLinkButton></div>
     const own = myObservations
     if (!own.length) return <div className={styles.emptyRoom}>NO ONGOING EXPLORATIONS</div>
-    return own.map(job => (
-      <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`} key={job.id}
+    return own.map(job => <div key={job.id}>
+      <button type="button" className={`${roomStyles.queueSummary} ${roomStyles.observationRow}`}
         aria-haspopup="dialog" onClick={event => onObservation({ worldId: job.worldId, title: job.title }, event.currentTarget)}>
         <span className={roomStyles.queueTitle}>{job.title}</span>
-        <span className={roomStyles.queueMeta}>{jobStatus(job, items?.find(item => item.worldId === job.worldId), now)}</span>
+        <span className={roomStyles.queueMeta} data-active={!!job.revision}>{jobStatus(job, items?.find(item => item.worldId === job.worldId), now)}</span>
         <ChevronRight aria-hidden size={14} />
       </button>
-    ))
+      {job.revision && <ul className={roomStyles.mineReviewReasons}>
+        {job.revision.reasons.map(reason => <li key={reason}>{reason}</li>)}
+      </ul>}
+    </div>)
   }
   if (!items) return <p className={styles.emptyRoom} role="alert">Votes are temporarily unavailable.</p>
   const publicVotes = items.flatMap(investigation => {

@@ -10,6 +10,7 @@ import { requirePublishingArchitect, resolvePublishingIdentity } from '@/lib/pub
 import { getPendingReplayWorldIds, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { readExploreSubmitters } from '@/lib/explore-submitters'
 import { stillImage } from '@/lib/dashboard-media'
+import { getOwnedObservationInputReviews } from '@/lib/observation-input-reviews.server'
 
 /** Stable / verified worlds (the main archive). Public + identical for everyone,
  *  so cached 60 s to cut DB load on the console; edits self-heal within the window. */
@@ -402,7 +403,30 @@ export async function getExploreObservationReport(worldId: string, includeWorld 
     submitterId = legacy.data?.initiator_id ?? null
   }
   const submitter = submitterId ? await readExploreSubmitters([submitterId]).then(profiles => profiles.get(submitterId) ?? null).catch(() => null) : null
-  return { title: data.name_en || data.name, text: data.description, submitter, world: includeWorld ? data : undefined }
+  const viewer = includeWorld && data.submitted_by && data.lifecycle_state === 'syncing' ? await getRegisteredParallaxViewer() : null
+  const revision = viewer && viewer.id === data.submitted_by
+    ? (await getOwnedObservationInputReviews(viewer.id, worldId)).get(worldId) : undefined
+  return { title: data.name_en || data.name, text: data.description, submitter, world: includeWorld ? data : undefined, revision }
+}
+
+export async function reviseDreamcatcherObservation(worldId: string, reviewId: string, draft: string) {
+  const viewer = await getRegisteredParallaxViewer()
+  if (!viewer) return { error: 'Log in to revise your observation.' }
+  if (process.env.VERCEL_ENV === 'preview') return { error: 'Observation updates are unavailable in this preview.' }
+  if (typeof worldId !== 'string' || !worldId || worldId.length > 160 || typeof reviewId !== 'string'
+    || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(reviewId)
+    || typeof draft !== 'string' || draft.trim().length < 20 || draft.trim().length > 2000) {
+    return { error: 'Use between 20 and 2,000 characters for your observation.' }
+  }
+  const { data, error } = await (createAdminClient() as SupabaseClient).rpc('revise_dreamcatcher_observation', {
+    p_user: viewer.id, p_world: worldId, p_review: reviewId, p_description: draft.trim(),
+  })
+  if (error) return { error: 'Your update could not be saved. Try again.' }
+  if (!data) return { error: 'This revision is no longer available. Reopen the observation to see its current status.' }
+  revalidatePath('/worlds')
+  revalidatePath('/worlds/live')
+  revalidatePath('/console')
+  return { error: null }
 }
 
 export async function createWorld(world: WorldInsert) {

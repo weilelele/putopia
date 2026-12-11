@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
     return [
       { source: '/signal', destination: EXPLORE_VOTES_HREF, permanent: true },
       // Previously shared observation links open the dialog on Worlds.
-      { source: '/worlds/:id((?!live(?:/|$)|submit(?:/|$))[^/]+)', destination: '/worlds?observation=:id', permanent: true },
+      { source: '/worlds/:id((?!(?:live|submit|revision)(?:/|$))[^/]+)', destination: '/worlds?observation=:id', permanent: true },
     ]
   },
   async rewrites() {

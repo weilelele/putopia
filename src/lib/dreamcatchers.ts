@@ -4,6 +4,8 @@ import { parallaxArrayName } from './parallax-brand'
 import { createAdminClient } from '@/lib/supabase/server'
 import { publicDreamcatchers } from '@/lib/dreamcatcher-publication'
 import { BAY_AREA_PARALLAX, getReleasedSearchAssets } from './dreamcatcher-search-previews'
+import { getOwnedObservationInputReviews } from './observation-input-reviews.server'
+import type { ObservationInputReview } from './observation-input-review'
 
 export { BAY_AREA_PARALLAX }
 
@@ -23,6 +25,7 @@ export type DreamcatcherJob = {
   /** Curated position in the shared Explore queue; lower goes first. */
   queueRank?: number | null
   searchStartedAt?: string
+  revision?: ObservationInputReview
 }
 
 export type DreamcatcherRoom = {
@@ -89,6 +92,8 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
   const publicQueue = rooms.flatMap(room => mapJobs(room.id)).filter(job => !stagedIds.has(job.worldId) && isDeviceQueueEntry(job))
   const bay = rooms.find(room => room.slug === BAY_AREA_PARALLAX)
   if (!bay) return []
+  const ownJobs = user ? rooms.flatMap(item => mapJobs(item.id, user.id)).filter(job => !stagedIds.has(job.worldId)) : []
+  const revisions = user && ownJobs.some(job => job.roundStatus === 'input_rejected') ? await getOwnedObservationInputReviews(user.id) : null
   const mappedRooms: DreamcatcherRoom[] = [bay].map((room: Record<string, unknown>) => ({
     id: room.id as string,
     slug: room.slug as string,
@@ -106,7 +111,7 @@ export async function listDreamcatcherRooms(): Promise<DreamcatcherRoom[]> {
     awaitingWorldLab: publicQueue.some(job => job.sharedQueue && job.roundStatus === 'awaiting_assets')
       || (stagedJobs.length > 0 && !publicQueue.some(job => job.sharedQueue && job.roundStatus === 'processing')),
     myObservations: user ? [
-      ...rooms.flatMap(item => mapJobs(item.id, user.id)).filter(job => !stagedIds.has(job.worldId)),
+      ...ownJobs.map(job => ({ ...job, revision: revisions?.get(job.worldId) })),
       ...stagedJobs.filter((_, index) => stagedRows[index].worlds?.submitted_by === user.id),
     ] : [],
   }))

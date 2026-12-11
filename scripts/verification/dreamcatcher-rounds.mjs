@@ -552,4 +552,63 @@ assert.equal((await readRound(threeOptionWorld)).status, 'settled')
 assert.equal((await one('select lifecycle_state from worlds where id=$1', [threeOptionWorld])).lifecycle_state, 'stable')
 assert.equal((await one('select count(*)::int n from world_final_assets where world_id=$1', [threeOptionWorld])).n, 1)
 console.log('PASS: the variable-round guard settles both 2 → 1 and 3 → 2 → 1 ballots, preserves the early-publication guard, and releases the search lane')
+
+await db.exec(await readFile('supabase/schema_v149.sql', 'utf8'))
+await db.exec(await readFile('supabase/schema_v151.sql', 'utf8'))
+const author = '00000000-0000-4000-8000-000000000008'
+const otherAuthor = '00000000-0000-4000-8000-000000000009'
+const rejectedWorld = await hold(author, '10000000-0000-4000-8000-000000000038')
+await db.exec('select advance_dreamcatcher_rounds()')
+const nextWorld = await hold(otherAuthor, '10000000-0000-4000-8000-000000000039')
+async function claimReviewWork(worldId) {
+  const work = await one('select * from claim_dreamcatcher_worldlab(1)')
+  assert.equal(work.input.worldId, worldId)
+  await db.query('select prepare_dreamcatcher_worldlab($1,$2,$3)', [work.id, work.lease, {
+    requestId: `putopia-dreamcatcher-${work.id}`, worldId, roundNumber: work.input.roundNumber,
+    worldDescription: work.input.dream.description,
+  }])
+  return work
+}
+const authorWork = await claimReviewWork(rejectedWorld)
+const originalFindings = [{source:'worldDescription', field:'worldDescription', candidateId:null, reason:'Original text could not be accepted', rule:'real_person', checkId:'chk_test_original'}]
+const recordRejection = (work, findings) => one('select reject_dreamcatcher_worldlab_input($1,$2,$3) as ok', [work.id, work.lease, JSON.stringify(findings)])
+assert.equal((await one('select claim_dreamcatcher_revision_mail() as notice')).notice, null)
+assert.equal((await recordRejection(authorWork, originalFindings)).ok, true)
+assert.equal((await recordRejection(authorWork, originalFindings)).ok, false, 'A stale lease cannot send another notice')
+assert.equal((await readRound(rejectedWorld)).status, 'input_rejected')
+assert.equal((await one('select count(*)::int n from claim_dreamcatcher_worldlab(1)')).n, 0, 'Rejected payloads are never claimed for retry')
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(nextWorld)).status, 'processing', 'The next report takes the search slot')
+const authorNotice = (await one('select claim_dreamcatcher_revision_mail() as notice')).notice
+assert.equal(authorNotice.worldId, rejectedWorld)
+assert.equal(authorNotice.initiatorId, author)
+assert.equal((await one('select claim_dreamcatcher_revision_mail() as notice')).notice, null)
+assert.equal((await one('select finish_dreamcatcher_revision_mail($1,$2,$3,null) as ok', [authorNotice.reviewId, authorNotice.leaseToken, 'fake-provider'])).ok, true)
+assert.equal((await one('select claim_dreamcatcher_revision_mail() as notice')).notice, null)
+assert.equal((await one("select has_table_privilege('authenticated','dreamcatcher_input_reviews','select') as allowed")).allowed, false)
+assert.equal((await one("select has_function_privilege('authenticated','revise_dreamcatcher_observation(uuid,text,uuid,text)','execute') as allowed")).allowed, false)
+
+const work2 = await claimReviewWork(nextWorld)
+const systemFindings = [{source:'instruction', field:'targets[0].instruction', candidateId:'one', reason:'Operator review is needed', rule:'real_person', checkId:'chk_test_system'}]
+assert.equal((await recordRejection(work2, systemFindings)).ok, true)
+assert.equal((await one('select claim_dreamcatcher_revision_mail() as notice')).notice, null, 'System instructions never email their world author')
+assert.equal((await one('select retry_dreamcatcher_generation($1) as ok', [work2.id])).ok, false, 'Manual recheck cannot resend a rejected payload')
+const systemReview = await one('select id,findings from dreamcatcher_input_reviews where round_id=$1', [(await readRound(nextWorld)).id])
+assert.equal(systemReview.findings[0].checkId, 'chk_test_system')
+const revise = (user, worldId, reviewId, description) => one('select revise_dreamcatcher_observation($1,$2,$3,$4) as ok', [user, worldId, reviewId, description])
+const betterReport = 'A revised report about a station drifting above the sea.'
+assert.equal((await revise(otherAuthor, rejectedWorld, authorNotice.reviewId, betterReport)).ok, false)
+assert.equal((await revise(otherAuthor, nextWorld, systemReview.id, betterReport)).ok, false)
+assert.equal((await revise(author, rejectedWorld, authorNotice.reviewId, authorWork.input.dream.description)).ok, false)
+assert.equal((await revise(author, rejectedWorld, authorNotice.reviewId, betterReport)).ok, true)
+assert.equal((await revise(author, rejectedWorld, authorNotice.reviewId, betterReport)).ok, true, 'A lost save response does not start another run')
+await db.exec('select advance_dreamcatcher_rounds()')
+const revisedWork = await claimReviewWork(rejectedWorld)
+assert.notEqual(revisedWork.id, authorWork.id)
+assert.equal(revisedWork.input.dream.description, betterReport)
+assert.equal(revisedWork.input.roundId, authorWork.input.roundId)
+assert.equal((await recordRejection(revisedWork, originalFindings)).ok, true)
+const revisedNotice = (await one('select claim_dreamcatcher_revision_mail() as notice')).notice
+assert.notEqual(revisedNotice.reviewId, authorNotice.reviewId, 'A separate rejection may send one new notice')
+console.log('PASS: explicit rejection releases the queue, private author notices are leased once per revision, and an edited report rejoins its original round with a new request')
 await db.close()

@@ -31,6 +31,17 @@ describe('only notify the original submitter when a round is published', () => {
     expect(await sendDreamcatcherNotifications()).toEqual({ sent: 0, failed: 1 })
     expect(state.rpc).toHaveBeenCalledWith('finish_dreamcatcher_notification', expect.objectContaining({ p_error: 'Resend unavailable' }))
   })
+  it('sends a private revision CTA with one delivery key per rejection', async () => {
+    state.rpc.mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: { ...notice, reviewId: 'review', closesAt: null }, error: null })
+    expect(await sendDreamcatcherNotifications()).toEqual({ sent: 1, failed: 0 })
+    expect(state.resolve.mock.calls[0][1]).toBe('original')
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      to: 'owner@example.invalid', subject: 'Your Observation Needs a Revision', idempotencyKey: 'dreamcatcher-input-revision/review',
+      html: expect.stringContaining('REVIEW OBSERVATION'), text: expect.stringContaining('/worlds/revision?observation=world'),
+    }))
+    expect(state.rpc).toHaveBeenCalledWith('finish_dreamcatcher_revision_mail', expect.objectContaining({ p_review: 'review', p_lease: 'lease' }))
+  })
   it('escapes world names and produces a result link without leaking unpublished media', () => {
     const copy = buildDreamcatcherEmail({ ...notice, siteUrl: 'https://example.com' })
     expect(copy.html).toContain('&lt;Dream&gt;')

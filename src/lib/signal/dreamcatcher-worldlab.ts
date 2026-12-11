@@ -152,6 +152,13 @@ export async function syncDreamcatcherWorldLab(token: string) {
       try {
         return { requestId: job.id, status: await processJob(job, client) }
       } catch (error) {
+        if (error instanceof WorldLabToolError && error.code === 'INPUT_REJECTED') {
+          const { data, error: rejectionError } = await db.rpc('reject_dreamcatcher_worldlab_input', {
+            p_request: job.id, p_lease: job.lease, p_findings: error.findings,
+          })
+          if (rejectionError) throw new Error('Could not record WorldLab input review')
+          return { requestId: job.id, status: data ? 'input-rejected' : 'superseded' }
+        }
         const terminal = error instanceof WorldLabToolError && TERMINAL_ERRORS.has(error.code)
         const message = error instanceof WorldLabToolError ? error.message : 'WorldLab sync or archive failed'
         await release(job, 'failed', message, terminal ? null : 60_000)
