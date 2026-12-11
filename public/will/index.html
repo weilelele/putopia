@@ -46,7 +46,7 @@ button{font:inherit;color:inherit}
 /* the slogan, a faint broadcast in the static at 00 (landscape) */
 .hole{container-type:size}
 .sig{display:grid;place-content:center;text-align:center;transition:opacity .3s;pointer-events:none}
-.sig p{margin:0;max-width:none;font:700 5.1cqw/1.5 var(--mono);white-space:nowrap;color:#eef2f6;text-shadow:0 0 6px rgb(150 190 255/.75),0 0 18px rgb(120 160 230/.45);animation:sig 5.2s infinite}
+.sig p{margin:0;max-width:none;font:700 5.7cqw/1.5 var(--mono);white-space:nowrap;color:#eef2f6;text-shadow:0 0 6px rgb(150 190 255/.75),0 0 18px rgb(120 160 230/.45);animation:sig 5.2s infinite}
 @keyframes sig{0%,100%{opacity:.8}7%{opacity:.45}8%{opacity:.85;transform:translateX(1px)}9%{transform:none}31%{opacity:.62}46%{opacity:.88}63%{opacity:.5;filter:blur(.6px)}66%{opacity:.82;filter:none}84%{opacity:.68}}
 #title .p{display:none}
 .scrtx{display:grid;place-content:center;text-align:center;font-family:var(--mono);background:radial-gradient(#1a2233,#05070c 75%)}
@@ -124,8 +124,6 @@ button{font:inherit;color:inherit}
 .pic{position:relative;border-radius:8px;overflow:hidden;max-width:440px}
 .pic img{width:100%}
 .pic::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 45%,transparent 60%,rgba(0,0,0,.45) 100%)}
-.tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 28px;padding:0;list-style:none}
-.tags li{font:700 15px var(--mono);border:1px solid var(--line2);border-radius:99px;padding:6px 14px}
 .cv{display:grid;margin:0 0 8px;padding:0;list-style:none;border-top:1px solid var(--line)}
 .cv li{display:grid;grid-template-columns:8em minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
 .cv .y{font:14px var(--mono);color:var(--faint);padding-top:3px}
@@ -143,14 +141,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   .frame{order:2;position:relative;left:auto;width:var(--fw);height:auto;margin:calc(var(--fw) * -.17) 0 0 calc(50vw - var(--fw) * .485);-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
   .console,.chn{position:relative;z-index:5;width:min(100%,calc(560px + 2 * max(4vw,16px)));padding-inline:max(4vw,16px)}
   .console{order:3;margin-top:calc(var(--fw) * -.3)}
-  /* portrait: the headline stays put above the set; "I am a …" and the theme sit under the dial, next to the channel they name */
-  #title{opacity:1!important}
-  #title>span{display:none}
-  #title>span:first-child{display:block;visibility:visible}
+  /* portrait: the slogan plays inside the set, so the set comes first; "I am a …" and the theme sit under the dial, next to the channel they name */
+  .hero h1{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .frame{margin-top:calc(var(--fw) * -.1)}
   .chn{order:4;margin-top:22px}
-  .sig{display:none}
-  #title .p{display:inline}
-  #title .l{display:none}
   .chn.off{display:none}
   .who{display:grid}
   .chn .stack>span{display:none}
@@ -165,8 +159,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 }
 @media(min-width:601px) and (max-width:1100px){
   .hero{--fw:min(130vw,960px,108svh)}
-  .frame{margin-top:calc(var(--fw) * -.235)}
-  .hero h1{max-width:calc(640px + 2 * max(4vw,16px))}
+  .frame{margin-top:calc(var(--fw) * -.16)}
 }
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
@@ -209,7 +202,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
     <div>
       <h2 id="fm">Weile Yang</h2>
       <p class="intro fm-intro">I’ve worked across games, hardware and education. Through all of it, I’ve believed in the power of imagination and the inner world. In the age of AI, I want to create a new kind of connection between people and the worlds they imagine.</p>
-      <ul class="tags"><li>Game Designer</li><li>Hardware Designer</li><li>Curriculum Designer</li></ul>
       <p class="sub">Experience</p>
       <ul class="cv">
         <li><span class="y">2019–2021</span><div><b>ByteDance · Dali Education</b><p>Lead product manager for K-12 smart learning hardware, including the Dali Smart Learning Lamp. I designed how learning moves forward on the device itself: progression, feedback and rewards, across industrial design, hardware, pedagogy and software.</p></div></li>
