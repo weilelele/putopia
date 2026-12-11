@@ -188,7 +188,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
     <div class="pic"><img src="/will/img/me.jpg" alt="Stylised portrait of Will Yang, smiling, with glasses" loading="lazy"></div>
     <div>
       <h2 id="fm">Weile Yang</h2>
-      <p class="intro fm-intro">I spent ten years designing games: systems that make people want to come back, together. Now I design how people and AI might share a life.</p>
+      <p class="intro fm-intro">I’ve worked across games, hardware and education. Through all of it, I’ve believed in the power of imagination and the inner world. In the age of AI, I want to create a new kind of connection between people and the worlds they imagine.</p>
       <ul class="tags"><li>Game Designer</li><li>Hardware Designer</li><li>Curriculum Designer</li></ul>
       <p class="sub">Experience</p>
       <ul class="cv">
@@ -209,7 +209,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 {
 const CH=[
  {no:'00',key:'static',name:'All channels',head:'Every world we imagine exists on some frequency. I build ways to tune in.',
-  theme:'Different frequencies of me'},
+  theme:''},
  {no:'01',key:'hardware',name:'Hardware Innovator',
   theme:'Bringing the virtual into the real.',
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
@@ -323,7 +323,7 @@ function paint(n){
   prog.classList.add('out');
   setTimeout(()=>{
     if(!n){
-      prog.innerHTML=`<h2>Underneath all three, one question: how will people and AI live together?</h2>
+      prog.innerHTML=`<h2>Tune in and find the different frequencies of me.</h2>
       <div class="themes">${CH.slice(1).map((x,i)=>`<button class="th" type="button" data-i="${i+1}"><img src="/will/img/${x.projects[0].g[0][0]}.jpg" alt="" loading="lazy"><span class="who"><b>${x.no}</b>${x.name}</span><span class="q">${x.theme}</span><span class="ps">${x.projects.map(y=>esc(y.t)).join(' · ')}</span></button>`).join('')}</div>`;
     }else{
       prog.innerHTML=`<p class="sh"><span><b>${c.no}</b>${c.name}</span></p><p class="intro">${c.lede}</p>`+c.projects.map(proj).join('');
