@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
       // Dreamcatcher scenes prototype: a static page exported into
       // public/dreamcatcher from the standalone dreamcatcher project.
       { source: '/dreamcatcher', destination: '/dreamcatcher/index.html' },
+      // Weile Yang's personal homepage: a static page in public/will.
+      { source: '/will', destination: '/will/index.html' },
     ]
   },
   async headers() {
