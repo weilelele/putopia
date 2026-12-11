@@ -43,6 +43,12 @@ button{font:inherit;color:inherit}
 .hole img{object-fit:cover;filter:brightness(.9) contrast(1.06) saturate(.92);transition:opacity .15s,filter .6s}
 .hole img.ghost{filter:blur(9px) brightness(.55) saturate(.6);transform:scale(1.08)}
 .hole video{object-fit:cover;opacity:0}
+/* the slogan, a faint broadcast in the static at 00 (landscape) */
+.hole{container-type:size}
+.sig{display:grid;place-content:center;text-align:center;transition:opacity .3s;pointer-events:none}
+.sig p{margin:0;max-width:none;font:700 5.1cqw/1.5 var(--mono);white-space:nowrap;color:#eef2f6;text-shadow:0 0 6px rgb(150 190 255/.75),0 0 18px rgb(120 160 230/.45);animation:sig 5.2s infinite}
+@keyframes sig{0%,100%{opacity:.8}7%{opacity:.45}8%{opacity:.85;transform:translateX(1px)}9%{transform:none}31%{opacity:.62}46%{opacity:.88}63%{opacity:.5;filter:blur(.6px)}66%{opacity:.82;filter:none}84%{opacity:.68}}
+#title .p{display:none}
 .scrtx{display:grid;place-content:center;text-align:center;font-family:var(--mono);background:radial-gradient(#1a2233,#05070c 75%)}
 .scrtx b{font-size:clamp(34px,4.4vw,60px);line-height:1}
 .scrtx span{font-size:14px;color:var(--dim);margin-top:6px}
@@ -142,6 +148,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   #title>span{display:none}
   #title>span:first-child{display:block;visibility:visible}
   .chn{order:4;margin-top:22px}
+  .sig{display:none}
+  #title .p{display:inline}
+  #title .l{display:none}
   .chn.off{display:none}
   .who{display:grid}
   .chn .stack>span{display:none}
@@ -161,7 +170,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 }
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
-@media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}}
+@media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}.sig p{animation:none}}
+@media(min-width:1101px){#channels>h2{display:none}#channels>h2+.themes{margin-top:0}}
 </style>
 </head>
 <body>
@@ -176,6 +186,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
       <video id="scrv" muted loop playsinline preload="none" hidden></video>
       <div class="scrtx" id="scrtx" hidden><b id="sbig"></b><span id="ssub"></span></div>
       <video id="static" src="/will/media/tuning.mp4" muted loop playsinline preload="auto"></video>
+      <div class="sig" id="sig"><p>Every world we imagine<br>exists on some frequency.<br>I build ways to tune in.</p></div>
       <div class="crt"></div>
     </div>
   </div>
@@ -217,7 +228,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 <script>
 {
 const CH=[
- {no:'00',key:'static',name:'All channels',head:'Every world we imagine exists on some frequency. I build ways to tune in.',
+ {no:'00',key:'static',name:'All channels',head:'Every world we imagine exists on some frequency. I build ways to tune in.',cue:'Tune in and find the different frequencies of me.',
   theme:''},
  {no:'01',key:'hardware',name:'Hardware Innovator',
   theme:'Bringing the virtual into the real.',
@@ -270,7 +281,7 @@ let t='';for(let i=0;i<=N*8;i++)t+=`<i class="${i%8?'':'major'}" style="left:${i
 $('ticks').innerHTML=t;
 $('marks').innerHTML=CH.map((c,i)=>`<button type="button" data-i="${i}" style="left:${i/N*100}%" aria-label="Channel ${c.no}">${c.no}</button>`).join('');
 const marks=[...$('marks').children];
-$('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:c.head}</span>`).join('');
+$('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:`<span class="l">${c.cue}</span><span class="p">${c.head}</span>`}</span>`).join('');
 $('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:''}</span>`).join('');
 $('chtheme').innerHTML=CH.map(c=>`<span>${c.theme}</span>`).join('');
 
@@ -287,6 +298,7 @@ function screen(s,ghost){
 }
 function render(){
   const n=Math.round(p),d=Math.abs(p-n),lock=d<.08;
+  $('sig').style.opacity=n===0?Math.max(0,1-d*6):0;
   noiseLvl=lock&&n===0?.5:Math.min(1,d*2.6);
   $('needle').style.setProperty('--p',p/N);
   knob.style.setProperty('--a',`${-135+p/N*270}deg`);
