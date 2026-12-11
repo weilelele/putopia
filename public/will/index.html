@@ -154,6 +154,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   #channels{padding-top:20px}
   .intro{font-size:18px;padding-top:22px;border-top:1px solid var(--line)}
   #channels>.sh{display:none}
+  /* 00's line sits where "I am a …" sits on 01–03: same type, so tuning swaps words, not styles */
+  #channels>h2{font:700 clamp(30px,6.4vw,44px)/1.1 var(--mono);letter-spacing:-.015em;max-width:none}
   .themes{grid-template-columns:minmax(0,1fr);margin-inline:0}
   .th{border-left:0;padding-inline:0;border-bottom:1px solid var(--line)}
 }
