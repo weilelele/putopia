@@ -144,18 +144,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   /* portrait: the slogan plays inside the set, so the set comes first; "I am a …" and the theme sit under the dial, next to the channel they name */
   .hero h1{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .frame{margin-top:calc(var(--fw) * -.1)}
-  .chn{order:4;margin-top:22px}
-  .chn.off{display:none}
+  .chn{order:4;margin-top:22px;flex-grow:1}
+  /* the first screen is the whole set: spare height goes above the TV and below the title, which keeps one height on every channel so nothing jumps */
+  .hero{min-height:100svh}
+  .hero::before{content:"";order:1;flex:1 1 0}
   .who{display:grid}
-  .chn .stack>span{display:none}
-  .chn .stack>span.on{display:block}
   .row{grid-template-columns:minmax(0,1fr)}
   .info{position:static}
   #channels{padding-top:20px}
   .intro{font-size:18px;padding-top:22px;border-top:1px solid var(--line)}
   #channels>.sh{display:none}
-  /* 00's line sits where "I am a …" sits on 01–03: same type, so tuning swaps words, not styles */
-  #channels>h2{font:700 clamp(30px,6.4vw,44px)/1.1 var(--mono);letter-spacing:-.015em;max-width:none}
   .themes{grid-template-columns:minmax(0,1fr);margin-inline:0}
   .th{border-left:0;padding-inline:0;border-bottom:1px solid var(--line)}
 }
@@ -166,7 +164,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
 @media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}.sig p{animation:none}}
-@media(min-width:1101px){#channels>h2{display:none}#channels>h2+.themes{margin-top:0}}
+#channels>h2{display:none}#channels>h2+.themes{margin-top:0}
 </style>
 </head>
 <body>
@@ -276,7 +274,7 @@ $('ticks').innerHTML=t;
 $('marks').innerHTML=CH.map((c,i)=>`<button type="button" data-i="${i}" style="left:${i/N*100}%" aria-label="Channel ${c.no}">${c.no}</button>`).join('');
 const marks=[...$('marks').children];
 $('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:`<span class="l">${c.cue}</span><span class="p">${c.head}</span>`}</span>`).join('');
-$('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:''}</span>`).join('');
+$('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:c.cue}</span>`).join('');
 $('chtheme').innerHTML=CH.map(c=>`<span>${c.theme}</span>`).join('');
 
 const shot=pr=>pr.stat?{big:pr.stat[0],sub:pr.stat[1]}:{img:`/will/img/${pr.g[0][0]}.jpg`,alt:pr.g[0][1],vid:pr.v?`/will/media/${pr.v}.mp4`:''};
