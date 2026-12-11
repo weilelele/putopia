@@ -168,6 +168,7 @@ export const config = {
     // every match below pays a Supabase auth roundtrip.
     // /dreamcatcher is a static public prototype (public/dreamcatcher): no
     // session, no registration gate, for the page and its JSON alike.
-    '/((?!_next/static|_next/image|favicon.ico|api/stripe/webhook|api/cron|dreamcatcher(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|mp4|webm|mp3|woff2?|ttf|txt|xml|map)$).*)',
+    // /will is a static personal homepage (public/will), public in the same way.
+    '/((?!_next/static|_next/image|favicon.ico|api/stripe/webhook|api/cron|dreamcatcher(?:/|$)|will(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|mp4|webm|mp3|woff2?|ttf|txt|xml|map)$).*)',
   ],
 }
