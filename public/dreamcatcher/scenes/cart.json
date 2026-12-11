@@ -1,0 +1,12 @@
+{
+  "source": "scene-cart-B.png",
+  "width": 1024,
+  "height": 1536,
+  "screen": {
+    "x": 0.3213,
+    "y": 0.1895,
+    "w": 0.3193,
+    "h": 0.1621
+  },
+  "coverage": 0.969
+}

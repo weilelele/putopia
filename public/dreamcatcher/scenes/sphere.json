@@ -1,0 +1,12 @@
+{
+  "source": "scene-sphere-B.png",
+  "width": 1024,
+  "height": 1536,
+  "screen": {
+    "x": 0.3408,
+    "y": 0.1947,
+    "w": 0.3047,
+    "h": 0.2005
+  },
+  "coverage": 0.788
+}
