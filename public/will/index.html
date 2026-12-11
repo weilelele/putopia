@@ -57,6 +57,7 @@ button{font:inherit;color:inherit}
 .stack>span{grid-area:1/1;visibility:hidden}
 .stack>span.on{visibility:visible}
 #title>span:first-child{font-size:.72em;line-height:1.18}
+.who{display:none;font:700 clamp(30px,6.4vw,44px)/1.1 var(--mono);letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
 .chn .theme{font-size:clamp(18px,1.5vw,20px)}
 .theme{color:var(--dim);font-size:17.5px;margin:0}
 .console{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:16px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -136,7 +137,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   .frame{order:2;position:relative;left:auto;width:var(--fw);height:auto;margin:calc(var(--fw) * -.17) 0 0 calc(50vw - var(--fw) * .485);-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
   .console,.chn{position:relative;z-index:5;width:min(100%,calc(560px + 2 * max(4vw,16px)));padding-inline:max(4vw,16px)}
   .console{order:3;margin-top:calc(var(--fw) * -.3)}
-  .chn{order:1;margin-top:12px}
+  /* portrait: the headline stays put above the set; "I am a …" and the theme sit under the dial, next to the channel they name */
+  #title{opacity:1!important}
+  #title>span{display:none}
+  #title>span:first-child{display:block;visibility:visible}
+  .chn{order:4;margin-top:22px}
+  .chn.off{display:none}
+  .who{display:grid}
+  .chn .stack>span{display:none}
+  .chn .stack>span.on{display:block}
   .row{grid-template-columns:minmax(0,1fr)}
   .info{position:static}
   #channels{padding-top:20px}
@@ -176,7 +185,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
       <div class="knob" id="knob" aria-hidden="true"><i></i></div>
     </div>
     <h1 id="title" class="stack"></h1>
-    <div class="chn" id="chn" aria-live="polite"><p class="theme stack" id="chtheme"></p></div>
+    <div class="chn" id="chn" aria-live="polite"><p class="who stack" id="who"></p><p class="theme stack" id="chtheme"></p></div>
   </div>
 </header>
 
@@ -262,6 +271,7 @@ $('ticks').innerHTML=t;
 $('marks').innerHTML=CH.map((c,i)=>`<button type="button" data-i="${i}" style="left:${i/N*100}%" aria-label="Channel ${c.no}">${c.no}</button>`).join('');
 const marks=[...$('marks').children];
 $('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:c.head}</span>`).join('');
+$('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:''}</span>`).join('');
 $('chtheme').innerHTML=CH.map(c=>`<span>${c.theme}</span>`).join('');
 
 const shot=pr=>pr.stat?{big:pr.stat[0],sub:pr.stat[1]}:{img:`/will/img/${pr.g[0][0]}.jpg`,alt:pr.g[0][1],vid:pr.v?`/will/media/${pr.v}.mp4`:''};
@@ -299,7 +309,8 @@ function go(){if(!loop)loop=requestAnimationFrame(frame)}
 // tuned in: the TV plays the channel's projects in turn, the page below shows them all
 function tuneIn(n){
   cur=n;const c=CH[n];
-  ['title','chtheme'].forEach(id=>[...$(id).children].forEach((x,i)=>x.classList.toggle('on',i===n)));
+  ['title','who','chtheme'].forEach(id=>[...$(id).children].forEach((x,i)=>x.classList.toggle('on',i===n)));
+  chn.classList.toggle('off',!n);
   clearInterval(rotT);
   if(!n)screen(null,true);
   else{
