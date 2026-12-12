@@ -144,18 +144,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   /* portrait: the slogan plays inside the set, so the set comes first; "I am a …" and the theme sit under the dial, next to the channel they name */
   .hero h1{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .frame{margin-top:calc(var(--fw) * -.1)}
-  .chn{order:4;margin-top:22px}
-  .chn.off{display:none}
+  .chn{order:4;margin-top:22px;flex-grow:1}
+  /* the first screen is the whole set: spare height goes above the TV and below the title, which keeps one height on every channel so nothing jumps */
+  .hero{min-height:100svh}
+  .hero::before{content:"";order:1;flex:1 1 0}
   .who{display:grid}
-  .chn .stack>span{display:none}
-  .chn .stack>span.on{display:block}
   .row{grid-template-columns:minmax(0,1fr)}
   .info{position:static}
   #channels{padding-top:20px}
   .intro{font-size:18px;padding-top:22px;border-top:1px solid var(--line)}
   #channels>.sh{display:none}
-  /* 00's line sits where "I am a …" sits on 01–03: same type, so tuning swaps words, not styles */
-  #channels>h2{font:700 clamp(30px,6.4vw,44px)/1.1 var(--mono);letter-spacing:-.015em;max-width:none}
   .themes{grid-template-columns:minmax(0,1fr);margin-inline:0}
   .th{border-left:0;padding-inline:0;border-bottom:1px solid var(--line)}
 }
@@ -166,7 +164,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
 @media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}.sig p{animation:none}}
-@media(min-width:1101px){#channels>h2{display:none}#channels>h2+.themes{margin-top:0}}
+#channels>h2{display:none}#channels>h2+.themes{margin-top:0}
 </style>
 </head>
 <body>
@@ -204,7 +202,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
     <div>
       <h2 id="fm">Weile Yang</h2>
       <p class="intro fm-intro">I’ve worked across games, hardware and education. Through all of it, I’ve believed in the power of imagination and the inner world. In the age of AI, I want to create a new kind of connection between people and the worlds they imagine.</p>
-      <p class="sub">Experience</p>
+      <p class="sub">Previous experience</p>
       <ul class="cv">
         <li><span class="y">2019–2021</span><div><b>ByteDance · Dali Education</b><p>Lead product manager for K-12 smart learning hardware, including the Dali Smart Learning Lamp. I designed how learning moves forward on the device itself: progression, feedback and rewards, across industrial design, hardware, pedagogy and software.</p></div></li>
         <li><span class="y">2014–2019</span><div><b>NetEase Games</b><p>Lead game designer on MMORPGs with up to 3 million daily players: core systems, progression, social structures and in-game economies, through live operations and major expansions.</p></div></li>
@@ -231,7 +229,8 @@ const CH=[
    {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',v:'mc-reel',
     p:['I don’t see AI as a tool waiting for a prompt. It has its own way of existing, whether or not we are watching.','Multiverse Console is a window onto that existence. Every parallel world is what AI is dreaming, with humans.','Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
-    g:[['mc-reel','Multiverse Console product film'],['mc-room','The console on a desk at night'],['mc-energy','The console with a world in its round window']]},
+    g:[['mc-reel','Multiverse Console product film'],['mc-room','The console on a desk at night'],['mc-energy','The console with a world in its round window']],
+    tv:[['mc-warehouse','The console on a workbench, a night sky in its window'],['mc-cologne','The console by the Rhine in Cologne']]},
    {t:'Alien Help Desk',cn:'Working demo · for children 6–12',
     p:['Children learn best when someone needs them.','Aliens bring real problems to a space help desk, and children solve them by explaining their thinking out loud. It creates a real sense of talking directly with aliens.'],
     links:[['Try the demo','https://weile-yang-alien-helper-desk.pufflele.chatgpt.site/']],
@@ -245,7 +244,8 @@ const CH=[
     p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen, a market stall, a farmer’s orchard.'],
     tracks:[['AI Film','Short films, screened with post-screening talks at the Summerhill AI Film Festival'],['AI for Creativity','Original characters and brands, launched at a public market'],['AI + Agriculture','Field research with pomelo farmers in Zhangzhou, new packaging and a market stall']],
     links:[['flick.pufflearn.com','https://flick.pufflearn.com'],['AI + Agriculture camp','https://flick.pufflearn.com/hub/zhangzhou2026']],
-    g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['agri-picking','AI + Agriculture: in the pomelo orchard'],['agri-stall','Selling their own pomelo brand at market']]},
+    g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['agri-picking','AI + Agriculture: in the pomelo orchard'],['agri-stall','Selling their own pomelo brand at market']],
+    tv:[['flick-bosscat','Boss Cat, a student’s original character'],['flick-merch','Merchandise students made from their own characters'],['flick-fox','A student’s AI artwork from “The Little Cowboy’s Happy Life”'],['flick-booth','Teen creators presenting their original merchandise at a market']]},
    {t:'Pufflearn',cn:'Co-creation community',
     p:['An AI image and video studio built for classrooms. Teens create in groups, build on each other’s work, and every finished piece joins a shared gallery.','This is a collaborative creative space for humans and AI, designed to give young people an AI-empowered creative experience from an early age.'],
     links:[['youhuamian.pufflearn.com','https://youhuamian.pufflearn.com/home']],
@@ -276,10 +276,12 @@ $('ticks').innerHTML=t;
 $('marks').innerHTML=CH.map((c,i)=>`<button type="button" data-i="${i}" style="left:${i/N*100}%" aria-label="Channel ${c.no}">${c.no}</button>`).join('');
 const marks=[...$('marks').children];
 $('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:`<span class="l">${c.cue}</span><span class="p">${c.head}</span>`}</span>`).join('');
-$('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:''}</span>`).join('');
+$('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:c.cue}</span>`).join('');
 $('chtheme').innerHTML=CH.map(c=>`<span>${c.theme}</span>`).join('');
 
 const shot=pr=>pr.stat?{big:pr.stat[0],sub:pr.stat[1]}:{img:`/will/img/${pr.g[0][0]}.jpg`,alt:pr.g[0][1],vid:pr.v?`/will/media/${pr.v}.mp4`:''};
+// the TV's playlist: each project's film or lead image; a project with TV extras also plays the rest of its gallery and those extras
+const reel=c=>c.projects.flatMap(pr=>pr.tv?[shot(pr),...[...pr.g.slice(1),...pr.tv].map(([f,a])=>({img:`/will/img/${f}.jpg`,alt:a}))]:[shot(pr)]);
 const ghosts=CH.slice(1).flatMap(c=>c.projects.filter(x=>x.g).map(x=>`/will/img/${x.g[0][0]}.jpg`));
 function screen(s,ghost){
   clearInterval(ghostT);scr.classList.toggle('ghost',!!ghost);
@@ -317,14 +319,19 @@ function tuneIn(n){
   cur=n;const c=CH[n];
   ['title','who','chtheme'].forEach(id=>[...$(id).children].forEach((x,i)=>x.classList.toggle('on',i===n)));
   chn.classList.toggle('off',!n);
-  clearInterval(rotT);
+  clearTimeout(rotT);
   if(!n)screen(null,true);
   else{
-    onTv=0;screen(shot(c.projects[0]));
-    if(!still&&c.projects.length>1)rotT=setInterval(()=>{
-      if(document.hidden||drag||Math.abs(p-Math.round(p))>=.08)return;
-      onTv=(onTv+1)%c.projects.length;screen(shot(c.projects[onTv]));
-    },4500);
+    const r=reel(c);onTv=0;screen(r[0]);
+    if(!still&&r.length>1){
+      r.forEach(x=>{if(x.img&&!x.vid)new Image().src=x.img});
+      // films hold the screen a little longer than stills
+      const next=()=>{rotT=setTimeout(()=>{
+        if(!(document.hidden||drag||Math.abs(p-Math.round(p))>=.08)){onTv=(onTv+1)%r.length;screen(r[onTv])}
+        next();
+      },r[onTv].vid?9000:4500)};
+      next();
+    }
   }
   paint(n);
   try{history.replaceState(null,'',n?`#${c.key}`:location.pathname+location.search)}catch(e){}
