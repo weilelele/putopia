@@ -51,17 +51,20 @@ export async function getRoundInvestigations(
   worldId?: string,
   includeHistory = false,
   overviewWorldIds?: ReadonlySet<string>,
+  ballotTaskId?: string,
 ): Promise<PublicInvestigation[]> {
   const admin = db()
-  const rounds = await readRows<RoundRecord>((from, to) => {
+  const readRounds = readRows<RoundRecord>((from, to) => {
     let query = admin.from('dreamcatcher_rounds')
-      .select('*').order('round_number').order('id').range(from, to)
+      .select('id,world_id,dreamcatcher_id,initiator_id,round_number,status,task_id,opened_at,closes_at,explore_cycle,explore_rules')
+      .order('round_number').order('id').range(from, to)
     if (worldId) query = query.eq('world_id', worldId)
     return query
   })
+  const [rounds, scopedPending] = await Promise.all([readRounds, worldId ? getPendingReplayWorldIds(worldId) : null])
   const now = Date.now()
   if (!rounds.length) return []
-  const staged = await getPendingReplayWorldIds()
+  const staged = scopedPending ?? await getPendingReplayWorldIds()
   const latestCycle = new Map<string, number>()
   const firstPublished = new Map<string, { openedAt: string; id: string; initiatorId: string }>()
   for (const round of rounds) {
@@ -81,6 +84,7 @@ export async function getRoundInvestigations(
     if (latestPublished && latestPublished.get(round.world_id) !== round.id) return false
     return !candidates || candidates.has(round.world_id) || overviewWorldIds?.has(round.world_id)
   })
+  if (ballotTaskId && !publishedRounds.some(round => round.task_id === ballotTaskId)) return []
   const investigations = new Map<string, PublicInvestigation>()
   const waitingForAuthor = new Set<string>()
   // Bound PostgREST URL sizes and page every dataset, including vote counts.
@@ -88,11 +92,22 @@ export async function getRoundInvestigations(
     const batch = publishedRounds.slice(offset, offset + 100)
     const taskIds = batch.map(r => r.task_id).filter((id): id is string => !!id)
     const worldIds = [...new Set(batch.map(r => r.world_id))]
+    const assetTaskIds = ballotTaskId ? taskIds.filter(id => id === ballotTaskId) : taskIds
+    // Another round only needs responses if it could make the latest round
+    // private to its author. Keep that visibility check even on a historical link.
+    const responseTaskIds = ballotTaskId ? [...new Set([
+      ...assetTaskIds,
+      ...batch.flatMap(round => round.task_id && roundVoteAccess({
+        status: round.status, openedAt: round.opened_at, closesAt: round.closes_at,
+        initiatorId: round.initiator_id, participantCount: 0, voteScope: 'all',
+        discovererId: null, viewer, now,
+      }).initiatorOnly ? [round.task_id] : []),
+    ])] : taskIds
     const [worlds, tasks, assets, responses] = await Promise.all([
       readRows<WorldRow>((from, to) => admin.from('worlds').select('id,name,description,discoverer_name,discoverer_id,submitted_by,vote_scope,lifecycle_state').in('id', worldIds).order('id').range(from, to)),
       readRows<TaskRow>((from, to) => admin.from('signal_tasks').select('id,thread_id,prompt').in('id', taskIds).eq('is_published', true).order('id').range(from, to)),
-      readRows<AssetRow>((from, to) => admin.from('signal_task_assets').select('id,task_id,media,processed_url,display_url,asset_role,display_order').in('task_id', taskIds).eq('is_selected', true).order('display_order').order('id').range(from, to)),
-      readRows<ResponseRow>((from, to) => admin.from('signal_responses').select('task_id,user_id,selected_asset_id').in('task_id', taskIds).order('id').range(from, to)),
+      assetTaskIds.length ? readRows<AssetRow>((from, to) => admin.from('signal_task_assets').select('id,task_id,media,processed_url,display_url,asset_role,display_order').in('task_id', assetTaskIds).eq('is_selected', true).order('display_order').order('id').range(from, to)) : [],
+      responseTaskIds.length ? readRows<ResponseRow>((from, to) => admin.from('signal_responses').select('task_id,user_id,selected_asset_id').in('task_id', responseTaskIds).order('id').range(from, to)) : [],
     ])
     const worldMap = new Map(worlds.map(w => [w.id, w]))
     const submitterId = (round: RoundRecord) => worldMap.get(round.world_id)?.submitted_by

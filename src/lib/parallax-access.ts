@@ -30,9 +30,10 @@ export async function getActiveParallaxWorld(userId: string): Promise<string | n
   return staged.data?.world_id ?? null
 }
 
-export const getPendingReplayWorldIds = cache(async () => {
+export const getPendingReplayWorldIds = cache(async (worldId?: string) => {
   const admin = createAdminClient() as SupabaseClient
-  const { data, error } = await admin.from('explore_replay_queue').select('world_id').is('admitted_at', null)
+  const pending = admin.from('explore_replay_queue').select('world_id').is('admitted_at', null)
+  const { data, error } = await (worldId ? pending.eq('world_id', worldId) : pending)
   if (error && !['42P01', 'PGRST205'].includes(error.code)) throw new Error('Explore replay status is unavailable.')
   return new Set((data ?? []).map(row => row.world_id as string))
 })

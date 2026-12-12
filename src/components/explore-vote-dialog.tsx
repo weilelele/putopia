@@ -7,16 +7,21 @@ import { ArchiveButton } from './archive-button'
 import { ArchiveSheet } from './archive-sheet'
 import { ExploreObservationSheet } from '@/app/worlds/live/explore-observation'
 import { SignalVoteSheet } from '@/app/worlds/live/signal-vote-sheet'
-import { getExploreVoteDialog, submitSignalResponse, type PublicInvestigation } from '@/lib/actions/signal-tasks'
+import { submitSignalResponse, type getExploreVoteDialog } from '@/lib/actions/signal-tasks'
 import type { SignalVoteReceipt } from '@/lib/signal-vote'
 
 type Ballot = NonNullable<Awaited<ReturnType<typeof getExploreVoteDialog>>>
 
-export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseArray, returnPath, onClose }: {
+async function readBallot(taskId: string, signal?: AbortSignal): Promise<Ballot | null> {
+  const response = await fetch(`/api/worlds/vote?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store', signal })
+  if (!response.ok) throw new Error('The ballot could not be loaded')
+  return response.json()
+}
+
+export function ExploreVoteDialog({ taskId, title, initialBallot, returnPath, onClose }: {
   taskId?: string
   title?: string
-  initialInvestigation?: PublicInvestigation
-  canUseArray?: boolean
+  initialBallot?: Ballot
   returnPath?: string
   onClose: () => void
 }) {
@@ -34,24 +39,25 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
   const [busy, startTransition] = useTransition()
 
   useEffect(() => {
-    if (!taskId || initialInvestigation) return
-    let active = true
-    void getExploreVoteDialog(taskId).then(result => {
-      if (active) setLoaded(result)
+    if (!taskId || initialBallot) return
+    const controller = new AbortController()
+    void readBallot(taskId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setLoaded(result)
     }).catch(() => {
-      if (active) setLoadFailed(true)
+      if (!controller.signal.aborted) setLoadFailed(true)
     })
-    return () => { active = false }
-  }, [taskId, initialInvestigation, attempt])
+    return () => controller.abort()
+  }, [taskId, initialBallot, attempt])
 
-  const investigation = loaded?.investigation ?? initialInvestigation
-  const registered = loaded?.canUseArray ?? canUseArray ?? false
+  const ballot = loaded ?? initialBallot
+  const investigation = ballot?.investigation
+  const registered = ballot?.canUseArray ?? false
   const day = investigation?.days.find(item => item.task.id === activeTask)
     ?? investigation?.days.findLast(item => !item.task.closed) ?? investigation?.days.at(-1)
   const unknown = !!unknownTask && unknownTask === day?.task.id
 
   async function reloadBallot(id: string) {
-    const data = await getExploreVoteDialog(id)
+    const data = await readBallot(id)
     if (!data) return false
     setLoaded(data)
     return true
@@ -68,6 +74,21 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
         }
       } catch { /* Keep the unknown state until a ballot read succeeds. */ }
       setVoteError('The vote status is temporarily unavailable.')
+    })
+  }
+
+  function selectRound(id: string) {
+    if (busy || day?.task.id === id) return
+    setChoice('')
+    setVoteError('')
+    startTransition(async () => {
+      try {
+        if (await reloadBallot(id)) {
+          setActiveTask(id)
+          return
+        }
+      } catch { /* Keep the current round visible when the selected round cannot load. */ }
+      setVoteError('That round is temporarily unavailable. Try again.')
     })
   }
 
@@ -89,9 +110,8 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
         return
       }
       setReceipts(previous => ({ ...previous, [id]: { taskId: id, assetId: choice } }))
-      setLoaded({ investigation, canUseArray: registered })
-      router.refresh()
       await reloadBallot(id).catch(() => false)
+      router.refresh()
     })
   }
 
@@ -102,11 +122,11 @@ export function ExploreVoteDialog({ taskId, title, initialInvestigation, canUseA
 
   if (observation && investigation.worldId) return <ExploreObservationSheet
     target={{ worldId: investigation.worldId, title: investigation.title, returnTaskId: day?.task.id }}
-    investigation={investigation} signalsAvailable loginRedirect={worldObservationHref(investigation.worldId, returnPath ?? pathname)}
+    loginRedirect={worldObservationHref(investigation.worldId, returnPath ?? pathname)}
     onClose={onClose} onOpenVote={() => setObservation(false)} />
 
-  return <SignalVoteSheet investigation={investigation} day={day} canUseArray={registered} pendingChoice={choice}
-    onChoose={setChoice} onRound={id => { setActiveTask(id); setChoice(''); setVoteError('') }}
+  return <SignalVoteSheet investigation={investigation} day={day} roundLinks={ballot?.rounds} canUseArray={registered} pendingChoice={choice}
+    onChoose={setChoice} onRound={selectRound}
     onConfirm={confirm} onClose={onClose} onOpenObservation={investigation.worldId ? () => setObservation(true) : undefined}
     busy={busy} error={voteError} unknown={unknown} receipt={day ? receipts[day.task.id] : undefined}
     onRefreshResults={checkVote} onCheckVote={checkVote} returnPath={returnPath} />

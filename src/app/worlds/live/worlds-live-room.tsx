@@ -19,7 +19,7 @@ import { Suspense, use, useEffect, useRef, useState, useTransition } from 'react
 import { ChevronDown, ChevronRight, CircleHelp, Clock3 } from 'lucide-react'
 import { ArchiveLinkButton } from '@/components/archive-link-button'
 import { submitDreamcatcherWorld } from '@/lib/actions/worlds'
-import type { PublicInvestigation } from '@/lib/actions/signal-tasks'
+import type { getExploreVoteDialog, PublicInvestigation } from '@/lib/actions/signal-tasks'
 import type { DreamcatcherJob, DreamcatcherRoom, DreamcatcherStatus } from '@/lib/dreamcatchers'
 import { isPublicExploreVote } from '@/lib/dreamcatcher-round-model'
 import { isDreamcatcherWorking } from '@/lib/dreamcatcher-live'
@@ -125,7 +125,7 @@ function RoomInvestigations({ data, activeTab, loggedIn, myObservations, now, on
 export function WorldsLiveRoom({
   rooms,
   investigations,
-  linkedInvestigations,
+  linkedBallot,
   searchPreviews,
   liveVideoRoomSlugs,
   loggedIn,
@@ -137,7 +137,7 @@ export function WorldsLiveRoom({
 }: {
   rooms: DreamcatcherRoom[]
   investigations: Promise<PublicInvestigation[] | null>
-  linkedInvestigations?: PublicInvestigation[]
+  linkedBallot?: NonNullable<Awaited<ReturnType<typeof getExploreVoteDialog>>>
   searchPreviews: Promise<SearchPreviews>
   liveVideoRoomSlugs: readonly string[]
   loggedIn: boolean
@@ -152,7 +152,7 @@ export function WorldsLiveRoom({
   const [savedTab, setSavedTab] = useSessionPreference<RoomTab>('mc:view:worlds:tab', 'dispatch')
   const [entryTab, setEntryTab] = useState<RoomTab | null>(() => {
     if (focusExploreVotes) return 'dispatch'
-    const task = voteTaskId && linkedInvestigations?.find(item => item.days.at(-1)?.task.id === voteTaskId)?.days.at(-1)?.task
+    const task = linkedBallot?.investigation.days[0]?.task
     return task && task.initiatorOnly && task.canRespond ? 'observations' : null
   })
   const votesSection = useRef<HTMLElement>(null)
@@ -163,7 +163,7 @@ export function WorldsLiveRoom({
   const [submitOpen, setSubmitOpen] = useState(!!reportSlug)
   const [reportReceived, setReportReceived] = useState(false)
   const [detail, setDetail] = useState<Detail | null>(() => {
-    const item = linkedInvestigations?.find(inv => inv.days.some(day => day.task.id === voteTaskId))
+    const item = linkedBallot?.investigation
     return item ? { investigationId: item.id, taskId: voteTaskId } : null
   })
   const [dream, setDream] = useState('')
@@ -258,7 +258,7 @@ export function WorldsLiveRoom({
     setStatusMessage('')
   }
 
-  const dispatch = detail && voteTaskId ? linkedInvestigations?.find(item => item.id === detail.investigationId) : undefined
+  const initialBallot = detail && detail.taskId === voteTaskId ? linkedBallot : undefined
 
   function closeVote() {
     setDetail(null)
@@ -370,7 +370,7 @@ export function WorldsLiveRoom({
       </ArchiveSheet> : null}
 
       {detail && <ExploreVoteDialog key={detail.taskId ?? detail.investigationId}
-        taskId={detail.taskId} title={detail.title} initialInvestigation={dispatch} canUseArray={canUseArray} onClose={closeVote} />}
+        taskId={detail.taskId} title={detail.title} initialBallot={initialBallot} onClose={closeVote} />}
     </main>
   )
 }
