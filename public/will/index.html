@@ -232,9 +232,9 @@ const CH=[
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
   projects:[
    {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',v:'mc-reel',
-    p:['I don’t see AI as a tool waiting for a prompt. It has its own way of existing, whether or not we are watching.','Multiverse Console is a window onto that existence. Every parallel world is what AI is dreaming, with humans.','Now in small-batch production.'],
+    p:['I don’t see AI as a tool waiting for a prompt. It has its own way of existing, whether or not we are watching.','Multiverse Console is a window onto that existence. Built around the Multiverse Collective, a mysterious sci-fi organization, it shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
-    g:[['mc-reel','Multiverse Console product film'],['mc-room','The console on a desk at night'],['mc-energy','The console with a world in its round window']],
+    g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-energy','The console with a world in its round window']],
     tv:[['mc-warehouse','The console on a workbench, a night sky in its window'],['mc-cologne','The console by the Rhine in Cologne']]},
    {t:'Alien Help Desk',cn:'Working demo · for children 6–12',
     p:['Children learn best when someone needs them.','Aliens bring real problems to a space help desk, and children solve them by explaining their thinking out loud. It creates a real sense of talking directly with aliens.'],
@@ -246,11 +246,12 @@ const CH=[
   lede:'Imagination is our most important mental resource. AI frees it, and then we make it real, giving children more space to coexist with their own ideas.',
   projects:[
    {t:'Flick! Studio',cn:'Project-based AI creative courses for teens · since 2023',
-    p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen, a market stall, a farmer’s orchard.'],
-    tracks:[['AI Film','Short films, screened with post-screening talks at the Summerhill AI Film Festival'],['AI for Creativity','Original characters and brands, launched at a public market'],['AI + Agriculture','Field research with pomelo farmers in Zhangzhou, new packaging and a market stall']],
-    links:[['flick.pufflearn.com','https://flick.pufflearn.com'],['AI + Agriculture camp','https://flick.pufflearn.com/hub/zhangzhou2026']],
-    g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['agri-picking','AI + Agriculture: in the pomelo orchard'],['agri-stall','Selling their own pomelo brand at market']],
-    tv:[['flick-bosscat','Boss Cat, a student’s original character'],['flick-merch','Merchandise students made from their own characters'],['flick-fox','A student’s AI artwork from “The Little Cowboy’s Happy Life”'],['flick-booth','Teen creators presenting their original merchandise at a market']]},
+    p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen or a market stall.'],
+    tracks:[['AI Film','Short films, screened with post-screening talks at the Summerhill AI Film Festival'],['AI for Creativity','Original characters and brands, launched at a public market']],
+    links:[['flick.pufflearn.com','https://flick.pufflearn.com']],
+    g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['flick-class-laptop','Students building an idea together on a laptop'],['flick-class-mentor','A mentor working through a project with students']],
+    tv:[['flick-stage','Teen filmmakers on stage at the Summerhill AI Film Festival'],['flick-interview','Teen creators presenting their characters on stage'],['flick-market','The market where students launched their brands'],['flick-exchange','A student explaining her work to a visitor at the market'],['flick-booth','Teen creators presenting their original merchandise at a market'],
+      ['flick-bosscat','Student work: Boss Cat',1],['flick-merch','Student work: merchandise made from their own characters',1],['flick-cloudcat','Student work: Cloud Cat',1],['flick-taste','Student work: Taste Adventure',1],['flick-ricecat','Student work: Rice Ball Cat',1],['flick-mecha','Student work: Future Mecha Laboratory',1],['flick-blackjack','Student work: Donuts, a Monkey and a Pegasus',1],['flick-ice','Student work: No Overtime Ice Co.',1]]},
    {t:'Pufflearn',cn:'Co-creation community',
     p:['An AI image and video studio built for classrooms. Teens create in groups, build on each other’s work, and every finished piece joins a shared gallery.','This is a collaborative creative space for humans and AI, designed to give young people an AI-empowered creative experience from an early age.'],
     links:[['youhuamian.pufflearn.com','https://youhuamian.pufflearn.com/home']],
@@ -298,7 +299,7 @@ if(!still)setTimeout(()=>hero.classList.add('ease'),800);
 
 const shot=pr=>pr.stat?{big:pr.stat[0],sub:pr.stat[1]}:{img:`/will/img/${pr.g[0][0]}.jpg`,alt:pr.g[0][1],vid:pr.v?`/will/media/${pr.v}.mp4`:''};
 // the TV's playlist: each project's film or lead image; a project with TV extras also plays the rest of its gallery and those extras
-const reel=c=>c.projects.flatMap(pr=>pr.tv?[shot(pr),...[...pr.g.slice(1),...pr.tv].map(([f,a])=>({img:`/will/img/${f}.jpg`,alt:a}))]:[shot(pr)]);
+const reel=c=>c.projects.flatMap(pr=>pr.tv?[shot(pr),...[...pr.g.slice(1),...pr.tv].map(([f,a,q])=>({img:`/will/img/${f}.jpg`,alt:a,q}))]:[shot(pr)]);
 const ghosts=CH.slice(1).flatMap(c=>c.projects.filter(x=>x.g).map(x=>`/will/img/${x.g[0][0]}.jpg`));
 function screen(s,ghost){
   clearInterval(ghostT);scr.classList.toggle('ghost',!!ghost);
@@ -343,11 +344,11 @@ function tuneIn(n){
     const r=reel(c);onTv=0;screen(r[0]);
     if(!still&&r.length>1){
       r.forEach(x=>{if(x.img&&!x.vid)new Image().src=x.img});
-      // films hold the screen a little longer than stills
+      // films hold the screen longer than photos; student works flick past faster
       const next=()=>{rotT=setTimeout(()=>{
         if(!(document.hidden||drag||Math.abs(p-Math.round(p))>=.08)){onTv=(onTv+1)%r.length;screen(r[onTv])}
         next();
-      },r[onTv].vid?9000:4500)};
+      },r[onTv].vid?9000:r[onTv].q?2500:4500)};
       next();
     }
   }
