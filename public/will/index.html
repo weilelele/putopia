@@ -64,7 +64,7 @@ button{font:inherit;color:inherit}
 .stack>span.on{visibility:visible}
 #title>span:first-child{font-size:.72em;line-height:1.18}
 .who{display:none;font:700 clamp(30px,6.4vw,44px)/1.1 var(--mono);letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
-.chn .theme{font-size:clamp(18px,1.5vw,20px)}
+.chn .theme{font-size:clamp(18px,1.5vw,20px);line-height:1.5;color:var(--ink)}
 .theme{color:var(--dim);font-size:17.5px;margin:0}
 .console{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center;gap:16px;touch-action:none;user-select:none;-webkit-user-select:none}
 .band{position:relative;height:66px;cursor:ew-resize;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
@@ -144,10 +144,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   /* portrait: the slogan plays inside the set, so the set comes first; "I am a …" and the theme sit under the dial, next to the channel they name */
   .hero h1{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .frame{margin-top:calc(var(--fw) * -.1)}
-  .chn{order:4;margin-top:22px;flex-grow:1}
-  /* the first screen is the whole set: spare height goes above the TV and below the title, which keeps one height on every channel so nothing jumps */
-  .hero{min-height:100svh}
-  .hero::before{content:"";order:1;flex:1 1 0}
+  .chn{order:4;margin-top:22px}
+  .chn .stack>span{display:none}
+  .chn .stack>span.on,.chn[data-m] .stack>span:first-child{display:block}
+  .chn[data-m] .stack>span.on:not(:first-child){display:none}
+  /* air above the TV is fixed (--air, set from the 00 layout) so the set never moves; only 00 adds the same air below, so 01–03 lead straight into their work */
+  .hero::before{content:"";order:1;flex:none;height:var(--air,0px)}
+  .hero{justify-content:flex-start}
+  .hero.ch0{min-height:100svh}
+  .hero.ease{transition:min-height .5s ease}
   .who{display:grid}
   .row{grid-template-columns:minmax(0,1fr)}
   .info{position:static}
@@ -238,7 +243,7 @@ const CH=[
   ]},
  {no:'02',key:'educator',name:'Creative Educator',
   theme:'Imagination, unlocked by AI and then made real.',
-  lede:'Imagination is our most important mental resource. AI frees human imagination, giving children more space to coexist with their own ideas.',
+  lede:'Imagination is our most important mental resource. AI frees it, and then we make it real, giving children more space to coexist with their own ideas.',
   projects:[
    {t:'Flick! Studio',cn:'Project-based AI creative courses for teens · since 2023',
     p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen, a market stall, a farmer’s orchard.'],
@@ -253,7 +258,7 @@ const CH=[
   ]},
  {no:'03',key:'builder',name:'Coach and Builder',
   theme:'AI as a constant presence we live alongside.',
-  lede:'When we return to human relationships, what role does AI play? In families, in coaching workshops, what role will AI play?',
+  lede:'When we return to human relationships, in families and in coaching workshops, what role will AI play? A constant presence we live alongside.',
   projects:[
    {t:'Nestify',cn:'Family Chief of Staff · 2026–now',
     p:['Nestie has become the coordinator, observer, and motivator of family relationships and daily routines. It is not only a chief of staff, but also a cheerleader.','AI balances everyone’s individual needs while strengthening human connection.'],
@@ -277,7 +282,19 @@ $('marks').innerHTML=CH.map((c,i)=>`<button type="button" data-i="${i}" style="l
 const marks=[...$('marks').children];
 $('title').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:`<span class="l">${c.cue}</span><span class="p">${c.head}</span>`}</span>`).join('');
 $('who').innerHTML=CH.map((c,i)=>`<span>${i?`I am a ${c.name}`:c.cue}</span>`).join('');
-$('chtheme').innerHTML=CH.map(c=>`<span>${c.theme}</span>`).join('');
+$('chtheme').innerHTML=CH.map((c,i)=>`<span>${i?c.lede:''}</span>`).join('');
+const hero=$('tuner'),svh=document.createElement('div');
+svh.style.cssText='position:fixed;top:0;height:100svh;width:0;visibility:hidden;pointer-events:none';document.body.append(svh);
+// portrait: half the room 00 leaves on screen goes above the TV, the same on every channel
+function air(){
+  if(!matchMedia('(max-width:1100px)').matches){hero.style.removeProperty('--air');return}
+  hero.style.setProperty('--air','0px');chn.dataset.m='';
+  const h=chn.getBoundingClientRect().bottom-hero.getBoundingClientRect().top+8;
+  delete chn.dataset.m;
+  hero.style.setProperty('--air',`${Math.max(0,Math.floor((svh.offsetHeight-h)/2))}px`);
+}
+air();let airT=0;addEventListener('resize',()=>{cancelAnimationFrame(airT);airT=requestAnimationFrame(air)});document.fonts&&document.fonts.ready.then(air);
+if(!still)setTimeout(()=>hero.classList.add('ease'),800);
 
 const shot=pr=>pr.stat?{big:pr.stat[0],sub:pr.stat[1]}:{img:`/will/img/${pr.g[0][0]}.jpg`,alt:pr.g[0][1],vid:pr.v?`/will/media/${pr.v}.mp4`:''};
 // the TV's playlist: each project's film or lead image; a project with TV extras also plays the rest of its gallery and those extras
@@ -317,6 +334,7 @@ function go(){if(!loop)loop=requestAnimationFrame(frame)}
 // tuned in: the TV plays the channel's projects in turn, the page below shows them all
 function tuneIn(n){
   cur=n;const c=CH[n];
+  hero.classList.toggle('ch0',!n);
   ['title','who','chtheme'].forEach(id=>[...$(id).children].forEach((x,i)=>x.classList.toggle('on',i===n)));
   chn.classList.toggle('off',!n);
   clearTimeout(rotT);
@@ -350,7 +368,7 @@ function paint(n){
       prog.innerHTML=`<h2>Tune in and find the different frequencies of me.</h2>
       <div class="themes">${CH.slice(1).map((x,i)=>`<button class="th" type="button" data-i="${i+1}"><img src="/will/img/${x.projects[0].g[0][0]}.jpg" alt="" loading="lazy"><span class="who"><b>${x.no}</b>${x.name}</span><span class="q">${x.theme}</span><span class="ps">${x.projects.map(y=>esc(y.t)).join(' · ')}</span></button>`).join('')}</div>`;
     }else{
-      prog.innerHTML=`<p class="sh"><span><b>${c.no}</b>${c.name}</span></p><p class="intro">${c.lede}</p>`+c.projects.map(proj).join('');
+      prog.innerHTML=`<p class="sh"><span><b>${c.no}</b>${c.name}</span></p>`+c.projects.map(proj).join('');
     }
     prog.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{tune(+b.dataset.i);$('tuner').scrollIntoView({behavior:still?'auto':'smooth'})});
     prog.classList.remove('out');
