@@ -99,6 +99,8 @@ button{font:inherit;color:inherit}
 .info{display:grid;gap:12px;align-content:start;position:sticky;top:28px}
 .kicker{font:14px var(--mono);color:var(--faint)}
 .info p{margin:0}
+.info .role{font:14px var(--mono);color:var(--dim)}
+.role b{font-weight:400;color:var(--faint);margin-right:.6em}
 .tracks{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid var(--line)}
 .tracks li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px;display:grid;grid-template-columns:11em minmax(0,1fr);gap:12px;color:var(--dim)}
 .tracks b{font-family:var(--mono);color:var(--ink)}
@@ -231,7 +233,7 @@ const CH=[
   theme:'Bringing the virtual into the real.',
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
   projects:[
-   {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',v:'mc-reel',
+   {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',r:'Founder, Product Designer, Builder',v:'mc-reel',
     p:['Built around the Multiverse Collective, a mysterious sci-fi organization, Multiverse Console shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Turn the knob to pick up signals from different worlds, and switch angles to watch each one. Press the quantum energy button on top to influence that world, though what happens next stays a mystery.','Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
     g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-energy','The console with a world in its round window']],
@@ -239,20 +241,25 @@ const CH=[
    {t:'Alien Help Desk',cn:'Working demo · for children 6–12',
     p:['Children learn best when someone needs them.','Aliens bring real problems to a space help desk, and children solve them by explaining their thinking out loud. It creates a real sense of talking directly with aliens.'],
     links:[['Try the demo','https://weile-yang-alien-helper-desk.pufflele.chatgpt.site/']],
-    g:[['ahd-girl','A child at the Earth Help Desk, listening to an alien’s question'],['ahd-exterior','Alien Help Desk exterior views: front, sides, rear and top'],['ahd-room','The help station in the working demo']]}
+    g:[['ahd-girl','A child at the Earth Help Desk, listening to an alien’s question'],['ahd-exterior','Alien Help Desk exterior views: front, sides, rear and top'],['ahd-room','The help station in the working demo']]},
+   {t:'Dali Smart Learning Lamp',cn:'AI learning device for the study desk · 2019–2021',r:'Product Manager',
+    p:['An AI device built around a student’s desk. It brought together the previous generation of AI features to follow students through their daily study and homework, and became a bridge between parents and children.'],
+    links:[['dali.com.cn','https://www.dali.com.cn/']],
+    g:[['dali-family','A parent and child at the desk with the Dali lamp'],['dali-desk','A child doing homework under the Dali lamp'],['dali-hand','A child raising a hand beside the Dali lamp']],
+    tv:[]}
   ]},
  {no:'02',key:'educator',name:'Creative Educator',
   theme:'Imagination, unlocked by AI and then made real.',
   lede:'Imagination is our most important mental resource. AI frees it, and then we make it real, giving children more space to coexist with their own ideas.',
   projects:[
-   {t:'Flick! Studio',cn:'Project-based AI creative courses for teens · since 2023',
+   {t:'Flick! Studio',cn:'Project-based AI creative courses for teens · since 2023',r:'Founder, Curriculum Designer',
     p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen or a market stall.'],
     tracks:[['AI Film','Short films, screened with post-screening talks at the Summerhill AI Film Festival'],['AI for Creativity','Original characters and brands, launched at a public market']],
     links:[['flick.pufflearn.com','https://flick.pufflearn.com']],
     g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['flick-class-laptop','Students building an idea together on a laptop'],['flick-class-mentor','A mentor working through a project with students']],
     tv:[['flick-stage','Teen filmmakers on stage at the Summerhill AI Film Festival'],['flick-interview','Teen creators presenting their characters on stage'],['flick-market','The market where students launched their brands'],['flick-exchange','A student explaining her work to a visitor at the market'],['flick-booth','Teen creators presenting their original merchandise at a market'],
       ['flick-bosscat','Student work: Boss Cat',1],['flick-merch','Student work: merchandise made from their own characters',1],['flick-cloudcat','Student work: Cloud Cat',1],['flick-taste','Student work: Taste Adventure',1],['flick-ricecat','Student work: Rice Ball Cat',1],['flick-mecha','Student work: Future Mecha Laboratory',1],['flick-blackjack','Student work: Donuts, a Monkey and a Pegasus',1],['flick-ice','Student work: No Overtime Ice Co.',1]]},
-   {t:'Pufflearn',cn:'Co-creation community',
+   {t:'Pufflearn',cn:'Co-creation community',r:'Founder and Builder',
     p:['An AI image and video studio built for classrooms. Teens create in groups, build on each other’s work, and every finished piece joins a shared gallery.','This is a collaborative creative space for humans and AI, designed to give young people an AI-empowered creative experience from an early age.'],
     links:[['youhuamian.pufflearn.com','https://youhuamian.pufflearn.com/home']],
     g:[['ph-wall','Class challenge walls in Pufflearn: students’ ink-wash works around one theme, with the top three of each challenge'],['ph-join','Joining a class room with a six-digit PIN'],['ph-latest','Latest work from popular rooms']]}
@@ -261,7 +268,7 @@ const CH=[
   theme:'AI as a constant presence we live alongside.',
   lede:'When we return to human relationships, in families and in coaching workshops, what role will AI play? A constant presence we live alongside.',
   projects:[
-   {t:'Nestify',cn:'Family Chief of Staff · 2026–now',
+   {t:'Nestify',cn:'Family Chief of Staff · 2026–now',r:'Co-Founder, Product Designer, and Builder',
     p:['Nestie has become the coordinator, observer, and motivator of family relationships and daily routines. It is not only a chief of staff, but also a cheerleader.','AI balances everyone’s individual needs while strengthening human connection.'],
     links:[['heynestie.com','https://heynestie.com']],
     g:[['nest-kitchen','“Hey Nestie, find a kid-friendly recipe”'],['nest-wall','On the kitchen wall'],['nest-day','Part of the family’s day']]},
@@ -358,7 +365,7 @@ function tuneIn(n){
 }
 const proj=pr=>`<article class="proj row">
   <div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>
-  <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.p.map(x=>`<p>${x}</p>`).join('')}
+  <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role"><b>Role</b>${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
   ${pr.tracks?`<ul class="tracks">${pr.tracks.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`:''}
   ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}">${l}</a>`).join('')}</div>`:''}</div>
 </article>`;
