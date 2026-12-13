@@ -170,6 +170,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 }
 @media(max-width:360px){.bar .nick{display:none}.bar .wrap{font-size:14px}.bar nav{gap:4px 16px}}
 @media(max-width:600px){.ticks,.marks{left:20px;right:20px}.needle{left:calc(20px + var(--p) * (100% - 40px))}.tracks li,.cv li{grid-template-columns:minmax(0,1fr);gap:2px}.gal{--n:2!important}.gal figure:nth-child(4){display:none}}
+.gal img{cursor:zoom-in}
+#lb{padding:0;border:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:rgba(4,6,9,.97);color:var(--ink)}
+#lb[open]{display:grid;place-items:center}
+#lb::backdrop{background:transparent}
+#lb figure{margin:0;display:grid;gap:12px;justify-items:center;padding:56px 16px 24px}
+#lb img{max-width:min(92vw,1400px);max-height:calc(100dvh - 140px);object-fit:contain;border-radius:6px;cursor:zoom-out}
+#lb figcaption{font:14px var(--mono);color:var(--dim);text-align:center;max-width:60ch}
+#lb button{position:absolute;min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:rgba(0,0,0,.4);color:var(--ink);font:20px var(--mono);cursor:pointer}
+#lb .x{top:12px;right:12px}#lb .pv{left:12px;top:50%}#lb .nx{right:12px;top:50%}
+#lb[data-one] .pv,#lb[data-one] .nx{display:none}
 @media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}.sig p{animation:none}}
 #channels>h2{display:none}#channels>h2+.themes{margin-top:0}
 </style>
@@ -201,6 +211,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 </header>
 
 <main class="wrap sec prog" id="channels"></main>
+<dialog id="lb" aria-label="Photo"><figure><img id="lbi" alt=""><figcaption id="lbc"></figcaption></figure><button class="x" type="button" aria-label="Close">×</button><button class="pv" type="button" aria-label="Previous photo">‹</button><button class="nx" type="button" aria-label="Next photo">›</button></dialog>
 
 <section class="wrap sec" id="about" aria-labelledby="fm">
   <p class="sh"><span>About</span></p>
@@ -420,6 +431,13 @@ let down=null;
 $('frame').addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
 $('frame').addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))tune(Math.max(0,Math.min(N,Math.round(p)+(dx<0?1:-1))))});
 
+const lb=$('lb');let lbSet=[],lbAt=0,lbSwiped=false,lbX=null;
+const lbShow=k=>{lbAt=(k+lbSet.length)%lbSet.length;const im=lbSet[lbAt];$('lbi').src=im.currentSrc||im.src;$('lbi').alt=im.alt;$('lbc').textContent=im.alt};
+$('channels').addEventListener('click',e=>{const im=e.target.closest('.gal img');if(!im||!lb.showModal)return;lbSet=[...im.closest('.gal').querySelectorAll('img')];lb.toggleAttribute('data-one',lbSet.length<2);lbShow(lbSet.indexOf(im));lb.showModal()});
+lb.addEventListener('click',e=>{if(lbSwiped){lbSwiped=false;return}const b=e.target.closest('button');if(b&&!b.classList.contains('x'))lbShow(lbAt+(b.classList.contains('nx')?1:-1));else lb.close()});
+lb.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();lbShow(lbAt+(e.key==='ArrowRight'?1:-1))}});
+lb.addEventListener('pointerdown',e=>{lbX=e.clientX;lbSwiped=false});
+lb.addEventListener('pointerup',e=>{if(lbX===null)return;const d=e.clientX-lbX;lbX=null;if(Math.abs(d)>40&&lbSet.length>1){lbSwiped=true;lbShow(lbAt+(d<0?1:-1))}});
 CH.forEach(c=>(c.projects||[]).forEach(pr=>pr.g&&pr.g.forEach(([f])=>{const i=new Image();i.src=`/will/img/${f}.jpg`})));
 const start=CH.findIndex(c=>c.key===location.hash.slice(1));
 p=start>0?start:0;render();
