@@ -91,6 +91,7 @@ button{font:inherit;color:inherit}
 .prog.out{opacity:0}
 .proj{padding-block:clamp(36px,5vw,64px);border-top:1px solid var(--line)}
 .proj:first-of-type{border-top:0;padding-top:clamp(28px,4vw,44px)}
+.gals{display:grid;gap:10px}
 .gal{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:10px}
 .gal figure{margin:0}
 .gal figure:first-child{grid-column:1/-1}
@@ -100,7 +101,6 @@ button{font:inherit;color:inherit}
 .kicker{font:14px var(--mono);color:var(--faint)}
 .info p{margin:0}
 .info .role{font:14px var(--mono);color:var(--dim)}
-.role b{font-weight:400;color:var(--faint);margin-right:.6em}
 .tracks{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid var(--line)}
 .tracks li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px;display:grid;grid-template-columns:11em minmax(0,1fr);gap:12px;color:var(--dim)}
 .tracks b{font-family:var(--mono);color:var(--ink)}
@@ -245,18 +245,19 @@ const CH=[
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
   projects:[
    {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',r:'Founder, Product Designer, Builder',v:'mc-reel',
-    p:['Built around the Multiverse Collective, a mysterious sci-fi organization, Multiverse Console shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Turn the knob to pick up signals from different worlds, and switch angles to watch each one. Press the quantum energy button on top to influence that world, though what happens next stays a mystery.','Now in small-batch production.'],
+    p:['Built around the Multiverse Collective, a mysterious sci-fi organization, Multiverse Console shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Turn the knob to pick up signals from different worlds, and switch angles to watch each one. Press the quantum energy button on top to influence that world, though what happens next stays a mystery.','From the enclosure and controls to the worlds on screen and the Collective’s story, I designed and built it end to end. Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
     g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-energy','The console with a world in its round window']],
-    tv:[['mc-warehouse','The console on a workbench, a night sky in its window'],['mc-cologne','The console by the Rhine in Cologne']]},
+    g2:[['mc-table','The console on a table, a world glowing blue in its window'],['mc-collective','The console with its Multiverse Collective card and Voyager pin'],['mc-case','The console searching for a signal in its travel case']],
+    tv:[['mc-table','The console on a table, a world glowing blue in its window'],['mc-case','The console searching for a signal in its travel case'],['mc-collective','The console with its Multiverse Collective card and Voyager pin'],['mc-warehouse','The console on a workbench, a night sky in its window'],['mc-cologne','The console by the Rhine in Cologne']]},
    {t:'Alien Help Desk',cn:'Working demo · for children 6–12',
     p:['Children learn best when someone needs them.','Aliens bring real problems to a space help desk, and children solve them by explaining their thinking out loud. It creates a real sense of talking directly with aliens.'],
     links:[['Try the demo','https://weile-yang-alien-helper-desk.pufflele.chatgpt.site/']],
     g:[['ahd-girl','A child at the Earth Help Desk, listening to an alien’s question'],['ahd-exterior','Alien Help Desk exterior views: front, sides, rear and top'],['ahd-room','The help station in the working demo']]},
    {t:'Dali Smart Learning Lamp',cn:'AI learning device for the study desk · 2019–2021',r:'Product Manager',
-    p:['An AI device built around a student’s desk. It brought together the previous generation of AI features to follow students through their daily study and homework, and became a bridge between parents and children.'],
+    p:['An AI device built around a student’s desk. It brought together the previous generation of AI features to follow students through their daily study and homework, and became a bridge between parents and children. It reached 2 million users.'],
     links:[['dali.com.cn','https://www.dali.com.cn/']],
-    g:[['dali-family','A parent and child at the desk with the Dali lamp'],['dali-desk','A child doing homework under the Dali lamp'],['dali-hand','A child raising a hand beside the Dali lamp']],
+    g:[['dali-family','A parent and child at the desk with the Dali lamp'],['dali-ui','The homework path on the lamp’s screen: copying, workbook, dictation'],['dali-launch','On stage at the Dali Education brand and smart homework lamp launch'],['dali-hug','Holding the lamp after launch']],
     tv:[]}
   ]},
  {no:'02',key:'educator',name:'Creative Educator',
@@ -264,7 +265,7 @@ const CH=[
   lede:'Imagination is our most important mental resource. AI frees it, and then we make it real, giving children more space to coexist with their own ideas.',
   projects:[
    {t:'Flick! Studio',cn:'Project-based AI creative courses for teens · since 2023',r:'Founder, Curriculum Designer',
-    p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen or a market stall.'],
+    p:['Students don’t study AI here. They use it to make something of their own, then take it to a real audience: a festival screen or a market stall. More than 300 students have taken the courses so far.'],
     tracks:[['AI Film','Short films, screened with post-screening talks at the Summerhill AI Film Festival'],['AI for Creativity','Original characters and brands, launched at a public market']],
     links:[['flick.pufflearn.com','https://flick.pufflearn.com']],
     g:[['flick-film','Post-screening talk with post-2010 creators, Summerhill AI Film Festival'],['flick-launch','Teen original-brand launch'],['flick-class-laptop','Students building an idea together on a laptop'],['flick-class-mentor','A mentor working through a project with students']],
@@ -375,8 +376,8 @@ function tuneIn(n){
   try{history.replaceState(null,'',n?`#${c.key}`:location.pathname+location.search)}catch(e){}
 }
 const proj=pr=>`<article class="proj row">
-  <div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>
-  <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role"><b>Role</b>${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
+  <div class="gals"><div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>${pr.g2?`<div class="gal" style="--n:${Math.max(1,pr.g2.length-1)}">${pr.g2.map(([f,cap])=>`<figure><img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy"></figure>`).join('')}</div>`:''}</div>
+  <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role">${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
   ${pr.tracks?`<ul class="tracks">${pr.tracks.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`:''}
   ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}">${l}</a>`).join('')}</div>`:''}</div>
 </article>`;
