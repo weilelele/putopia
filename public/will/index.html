@@ -244,7 +244,7 @@ const CH=[
   theme:'Bringing the virtual into the real.',
   lede:'Let virtuality invade reality to create an experience of symbiosis with virtual life.',
   projects:[
-   {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',r:'Founder, Product Designer, Builder',v:'mc-reel',
+   {t:'Multiverse Console',swap:1,cn:'Sci-fi hardware entertainment system · 2025–now',r:'Founder, Product Designer, Builder',v:'mc-reel',
     p:['Built around the Multiverse Collective, a mysterious sci-fi organization, Multiverse Console shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Turn the knob to pick up signals from different worlds, and switch angles to watch each one. Press the quantum energy button on top to influence that world, though what happens next stays a mystery.','From the enclosure and controls to the worlds on screen and the Collective’s story, I designed and built it end to end. Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
     g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-energy','The console with a world in its round window']],
@@ -257,7 +257,7 @@ const CH=[
    {t:'Dali Smart Learning Lamp',cn:'AI learning device for the study desk · 2019–2021',r:'Product Manager',
     p:['An AI device built around a student’s desk. It brought together the previous generation of AI features to follow students through their daily study and homework, and became a bridge between parents and children. It reached 2 million users.'],
     links:[['dali.com.cn','https://www.dali.com.cn/']],
-    g:[['dali-family','A parent and child at the desk with the Dali lamp'],['dali-ui','The homework path on the lamp’s screen: copying, workbook, dictation'],['dali-launch','On stage at the Dali Education brand and smart homework lamp launch'],['dali-hug','Holding the lamp after launch']],
+    g:[['dali-family','A parent and child at the desk with the Dali lamp'],['dali-ui','The homework path on the lamp’s screen: copying, workbook, dictation'],['dali-hug','Holding the lamp after launch']],
     tv:[]}
   ]},
  {no:'02',key:'educator',name:'Creative Educator',
@@ -375,8 +375,9 @@ function tuneIn(n){
   paint(n);
   try{history.replaceState(null,'',n?`#${c.key}`:location.pathname+location.search)}catch(e){}
 }
+const gal=(L,pr)=>`<div class="gal" style="--n:${Math.max(1,L.length-1)}">${L.map(([f,cap])=>`<figure>${pr.v&&f===pr.g[0][0]?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>`;
 const proj=pr=>`<article class="proj row">
-  <div class="gals"><div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>${pr.g2?`<div class="gal" style="--n:${Math.max(1,pr.g2.length-1)}">${pr.g2.map(([f,cap])=>`<figure><img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy"></figure>`).join('')}</div>`:''}</div>
+  <div class="gals">${pr.stat?`<div class="gal"><div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div></div>`:(pr.swap?[[pr.g2[0],...pr.g.slice(1)],[pr.g[0],...pr.g2.slice(1)]]:[pr.g,pr.g2]).filter(Boolean).map(L=>gal(L,pr)).join('')}</div>
   <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role">${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
   ${pr.tracks?`<ul class="tracks">${pr.tracks.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`:''}
   ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}">${l}</a>`).join('')}</div>`:''}</div>
