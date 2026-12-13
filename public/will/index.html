@@ -91,6 +91,7 @@ button{font:inherit;color:inherit}
 .prog.out{opacity:0}
 .proj{padding-block:clamp(36px,5vw,64px);border-top:1px solid var(--line)}
 .proj:first-of-type{border-top:0;padding-top:clamp(28px,4vw,44px)}
+.gals{display:grid;gap:10px}
 .gal{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:10px}
 .gal figure{margin:0}
 .gal figure:first-child{grid-column:1/-1}
@@ -246,7 +247,8 @@ const CH=[
    {t:'Multiverse Console',cn:'Sci-fi hardware entertainment system · 2025–now',r:'Founder, Product Designer, Builder',v:'mc-reel',
     p:['Built around the Multiverse Collective, a mysterious sci-fi organization, Multiverse Console shows live broadcasts from different parallel worlds. Every parallel world is what AI is dreaming, with humans.','Turn the knob to pick up signals from different worlds, and switch angles to watch each one. Press the quantum energy button on top to influence that world, though what happens next stays a mystery.','From the enclosure and controls to the worlds on screen and the Collective’s story, I designed and built it end to end. Now in small-batch production.'],
     links:[['multiverseco.org','https://www.multiverseco.org']],
-    g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-trio','The console with its Multiverse Collective card and Voyager pin, on a table, and in its travel case'],['mc-energy','The console with a world in its round window']],
+    g:[['mc-reel','Multiverse Console product film'],['mc-front','The console on a table, a forest world in its round window'],['mc-energy','The console with a world in its round window']],
+    g2:[['mc-table','The console on a table, a world glowing blue in its window'],['mc-collective','The console with its Multiverse Collective card and Voyager pin'],['mc-case','The console searching for a signal in its travel case']],
     tv:[['mc-table','The console on a table, a world glowing blue in its window'],['mc-case','The console searching for a signal in its travel case'],['mc-collective','The console with its Multiverse Collective card and Voyager pin'],['mc-warehouse','The console on a workbench, a night sky in its window'],['mc-cologne','The console by the Rhine in Cologne']]},
    {t:'Alien Help Desk',cn:'Working demo · for children 6–12',
     p:['Children learn best when someone needs them.','Aliens bring real problems to a space help desk, and children solve them by explaining their thinking out loud. It creates a real sense of talking directly with aliens.'],
@@ -374,7 +376,7 @@ function tuneIn(n){
   try{history.replaceState(null,'',n?`#${c.key}`:location.pathname+location.search)}catch(e){}
 }
 const proj=pr=>`<article class="proj row">
-  <div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>
+  <div class="gals"><div class="gal" style="--n:${pr.g?Math.max(1,pr.g.length-1):1}">${pr.stat?`<div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div>`:pr.g.map(([f,cap],k)=>`<figure>${!k&&pr.v?`<video src="/will/media/${pr.v}.mp4" poster="/will/img/${f}.jpg" autoplay muted loop playsinline preload="metadata" aria-label="${esc(cap)}"></video>`:`<img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy">`}</figure>`).join('')}</div>${pr.g2?`<div class="gal" style="--n:${Math.max(1,pr.g2.length-1)}">${pr.g2.map(([f,cap])=>`<figure><img src="/will/img/${f}.jpg" alt="${esc(cap)}" loading="lazy"></figure>`).join('')}</div>`:''}</div>
   <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role">${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
   ${pr.tracks?`<ul class="tracks">${pr.tracks.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`:''}
   ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}">${l}</a>`).join('')}</div>`:''}</div>
