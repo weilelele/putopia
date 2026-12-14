@@ -7,16 +7,18 @@ import { shopifyApiVersion, shopifyPilotRequest } from './shopify-bundle-pilot'
 import { type shopifyLiveConfig } from './shopify-live-config'
 import { sendPendingInitiationAnalytics } from './initiation-analytics-outbox'
 import { sendPendingInitiationMetaPurchases } from './initiation-meta-purchases'
+import { SHOPIFY_PAYMENT_METHOD_QUERY } from './shopify-payment-method'
 import { queueShopifyTransactionDiagnostics } from './shopify-transaction-diagnostics'
 import {
   shopifyLiveCheckoutAttribute, shopifyLiveReservationId, verifyShopifyLiveOrder, withShopifyOrderVariantIdentity,
-  type ShopifyLiveOrder, type ShopifyOrderIdentitySnapshot,
+  legacyWalletAuthorization, ShopifyOrderReview,
+  type LegacyDelivery, type ShopifyReservation, type ShopifyLiveOrder, type ShopifyOrderIdentitySnapshot,
 } from './shopify-live-order'
 
 type Config = NonNullable<ReturnType<typeof shopifyLiveConfig>>
 type EventRow = { order_gid:string; event_id:string }
 type Binding = { order_id:string; email:string; variant_id:string; shopify_order_id:string|null; authorization_id:string|null; superseded_by:string|null; reference_version:number }
-type Source = { id: string; user_id:string; order_kind:InitiationOrderKind; status:string; amount:number; pricing_version:string|null; membership_order_id:string|null; initial_order_id:string|null; analytics_context: Record<string, unknown> }
+type Source = { id: string; user_id:string; order_kind:InitiationOrderKind; status:string; amount:number; pricing_version:string|null; legacy_order_id:string|null; membership_order_id:string|null; initial_order_id:string|null; analytics_context: Record<string, unknown> }
 
 export async function shopifyLiveAdminQuery(config: Config) {
   const root = `https://${config.shop}`
@@ -49,27 +51,41 @@ async function reconcileOrder(config: Config, query: Awaited<ReturnType<typeof s
   if (!reservationId) return
   const [linked, source] = await Promise.all([
     admin.from('initiation_shopify_checkouts' as never).select('order_id,email,variant_id,shopify_order_id,authorization_id,superseded_by,reference_version').eq('order_id',reservationId).eq('shop',config.shop).maybeSingle(),
-    admin.from('initiation_orders').select('id,user_id,order_kind,status,amount,pricing_version,membership_order_id,initial_order_id,analytics_context').eq('id',reservationId).maybeSingle(),
+    admin.from('initiation_orders').select('id,user_id,order_kind,status,amount,pricing_version,legacy_order_id,membership_order_id,initial_order_id,analytics_context').eq('id',reservationId).maybeSingle(),
   ])
   if (linked.error || source.error) throw new Error('Shopify reservation lookup failed')
   const binding = linked.data as Binding | null
   const local = source.data as Source | null
   if (!binding || !local) return
+  const reservation: ShopifyReservation = {
+    id: binding.order_id, shop: config.shop, userId: local.user_id, email: binding.email,
+    kind: local.order_kind, variantId: binding.variant_id, amount: local.amount, pricingVersion: local.pricing_version,
+    membershipOrderId: local.membership_order_id, initialOrderId: local.initial_order_id, referenceVersion: binding.reference_version,
+  }
+  // Once approved, keep tracking this exact order and authorization through capture,
+  // shipment and refund even if the wallet contact or the old delivery later changes.
+  if (binding.shopify_order_id && binding.authorization_id) {
+    reservation.upgradeAuthorization = { orderId: binding.shopify_order_id, authorizationId: binding.authorization_id }
+  } else if (order.email?.trim().toLowerCase() !== binding.email.trim().toLowerCase()
+    && local.order_kind === 'legacy_upgrade' && local.legacy_order_id && binding.reference_version === 2
+    && local.analytics_context?.checkout_path === 'signed_in' && !binding.superseded_by
+    && order.id === orderId && order.displayFinancialStatus === 'AUTHORIZED') {
+    const [delivery, details] = await Promise.all([
+      admin.from('voyager_orders').select('user_id,email,recipient_name,address_line1,address_line2,city,state,country,postal_code')
+        .eq('id', local.legacy_order_id).eq('user_id', local.user_id).eq('product_type', 'voyager_pack')
+        .in('status', ['paid','preparing','shipped','delivered']).not('paid_at', 'is', null).maybeSingle(),
+      query.graphql<{ order: ShopifyLiveOrder | null }>(SHOPIFY_PAYMENT_METHOD_QUERY, { id: orderId }),
+    ])
+    if (delivery.error || !delivery.data || !details.order) throw new Error('Upgrade delivery verification unavailable')
+    reservation.upgradeAuthorization = legacyWalletAuthorization(order, reservation, delivery.data as LegacyDelivery, details.order)
+  }
   // Observe failed attempts as well as success, before the stricter paid-order validator.
-  // Telemetry failure never changes whether an authorization is captured or a membership activated.
   try {
-    if (local.analytics_context.disabled !== true) await queueShopifyTransactionDiagnostics(admin, order, {
-      id: binding.order_id, shop: config.shop, userId: local.user_id, email: binding.email,
-      kind: local.order_kind, variantId: binding.variant_id, amount: local.amount, pricingVersion: local.pricing_version,
-      membershipOrderId: local.membership_order_id, initialOrderId: local.initial_order_id, referenceVersion: binding.reference_version,
-    }, config.clientSecret)
+    if (local.analytics_context.disabled !== true) await queueShopifyTransactionDiagnostics(admin, order, reservation, config.clientSecret)
   } catch { console.warn('[shopify] Transaction observation deferred; payment reconciliation continues') }
   if (local.status==='canceled' && !binding.authorization_id && binding.superseded_by && order.cancelledAt) return
   if (local.order_kind === 'membership') order = withShopifyOrderVariantIdentity(order, await query.orderIdentity(orderId))
-  const evidence = verifyShopifyLiveOrder(order,{
-    id:binding.order_id,shop:config.shop,userId:local.user_id,email:binding.email,kind:local.order_kind,variantId:binding.variant_id,amount:local.amount,pricingVersion:local.pricing_version,
-    membershipOrderId:local.membership_order_id,initialOrderId:local.initial_order_id,referenceVersion:binding.reference_version,
-  },config.clientSecret)
+  const evidence = verifyShopifyLiveOrder(order, reservation, config.clientSecret)
   const voidAuthorization = async () => {
     const { orderCancel } = await query.graphql<{orderCancel:{job:{id:string}|null;orderCancelUserErrors:unknown[]}}>(`
       mutation VoidUncapturableCheckout($orderId:ID!) {
@@ -154,7 +170,8 @@ export async function reconcileShopifyLiveQueue(config: Config, onlyOrder?: stri
       const removed=await admin.from('initiation_shopify_events' as never).delete()
         .eq('shop',config.shop).eq('order_gid',event.order_gid).eq('event_id',event.event_id)
       if (removed.error) throw removed.error
-    } catch {
+    } catch (error) {
+      if (error instanceof ShopifyOrderReview) console.warn('[shopify] Order verification deferred', error.message)
       const deferred=await admin.from('initiation_shopify_events' as never).update({received_at:new Date().toISOString()} as never)
         .eq('shop',config.shop).eq('order_gid',event.order_gid).eq('event_id',event.event_id)
       if (deferred.error) console.error('[shopify] Could not defer order within the queue')

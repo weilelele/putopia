@@ -7,7 +7,7 @@ import { SHOPIFY_PAYMENT_METHOD_QUERY, shopifyOrderPaymentMethod } from './shopi
 import { queueShopifyTransactionDiagnostics, shopifyTransactionDiagnostics } from './shopify-transaction-diagnostics'
 
 type Job = { order_id: string; queued_at: string; attempt_count: number }
-type Binding = { shop: string; email: string; variant_id: string; shopify_order_id: string; reference_version: number }
+type Binding = { shop: string; email: string; variant_id: string; shopify_order_id: string; authorization_id: string | null; reference_version: number }
 type Source = { user_id: string; order_kind: ShopifyReservation['kind']; amount: number; pricing_version: string | null;
   membership_order_id: string | null; initial_order_id: string | null; analytics_context: Record<string, unknown> }
 
@@ -24,7 +24,7 @@ export async function retryShopifyPaymentMetadata(config: NonNullable<ReturnType
   const outcomes = await Promise.all(jobs.map(async job => {
     try {
       const [linked, source] = await Promise.all([
-        admin.from('initiation_shopify_checkouts' as never).select('shop,email,variant_id,shopify_order_id,reference_version').eq('order_id', job.order_id).maybeSingle(),
+        admin.from('initiation_shopify_checkouts' as never).select('shop,email,variant_id,shopify_order_id,authorization_id,reference_version').eq('order_id', job.order_id).maybeSingle(),
         admin.from('initiation_orders').select('user_id,order_kind,amount,pricing_version,membership_order_id,initial_order_id,analytics_context').eq('id', job.order_id).maybeSingle(),
       ])
       if (linked.error || source.error) throw new Error('Payment metadata binding unavailable')
@@ -34,10 +34,11 @@ export async function retryShopifyPaymentMetadata(config: NonNullable<ReturnType
       const reservation: ShopifyReservation = { id: job.order_id, userId: local.user_id, shop: binding.shop,
         email: binding.email, variantId: binding.variant_id, kind: local.order_kind, amount: local.amount,
         pricingVersion: local.pricing_version, membershipOrderId: local.membership_order_id,
-        initialOrderId: local.initial_order_id, referenceVersion: binding.reference_version }
+        initialOrderId: local.initial_order_id, referenceVersion: binding.reference_version,
+        upgradeAuthorization: binding.authorization_id ? { orderId: binding.shopify_order_id, authorizationId: binding.authorization_id } : undefined }
       const { order } = await provider.graphql<{ order: ShopifyLiveOrder | null }>(SHOPIFY_PAYMENT_METHOD_QUERY, { id: binding.shopify_order_id })
       if (!order || order.id !== binding.shopify_order_id) throw new Error('Payment metadata order unavailable')
-      // This shared projection verifies test status, signature, email and successful provider transaction.
+      // This shared projection verifies test status, signature, customer binding and successful provider transaction.
       const observations = shopifyTransactionDiagnostics(order, reservation, config.clientSecret)
       const method = shopifyOrderPaymentMethod(order)
       if (method === 'unknown' || !observations.some(row => row.event === 'initiation_checkout_payment_method_observed')) {

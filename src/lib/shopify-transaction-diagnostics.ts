@@ -1,4 +1,4 @@
-import { shopifyLiveReservationReference, type ShopifyReservation, type ShopifyLiveOrder } from './shopify-live-order'
+import { matchesShopifyReservation, type ShopifyReservation, type ShopifyLiveOrder } from './shopify-live-order'
 import { diagnosticProperties } from './shopify-checkout-diagnostics'
 import { shopifyDiagnosticKey } from './shopify-checkout-diagnostics-outbox'
 import { shopifyOrderPaymentMethod, shopifyPaymentProperties } from './shopify-payment-method'
@@ -6,9 +6,7 @@ import { shopifyOrderPaymentMethod, shopifyPaymentProperties } from './shopify-p
 /** Admin API evidence only. These observations never authorize payment or activate membership. */
 export function shopifyTransactionDiagnostics(order: ShopifyLiveOrder, reservation: ShopifyReservation, secret: string) {
   if (order.test || !/^gid:\/\/shopify\/Order\/\d+$/.test(order.id)
-    || order.customAttributes.filter(a => a.key === '_putopia_live_reservation').length !== 1
-    || order.customAttributes.find(a => a.key === '_putopia_live_reservation')?.value !== shopifyLiveReservationReference(reservation, secret)
-    || order.email?.trim().toLowerCase() !== reservation.email.trim().toLowerCase()) return []
+    || !matchesShopifyReservation(order, reservation, secret)) return []
   const observations = order.transactions.flatMap(tx => {
     if (tx.test || tx.gateway !== 'shopify_payments' || !/^gid:\/\/shopify\/OrderTransaction\/\d+$/.test(tx.id)
       || !['AUTHORIZATION', 'CAPTURE', 'SALE', 'VOID', 'REFUND'].includes(tx.kind)) return []

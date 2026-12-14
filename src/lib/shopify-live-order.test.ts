@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
-  shopifyLiveCheckoutAttribute, shopifyLiveReservationReference, verifyShopifyLiveOrder,
+  legacyWalletAuthorization, shopifyLiveCheckoutAttribute, shopifyLiveReservationReference, verifyShopifyLiveOrder,
   verifyShopifyLiveWebhook, withShopifyOrderVariantIdentity, type ShopifyLiveOrder,
 } from './shopify-live-order'
 
@@ -174,5 +174,55 @@ describe('Voyager Membership and credited Shopify purchases', () => {
     refund(remote, '1', [])
     remote.currentTotalPriceSet = money('37')
     expect(verifyShopifyLiveOrder(remote, reservation, secret)).toMatchObject({ state: 'reversed', refundedAmount: 100, review: true })
+  })
+})
+
+
+describe('signed legacy Pack upgrades with a different Apple Pay contact', () => {
+  function fixture() {
+    const source = { ...reservation, kind: 'legacy_upgrade' as const, referenceVersion: 2,
+      amount: 46000, pricingVersion: 'voyager-bundles-v1' }
+    const remote = order()
+    remote.email = 'wallet@example.com'
+    remote.customAttributes[0].value = shopifyLiveReservationReference(source, secret)
+    remote.totalPriceSet = remote.currentTotalPriceSet = remote.transactions[0].amountSet = money('460')
+    remote.lineItems.nodes.forEach((line, i) => { line.sku = 'COMPLETE-PACK-' + (3 + i) })
+    remote.shippingAddress!.address2 = 'Apt 2'
+    const prior = { user_id: source.userId, email: source.email, recipient_name: 'Fixture Buyer',
+      address_line1: '1 Test St. Apt 2', address_line2: null, city: 'Santa Clara', state: 'CA', country: 'US', postal_code: '95054' }
+    const wallet = { ...remote, transactions: [{ ...remote.transactions[0],
+      paymentDetails: { __typename: 'CardPaymentDetails', wallet: 'APPLE_PAY' } }] }
+    return { remote, source, prior, wallet }
+  }
+
+  it('retains the signed account through authorization and a separate verified capture', () => {
+    const { remote, source, prior, wallet } = fixture()
+    expect(() => verifyShopifyLiveOrder(remote, source, secret)).toThrow(/reservation/)
+    const approved = { ...source, upgradeAuthorization: legacyWalletAuthorization(remote, source, prior, wallet) }
+    expect(verifyShopifyLiveOrder(remote, approved, secret)).toMatchObject({ state: 'authorized', amount: 46000 })
+    expect(() => verifyShopifyLiveOrder(remote, approved, 'wrong')).toThrow(/reservation/)
+    expect(() => verifyShopifyLiveOrder({ ...remote, currentTotalPriceSet: money('459') }, approved, secret)).toThrow(/total/)
+    expect(() => verifyShopifyLiveOrder({ ...remote, id: 'gid://shopify/Order/888' }, approved, secret)).toThrow(/reservation/)
+    remote.displayFinancialStatus = 'PAID'
+    remote.transactions.push({ ...remote.transactions[0], kind: 'CAPTURE', id: 'gid://shopify/OrderTransaction/889',
+      processedAt: '2026-11-17T00:01:00Z', parentTransaction: { id: authId } })
+    expect(verifyShopifyLiveOrder(remote, approved, secret)).toMatchObject({ state: 'paid', amount: 46000 })
+    remote.transactions[0].id = 'gid://shopify/OrderTransaction/999'
+    expect(() => verifyShopifyLiveOrder(remote, approved, secret)).toThrow(/reservation/)
+  })
+
+  it('rejects a changed member, recipient, apartment, ZIP, or payment evidence', () => {
+    const { remote, source, prior, wallet } = fixture()
+    for (const change of [{ user_id: 'other' }, { email: remote.email! }, { recipient_name: 'Other' },
+      { address_line1: '1 Test St Apt 3' }, { postal_code: '95050' }, { country: 'CA' }]) {
+      expect(legacyWalletAuthorization(remote, source, { ...prior, ...change }, wallet)).toBeUndefined()
+    }
+    for (const change of [{ test: true }, { id: 'gid://shopify/Order/999' }, { transactions: remote.transactions },
+      { transactions: [{ ...wallet.transactions[0], id: 'gid://shopify/OrderTransaction/999' }] }]) {
+      expect(legacyWalletAuthorization(remote, source, prior, { ...wallet, ...change })).toBeUndefined()
+    }
+    for (const change of [{ kind: 'standard' as const }, { amount: 40000 }, { referenceVersion: 1 }, { initialOrderId: 'other' }]) {
+      expect(legacyWalletAuthorization(remote, { ...source, ...change }, prior, wallet)).toBeUndefined()
+    }
   })
 })

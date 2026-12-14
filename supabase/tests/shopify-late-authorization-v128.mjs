@@ -11,6 +11,23 @@ const bind=order=>{const n=++sequence;return scalar('select bind_initiation_shop
 async function expire(order,cancel=true){await db.query("update initiation_orders set expires_at=now()-interval '1 hour' where id=$1",[order.id]);if(cancel)await scalar('select expire_unbound_initiation_shopify_checkouts()')}
 async function activate(order){const n=++sequence;const args=[order.id,shop,`gid://shopify/Order/${n}`,`gid://shopify/OrderTransaction/${n}`];assert.equal(await scalar('select bind_initiation_shopify_authorization($1,$2,$3,$4)',args),true);await scalar('select confirm_initiation_shopify_capture($1,$2,$3,$4,$5,now(),null)',[...args,`gid://shopify/OrderTransaction/${n+10000}`]);return args}
 try{
+ // A signed-in legacy Pack upgrade can outlive the local reservation while its wallet contact is verified.
+ const legacy=await person()
+ await db.query("insert into voyager_orders(user_id,product_type,status,amount,currency,paid_at,stripe_session_id,stripe_payment_intent) values($1,'voyager_pack','paid',1200,'usd',now(),'cs_live_fixture','pi_fixture')",[legacy])
+ const consoleUpgrade=await reserve(legacy,'standard')
+ assert.equal(consoleUpgrade.amount,46000)
+ await expire(consoleUpgrade)
+ const args=[consoleUpgrade.id,shop,'gid://shopify/Order/111','gid://shopify/OrderTransaction/222']
+ const approve=()=>scalar('select bind_initiation_shopify_authorization($1,$2,$3,$4)',args)
+ assert.equal(await approve(),true)
+ assert.equal(await approve(),false)
+ assert.equal(await scalar('select count(*)::int from initiation_entitlements where user_id=$1',[legacy]),0)
+ const settle=()=>scalar('select confirm_initiation_shopify_capture($1,$2,$3,$4,$5,now(),$6)',[...args,'gid://shopify/OrderTransaction/333',{name:'Fixture Buyer',address:{line1:'1 Test St',country:'US'}}])
+ assert.equal(await settle(),consoleUpgrade.id)
+ assert.equal(await settle(),consoleUpgrade.id)
+ assert.equal(await approve(),false)
+ assert.equal(await scalar('select count(*)::int from initiation_entitlements where user_id=$1 and active',[legacy]),1)
+ assert.equal(await scalar('select count(*)::int from initiation_shipments where order_id=$1 and position in (3,4)',[consoleUpgrade.id]),2)
  const user=await person(), order=await reserve(user)
  await expire(order)
  assert.equal(await scalar('select status from initiation_orders where id=$1',[order.id]),'canceled')

@@ -20,6 +20,8 @@ export type ShopifyReservation = {
   membershipOrderId?: string | null
   initialOrderId?: string | null
   referenceVersion?: number
+  // Server-side evidence only. Never sourced from cart attributes or the buyer.
+  upgradeAuthorization?: { orderId: string; authorizationId: string }
 }
 type Money = { amount: string; currencyCode: string }
 type MoneyBag = { shopMoney: Money; presentmentMoney: Money }
@@ -173,11 +175,51 @@ function orderRefunds(order: ShopifyLiveOrder, capture: Transaction, amount: num
   return { refundedAmount, refundedPacks: [...refundedPacks], review, pendingRefund }
 }
 
+export type LegacyDelivery = {
+  user_id: string; email: string; recipient_name: string | null; address_line1: string | null
+  address_line2: string | null; city: string | null; state: string | null; country: string | null; postal_code: string | null
+}
+
+const normalized = (value?: string | null) => value?.trim().toLowerCase().replace(/\s+/g, ' ') ?? ''
+const street = (first: string | null, second: string | null) => normalized([first, second].join(' ').replace(/[.,]/g, ' '))
+
+/** Apple Pay can supply a contact email different from the signed-in member's.
+ * Require the same live authorization and delivery as that member's paid legacy Pack.
+ * The database rechecks the exact source's eligibility under lock before capture. */
+export function legacyWalletAuthorization(order: ShopifyLiveOrder, reservation: ShopifyReservation,
+  prior: LegacyDelivery, wallet: ShopifyLiveOrder) {
+  const address = order.shippingAddress
+  const auth = order.transactions.find(tx => tx.kind === 'AUTHORIZATION' && tx.status === 'SUCCESS')
+  if (reservation.kind !== 'legacy_upgrade' || reservation.referenceVersion !== 2
+    || reservation.initialOrderId || reservation.membershipOrderId || reservation.amount !== INITIATION_PRICES.legacy_upgrade.amount
+    || !order.email?.trim() || order.test || order.cancelledAt || order.displayFinancialStatus !== 'AUTHORIZED'
+    || wallet.test !== false || wallet.id !== order.id || !auth || auth.test || auth.gateway !== 'shopify_payments'
+    || !wallet.transactions.some(tx => tx.id === auth.id && tx.kind === 'AUTHORIZATION' && tx.status === 'SUCCESS'
+      && !tx.test && tx.gateway === 'shopify_payments' && tx.paymentDetails?.__typename === 'CardPaymentDetails'
+      && tx.paymentDetails.wallet === 'APPLE_PAY')) return
+  if (prior.user_id !== reservation.userId || !reservation.email.trim()
+    || prior.email?.trim().toLowerCase() !== reservation.email.trim().toLowerCase()
+    || !address || prior.country !== 'US' || address.countryCodeV2 !== 'US'
+    || !normalized(prior.recipient_name) || normalized(prior.recipient_name) !== normalized(address.name)
+    || !normalized(prior.address_line1) || street(prior.address_line1, prior.address_line2) !== street(address.address1, address.address2)
+    || !normalized(prior.city) || normalized(prior.city) !== normalized(address.city)
+    || !prior.state || prior.state !== address.provinceCode || !prior.postal_code || prior.postal_code !== address.zip) return
+  return { orderId: order.id, authorizationId: auth.id }
+}
+
+export function matchesShopifyReservation(order: ShopifyLiveOrder, reservation: ShopifyReservation, secret: string) {
+  const references = order.customAttributes.filter(item => item.key === shopifyLiveCheckoutAttribute)
+  if (references.length !== 1 || references[0].value !== shopifyLiveReservationReference(reservation, secret)) return false
+  if (order.email?.trim().toLowerCase() === reservation.email.trim().toLowerCase()) return true
+  const proof = reservation.upgradeAuthorization
+  return reservation.kind === 'legacy_upgrade' && reservation.referenceVersion === 2
+    && !!proof && proof.orderId === order.id && order.transactions.some(tx => tx.id === proof.authorizationId
+      && tx.kind === 'AUTHORIZATION' && tx.status === 'SUCCESS' && !tx.test && tx.gateway === 'shopify_payments')
+}
+
 export function verifyShopifyLiveOrder(order: ShopifyLiveOrder, reservation: ShopifyReservation, referenceSecret: string) {
   requireMatch(order?.test === false && /^gid:\/\/shopify\/Order\/\d+$/.test(order.id), 'A formal Shopify order is required')
-  const references = order.customAttributes.filter(item => item.key === shopifyLiveCheckoutAttribute)
-  requireMatch(references.length === 1 && references[0].value === shopifyLiveReservationReference(reservation, referenceSecret)
-    && order.email?.trim().toLowerCase() === reservation.email.trim().toLowerCase(), 'The Shopify order does not match the customer reservation')
+  requireMatch(matchesShopifyReservation(order, reservation, referenceSecret), 'The Shopify order does not match the customer reservation')
   const amount = reservation.amount ?? INITIATION_PRICES[reservation.kind].amount
   if (reservation.referenceVersion === 2) requireMatch(isInitiationOrderAmount({ order_kind: reservation.kind, amount, pricing_version: reservation.pricingVersion, membership_order_id: reservation.membershipOrderId }), 'Invalid reserved quote')
   requireMatch(exactCents(order.totalPriceSet) === amount && exactCents(order.currentTotalPriceSet) <= amount
