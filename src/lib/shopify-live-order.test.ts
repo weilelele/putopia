@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
-  legacyWalletAuthorization, shopifyLiveCheckoutAttribute, shopifyLiveReservationReference, verifyShopifyLiveOrder,
+  cartAuthorization, legacyWalletAuthorization, shopifyLiveCheckoutAttribute, shopifyLiveReservationReference, verifyShopifyLiveOrder,
   verifyShopifyLiveWebhook, withShopifyOrderVariantIdentity, type ShopifyLiveOrder,
 } from './shopify-live-order'
 
@@ -198,7 +198,7 @@ describe('signed legacy Pack upgrades with a different Apple Pay contact', () =>
   it('retains the signed account through authorization and a separate verified capture', () => {
     const { remote, source, prior, wallet } = fixture()
     expect(() => verifyShopifyLiveOrder(remote, source, secret)).toThrow(/reservation/)
-    const approved = { ...source, upgradeAuthorization: legacyWalletAuthorization(remote, source, prior, wallet) }
+    const approved = { ...source, verifiedAuthorization: legacyWalletAuthorization(remote, source, prior, wallet) }
     expect(verifyShopifyLiveOrder(remote, approved, secret)).toMatchObject({ state: 'authorized', amount: 46000 })
     expect(() => verifyShopifyLiveOrder(remote, approved, 'wrong')).toThrow(/reservation/)
     expect(() => verifyShopifyLiveOrder({ ...remote, currentTotalPriceSet: money('459') }, approved, secret)).toThrow(/total/)
@@ -223,6 +223,57 @@ describe('signed legacy Pack upgrades with a different Apple Pay contact', () =>
     }
     for (const change of [{ kind: 'standard' as const }, { amount: 40000 }, { referenceVersion: 1 }, { initialOrderId: 'other' }]) {
       expect(legacyWalletAuthorization(remote, { ...source, ...change }, prior, wallet)).toBeUndefined()
+    }
+  })
+})
+
+describe('different billing contacts on signed Shopify carts', () => {
+  const token = 'testCartToken01234567890'
+  const saved = 'https://' + reservation.shop + '/cart/c/' + token + '?key=fixture'
+  const snapshot = { id: order().id, test: false, cartToken: token }
+
+  it.each([
+    ['membership', 1200, []], ['initial', 3800, [1, 2]], ['standard', 48800, [1, 2, 3, 4]],
+    ['legacy_upgrade', 46000, [3, 4]], ['initial', 2600, [1, 2]], ['standard', 47600, [1, 2, 3, 4]],
+  ] as const)('binds %s at %i to the original cart and account through settlement', (kind, amount, packs) => {
+    const credited = amount === 2600 || amount === 47600
+    const source = { ...reservation, kind, amount, referenceVersion: 2, membershipOrderId: credited ? reservation.userId : null,
+      pricingVersion: credited || kind === 'membership' ? 'voyager-membership-v1' : 'voyager-bundles-v1' }
+    const remote = order()
+    remote.email = 'different@example.com'
+    remote.customAttributes[0].value = shopifyLiveReservationReference(source, secret)
+    remote.totalPriceSet = remote.currentTotalPriceSet = remote.transactions[0].amountSet = money(String(amount / 100))
+    remote.lineItems.nodes = packs.map(n => ({ ...remote.lineItems.nodes[0], id: String(n),
+      sku: (n < 3 ? 'INITIAL-PACK-' : 'COMPLETE-PACK-') + n }))
+    if (kind === 'membership') {
+      remote.shippingAddress = null
+      remote.lineItems.nodes = [{ id: 'digital', sku: 'VOYAGER-MEMBERSHIP-S26', quantity: 1,
+        requiresShipping: false, variant: { id: source.variantId }, lineItemGroup: null }]
+    }
+    expect(() => verifyShopifyLiveOrder(remote, source, secret)).toThrow(/reservation/)
+    const approved = { ...source, verifiedAuthorization: cartAuthorization(remote, source, saved, snapshot) }
+    expect(verifyShopifyLiveOrder(remote, approved, secret)).toMatchObject({ state: 'authorized', amount })
+    expect(() => verifyShopifyLiveOrder(remote, { ...approved, email: remote.email! }, secret)).toThrow(/reservation/)
+    expect(() => verifyShopifyLiveOrder({ ...remote, totalPriceSet: money('1') }, approved, secret)).toThrow(/total/)
+    remote.displayFinancialStatus = 'PAID'
+    remote.transactions.push({ ...remote.transactions[0], kind: 'CAPTURE', id: 'gid://shopify/OrderTransaction/890',
+      processedAt: '2026-11-20T00:00:00Z', parentTransaction: { id: authId } })
+    expect(verifyShopifyLiveOrder(remote, approved, secret).state).toBe('paid')
+    expect(cartAuthorization(remote, source, saved, snapshot)).toBeUndefined()
+  })
+
+  it('fails closed on copied references, missing evidence, test mode and unapproved gateways', () => {
+    const source = { ...reservation, referenceVersion: 2 }
+    const remote = { ...order(), email: 'contact@example.com' }
+    for (const url of [null, saved.replace(token, token + 'x'), saved.replace(reservation.shop, 'other.myshopify.com'), saved.split('?')[0]]) {
+      expect(cartAuthorization(remote, source, url, snapshot)).toBeUndefined()
+    }
+    for (const change of [{ test: true }, { id: 'gid://shopify/Order/1' }, { cartToken: null }]) {
+      expect(cartAuthorization(remote, source, saved, { ...snapshot, ...change })).toBeUndefined()
+    }
+    expect(cartAuthorization(remote, reservation, saved, snapshot)).toBeUndefined()
+    for (const change of [{ test: true }, { status: 'FAILURE' }, { gateway: 'manual' }]) {
+      expect(cartAuthorization({ ...remote, transactions: [{ ...remote.transactions[0], ...change }] }, source, saved, snapshot)).toBeUndefined()
     }
   })
 })

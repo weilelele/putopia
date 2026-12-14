@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { shopifyLiveCheckoutUrl, shopifyLiveShop } from './shopify-checkout-url'
 import { shipmentStates } from '../../scripts/shopify/initial-pilot-order.mjs'
 import { isInitiationShippingRegion } from './initiation-checkout-policy'
 import { INITIATION_PRICES, isInitiationOrderAmount, type InitiationOrderKind } from './initiation-pricing'
@@ -21,7 +22,7 @@ export type ShopifyReservation = {
   initialOrderId?: string | null
   referenceVersion?: number
   // Server-side evidence only. Never sourced from cart attributes or the buyer.
-  upgradeAuthorization?: { orderId: string; authorizationId: string }
+  verifiedAuthorization?: { orderId: string; authorizationId: string }
 }
 type Money = { amount: string; currencyCode: string }
 type MoneyBag = { shopMoney: Money; presentmentMoney: Money }
@@ -175,6 +176,27 @@ function orderRefunds(order: ShopifyLiveOrder, capture: Transaction, amount: num
   return { refundedAmount, refundedPacks: [...refundedPacks], review, pendingRefund }
 }
 
+export type ShopifyCartIdentity = { id: string; test: boolean; cartToken: string | null }
+
+// Admin Order.cartToken is provider evidence. The other side comes exclusively
+// from the checkout URL saved by our server. Never log either token or the URL.
+export function matchesOriginalCart(savedUrl: string | null, token: string | null) {
+  const url = savedUrl && shopifyLiveCheckoutUrl(savedUrl)
+  return !!url && !!token && /^[A-Za-z0-9_-]{16,128}$/.test(token) && url.pathname === '/cart/c/' + token
+}
+
+export function cartAuthorization(order: ShopifyLiveOrder, reservation: ShopifyReservation,
+  savedUrl: string | null, cart: ShopifyCartIdentity | null) {
+  if (reservation.shop !== shopifyLiveShop || reservation.referenceVersion !== 2 || !reservation.email.trim()
+    || !order.email?.trim() || order.test !== false || order.cancelledAt || order.displayFinancialStatus !== 'AUTHORIZED'
+    || cart?.test !== false || cart.id !== order.id || !matchesOriginalCart(savedUrl, cart.cartToken)) return
+  const authorizations = order.transactions.filter(tx => tx.kind === 'AUTHORIZATION' && tx.status === 'SUCCESS')
+  const auth = authorizations[0]
+  if (authorizations.length !== 1 || auth.test !== false || auth.gateway !== 'shopify_payments'
+    || !/^gid:\/\/shopify\/OrderTransaction\/\d+$/.test(auth.id)) return
+  return { orderId: order.id, authorizationId: auth.id }
+}
+
 export type LegacyDelivery = {
   user_id: string; email: string; recipient_name: string | null; address_line1: string | null
   address_line2: string | null; city: string | null; state: string | null; country: string | null; postal_code: string | null
@@ -210,9 +232,9 @@ export function legacyWalletAuthorization(order: ShopifyLiveOrder, reservation: 
 export function matchesShopifyReservation(order: ShopifyLiveOrder, reservation: ShopifyReservation, secret: string) {
   const references = order.customAttributes.filter(item => item.key === shopifyLiveCheckoutAttribute)
   if (references.length !== 1 || references[0].value !== shopifyLiveReservationReference(reservation, secret)) return false
-  if (order.email?.trim().toLowerCase() === reservation.email.trim().toLowerCase()) return true
-  const proof = reservation.upgradeAuthorization
-  return reservation.kind === 'legacy_upgrade' && reservation.referenceVersion === 2
+  if (reservation.email.trim() && order.email?.trim().toLowerCase() === reservation.email.trim().toLowerCase()) return true
+  const proof = reservation.verifiedAuthorization
+  return reservation.referenceVersion === 2
     && !!proof && proof.orderId === order.id && order.transactions.some(tx => tx.id === proof.authorizationId
       && tx.kind === 'AUTHORIZATION' && tx.status === 'SUCCESS' && !tx.test && tx.gateway === 'shopify_payments')
 }

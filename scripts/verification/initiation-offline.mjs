@@ -31,10 +31,11 @@ function reset() {
     collected_information: { shipping_details: { name: 'Offline Fixture', address: { line1: '1 Fixture', country: 'US', state: 'CA' } } } }
 }
 const admin = {
+  auth: { admin: { getUserById: async id => ({ data: { user: { id, email: 'owner@example.test' } } }) } },
   from(table) {
     let patch, filters = [], list = false
     const query = {
-      select() { return query }, single() { return query }, limit() { return query },
+      select() { return query }, maybeSingle() { return query }, single() { return query }, limit() { return query },
       order() { list = true; return query },
       in(key, values) { filters.push([key, values]); return query },
       eq(key, value) { filters.push([key, value]); return query }, is(key, value) { return query.eq(key, value) },
@@ -47,6 +48,8 @@ const admin = {
           return Promise.resolve({ data: applies ? [{ id: order.id }] : [], error: null }).then(resolve)
         }
         return Promise.resolve({ data: table === 'initiation_batches' ? { stripe_livemode: false }
+          : table === 'initiation_members' || table === 'initiation_entitlements' ? null
+          : table === 'initiation_orders' && !list && filters.some(([k,v]) => k === 'status' && Array.isArray(v)) ? (order.stripe_session_id ? [{ ...order }] : [])
           : table === 'voyager_orders' ? [] : list ? expiredOrders : { ...order }, error: null }).then(resolve)
       },
     }
@@ -54,6 +57,8 @@ const admin = {
   },
   async rpc(name, args) {
     calls.push({ rpc: name, args })
+    if (name === 'initiation_availability') return { data: { open: true, capacity: 100, initiated: 0, remaining: 100, paid: 0, granted: 0 } }
+    if (name === 'complete_initiation') order.status = 'paid'
     return { data: name === 'eligible_legacy_initiation_order' ? legacy : name === 'eligible_initial_initiation_order' ? initial : name === 'reserve_initiation_v2' ? { ...order } : null, error: null }
   },
 }
@@ -76,13 +81,19 @@ const stripe = {
 const stubs = {
   'server-only': {}, 'next/server': { NextResponse: { json: (body, init) => ({ body, status: init?.status ?? 200 }) } },
   '@/lib/supabase/server': { createAdminClient: () => admin, createClient: async () => ({ rpc: async name => { check(name, 'effective_access_role'); return { data: 'voyager', error: null } }, auth: { getUser: async () => ({ data: { user: { id: 'buyer', email: 'fixture@example.test' } } }) } }) },
-  '@/lib/stripe': { getStripe: () => stripe }, '@/lib/initiation-config': { initiationConfigurationError: () => null },
+  '@/lib/stripe': { getStripe: () => stripe }, '@/lib/initiation-config': { initiationConfigurationError: () => null, initiationCheckoutPaymentMethods: () => ({}),
+    initiationStripeQuote: kind => ({ productId: 'prod_init', priceId: kind === 'legacy_upgrade' ? 'price_upgrade' : 'price_' + kind }) },
+  '@/lib/shopify-live-config': { shopifyLiveConfig: () => null }, '@/lib/shopify-live-checkout': {},
+  '@/lib/checkout-after': { afterCheckout: () => {} },
+  '@/lib/initiation-confirmation': { sendInitiationConfirmation: async (_, recipient) => calls.push({ recipient }) },
   'next/headers': { cookies: async () => ({ get: () => undefined }) },
   '@/lib/initiation-meta-attribution': { captureInitiationMetaAttribution: () => ({}) },
   '@/lib/initiation-meta-purchases': { sendPendingInitiationMetaPurchases: async () => ({}) },
   'node:crypto': {}, 'next/cache': {}, '@/lib/profile-validation': {}, '@/lib/loops': {},
 }
-const allowed = new Set(['src/lib/initiation-pricing.ts', 'src/lib/initiation-analytics.ts', 'src/lib/initiation-analytics-outbox.ts', 'src/lib/member-visibility.ts', 'src/lib/initiation-types.ts', 'src/lib/initiation-checkout-policy.ts', 'src/lib/initiation-payment.ts',
+const allowed = new Set(['src/lib/onboarding-success-experiment.ts', 'src/lib/shopify-payment-method.ts', 'src/lib/shopify-checkout-url.ts',
+  'src/lib/initiation-checkout-session.ts', 'src/lib/initiation-checkout-switch.ts', 'src/lib/initiation-checkout-access.ts', 'src/lib/initiation-membership.ts',
+  'src/lib/initiation-pricing.ts', 'src/lib/initiation-analytics.ts', 'src/lib/initiation-analytics-outbox.ts', 'src/lib/member-visibility.ts', 'src/lib/initiation-types.ts', 'src/lib/initiation-checkout-policy.ts', 'src/lib/initiation-payment.ts',
   'src/lib/initiation-reconciliation.ts', 'src/lib/initiation-capture-policy.ts', 'src/lib/actions/profile.ts',
   'src/lib/initiation-webhook.ts', 'src/lib/initiation-expiry.ts', 'src/app/api/initiation-checkout/route.ts', 'src/app/voyager-initiation/navigation.ts'])
 function load(relative) {
@@ -95,7 +106,7 @@ function load(relative) {
     const dependency = name.startsWith('@/') ? `src/${name.slice(2)}.ts` : path.relative(root, path.resolve(path.dirname(filename), `${name}.ts`))
     return load(dependency)
   }
-  vm.runInNewContext(output, { exports: loaded.exports, require, process: { env: environment }, URL, Date, console: { error() {}, warn() {} } }, { filename })
+  vm.runInNewContext(output, { exports: loaded.exports, require, process: { env: environment }, URL, Date, performance, console: { info() {}, error() {}, warn() {} } }, { filename })
   return loaded.exports
 }
 stubs['@/lib/initiation-analytics-outbox'] = { validInitiationAnalyticsSession: load('src/lib/initiation-analytics-outbox.ts').validInitiationAnalyticsSession, queueInitiationCheckoutAnalytics: async () => {}, sendPendingInitiationAnalytics: async () => {} }
@@ -163,7 +174,7 @@ await handleInitiationWebhook(event('checkout.session.expired'), stripe)
 check(order.status, 'canceled')
 reset()
 await handleInitiationWebhook(event('checkout.session.async_payment_failed'), stripe)
-check(order.status, 'pending') // Current successful Stripe state wins over a stale failure event.
+check(order.status, 'paid') // Current successful Stripe state wins over a stale failure event.
 check(calls.some(c => c.rpc === 'complete_initiation'), true)
 for (const [type, reason] of [['charge.refunded', 'refunded'], ['charge.dispute.created', 'disputed']]) {
   reset(); await handleInitiationWebhook(event(type), stripe)
@@ -173,6 +184,7 @@ for (const [type, reason] of [['charge.refunded', 'refunded'], ['charge.dispute.
 reset(); expiredOrders = [{ id: order.id, user_id: order.user_id, stripe_session_id: null }]
 check(await reconcileInitiationExpiry(stripe), 0)
 order.stripe_session_id = session.id; expiredOrders[0].stripe_session_id = session.id
+session.status = 'open'; session.payment_status = 'unpaid'
 check(await reconcileInitiationExpiry(stripe), 0)
 session.status = 'expired'; session.payment_status = 'unpaid'
 intent.status = 'canceled'; intent.amount_received = 0
@@ -180,7 +192,9 @@ check(await reconcileInitiationExpiry(stripe), 1)
 check(order.status, 'canceled')
 // Actual reconciliation function: manual authorization captures once, then grants.
 reset(); session.payment_status = 'unpaid'; intent.capture_method = 'manual'; intent.status = 'requires_capture'; intent.amount_received = 0; intent.amount_capturable = 48800
+session.customer_details = { email: 'wallet@example.test' }
 await handleInitiationWebhook(event('checkout.session.completed'), stripe)
+check(calls.find(c => c.recipient)?.recipient, 'owner@example.test')
 check(calls.filter(c => c.capture).length, 1)
 check(calls.find(c => c.capture).options.idempotencyKey, 'initiation:capture:order')
 check(calls.some(c => c.rpc === 'complete_initiation'), true)
