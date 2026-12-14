@@ -167,4 +167,33 @@ describe('Parallax WorldLab worker', () => {
     await expect(downloadWorldLabMedia(source)).rejects.toThrow('WorldLab media does not match its format')
     expect(fetchMedia).toHaveBeenCalledWith(source.url, expect.objectContaining({ credentials: 'omit', redirect: 'error' }))
   })
+
+  it('rechecks the exact archived receipt and keeps unresolved candidates for provider review', async () => {
+    const exploreInput = { ...input, exploreRules: 2 }
+    const original = buildWorldLabRequest('observatory', exploreInput)
+    const videos = original.targets.map(({ candidateId }, index) => {
+      const videoId = `vid_12345678900${index}`
+      const folder = `https://cosmo-o1.oss-cn-hongkong.aliyuncs.com/putopia-explore/PROP-TEST/${videoId}/att_123456789000/`
+      return index === 1 ? { candidateId, videoId, status: 'needs_review', error: { code: 'SUBMISSION_UNKNOWN' } }
+        : { candidateId, videoId, status: 'done', videoUrl: folder + 'video.mp4', coverUrl: folder + 'original.png' }
+    })
+    const receipt = { batchId, sessionId, requestId: original.requestId, worldId: input.worldId, roundNumber: 1, status: 'needs_review',
+      descriptions: [], videos, candidateIdByVideoId: Object.fromEntries(videos.map(video => [video.videoId, video.candidateId])) }
+    state = { payload: original, batchId, receipt }
+    mock.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'claim_dreamcatcher_worldlab' ? [{ id: 'observatory', lease: 'lease', input: exploreInput, state }] : true, error: null,
+    }))
+    const png = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#101010' } }).png().toBuffer()
+    const mp4 = Uint8Array.from([0, 0, 0, 12, 102, 116, 121, 112, 0, 0, 0, 0])
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.endsWith('.png') ? new Uint8Array(png) : mp4)))
+    mock.upload.mockResolvedValue({ error: null })
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'ready' }])
+    expect(mock.getBatch).not.toHaveBeenCalled()
+    expect(mock.submit).not.toHaveBeenCalled()
+    expect(mock.retryFailed).not.toHaveBeenCalled()
+    expect(mock.upload).toHaveBeenCalledTimes(6)
+    expect(mock.rpc).toHaveBeenCalledWith('complete_dreamcatcher_worldlab', expect.objectContaining({
+      p_state: expect.objectContaining({ receipt }), p_result: { sessionId, assets: [0, 2, 3].map(index => expect.objectContaining({ candidateId: videos[index].candidateId })) },
+    }))
+  })
 })
