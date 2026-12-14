@@ -107,7 +107,12 @@ export async function reconcileInitiationSession(sessionId: string, stripe: Stri
   catch { console.warn('[initiation-analytics] Paid analytics deferred to the outbox retry') }
   // Only the reconciliation that moved this order to paid sends it; late events for older paid orders do not.
   if (order.status !== 'paid') {
-    try { await sendInitiationConfirmation(order, session.customer_details?.email ?? session.customer_email) }
+    try {
+      // The receipt may contain an activation link. Only the order owner may receive it.
+      const owner = await admin.auth.admin.getUserById(order.user_id)
+      if (owner.error || owner.data.user?.id !== order.user_id) throw new Error('Order owner unavailable')
+      await sendInitiationConfirmation(order, owner.data.user.email ?? null)
+    }
     catch (error) { console.error('[initiation-email] Confirmation email failed:', error instanceof Error ? error.message : 'unknown') }
   }
   return 'paid'

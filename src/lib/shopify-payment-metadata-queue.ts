@@ -35,7 +35,7 @@ export async function retryShopifyPaymentMetadata(config: NonNullable<ReturnType
         email: binding.email, variantId: binding.variant_id, kind: local.order_kind, amount: local.amount,
         pricingVersion: local.pricing_version, membershipOrderId: local.membership_order_id,
         initialOrderId: local.initial_order_id, referenceVersion: binding.reference_version,
-        upgradeAuthorization: binding.authorization_id ? { orderId: binding.shopify_order_id, authorizationId: binding.authorization_id } : undefined }
+        verifiedAuthorization: binding.authorization_id ? { orderId: binding.shopify_order_id, authorizationId: binding.authorization_id } : undefined }
       const { order } = await provider.graphql<{ order: ShopifyLiveOrder | null }>(SHOPIFY_PAYMENT_METHOD_QUERY, { id: binding.shopify_order_id })
       if (!order || order.id !== binding.shopify_order_id) throw new Error('Payment metadata order unavailable')
       // This shared projection verifies test status, signature, customer binding and successful provider transaction.
