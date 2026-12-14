@@ -234,6 +234,10 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
           <div className={styles.revisionDetailContent}>{details}</div>
         </details>
       </> : <>
+        {report?.searchPaused && <section aria-label="Search paused">
+          <h3 className={styles.revisionHeading}>Search paused</h3>
+          <p className={styles.observationNote}>We’re reviewing the signals. No action is needed.</p>
+        </section>}
         {submittedRevision && <p role="status" className={styles.observationNote}>Observation updated and returned to the search queue.</p>}
         {details}
       </>}

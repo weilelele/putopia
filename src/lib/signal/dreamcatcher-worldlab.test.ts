@@ -196,4 +196,28 @@ describe('Parallax WorldLab worker', () => {
       p_state: expect.objectContaining({ receipt }), p_result: { sessionId, assets: [0, 2, 3].map(index => expect.objectContaining({ candidateId: videos[index].candidateId })) },
     }))
   })
+
+  it('pauses an empty opening review and never creates a fresh batch when an operator rechecks it', async () => {
+    const exploreInput = { ...input, exploreRules: 2 }
+    const original = buildWorldLabRequest('observatory', exploreInput)
+    state = { payload: original, batchId }
+    mock.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+      if (name === 'claim_dreamcatcher_worldlab') return { data: [{ id: 'observatory', lease: 'lease', input: exploreInput, state: structuredClone(state) }], error: null }
+      if (name === 'pause_dreamcatcher_worldlab_review') {
+        state = { ...(args.p_state as Record<string, unknown>), reviewPaused: true }
+        return { data: true, error: null }
+      }
+      throw new Error(`Unexpected RPC: ${name}`)
+    })
+    const receipt = { batchId, sessionId, requestId: original.requestId, worldId: input.worldId, roundNumber: 1,
+      descriptions: [], videos: [], candidateIdByVideoId: {} }
+    mock.getBatch.mockResolvedValueOnce({ ...receipt, status: 'needs_review' })
+      .mockResolvedValueOnce({ ...receipt, status: 'failed', batchError: { retryable: true } })
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'review-paused' }])
+    expect(await syncDreamcatcherWorldLab('test')).toEqual([{ requestId: 'observatory', status: 'review-paused' }])
+    expect(mock.getBatch.mock.calls).toEqual([[batchId], [batchId]])
+    expect(mock.submit).not.toHaveBeenCalled()
+    expect(mock.retryFailed).not.toHaveBeenCalled()
+    expect(mock.upload).not.toHaveBeenCalled()
+  })
 })

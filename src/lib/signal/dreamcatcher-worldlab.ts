@@ -15,6 +15,7 @@ type State = {
   retry?: { id: string; videoIds?: string[]; sent?: boolean }
   receipt?: WorldLabBatch
   regeneratedFrom?: string
+  reviewPaused?: boolean
 }
 type Work = { id: string; lease: string; input: RoundInput; state: State }
 type WorldLabClient = Awaited<ReturnType<typeof connectWorldLab>>
@@ -65,6 +66,14 @@ export async function syncDreamcatcherWorldLab(token: string) {
     return save(job, status, message, delay === null ? 'infinity' : new Date(Date.now() + delay).toISOString())
   }
 
+  async function pauseForReview(job: Work) {
+    const { data, error } = await db.rpc('pause_dreamcatcher_worldlab_review', {
+      p_request: job.id, p_lease: job.lease, p_state: job.state,
+    })
+    if (error) throw new Error('Could not pause WorldLab batch for review')
+    return data ? 'review-paused' : 'superseded'
+  }
+
   async function prepare(job: Work) {
     let prior = []
     if (job.input.roundNumber > 1) {
@@ -108,11 +117,15 @@ export async function syncDreamcatcherWorldLab(token: string) {
 
     // A recheck can archive an already received opening ballot. Keep the exact
     // reviewed receipt and leave its unfinished candidates with WorldLab.
-    const savedReview = job.state.receipt?.status === 'needs_review' ? job.state.receipt : undefined
+    const savedReview = !job.state.reviewPaused && job.state.receipt?.status === 'needs_review' ? job.state.receipt : undefined
     const savedPlan = savedReview && planBatch(savedReview)
     const batch = savedReview && savedPlan?.status === 'ready' ? savedReview : await client.getBatch(batchId)
     const plan = batch === savedReview && savedPlan ? savedPlan : planBatch(batch)
     if (plan.status !== 'poll') job.state.receipt = batch
+    if (plan.status === 'pause-for-review' || (job.state.reviewPaused && plan.status !== 'ready' && plan.status !== 'poll')) {
+      return pauseForReview(job)
+    }
+    if (job.state.reviewPaused && plan.status === 'poll') return await release(job, 'running', null, 25_000) ? 'generating' : 'superseded'
     if (plan.status === 'blocked') return await release(job, 'failed', plan.error, null) ? 'needs-attention' : 'superseded'
     if (plan.status === 'regenerate') {
       if (job.state.regeneratedFrom) {
@@ -141,11 +154,11 @@ export async function syncDreamcatcherWorldLab(token: string) {
     const assets = batch.status === 'needs_review'
       ? (await Promise.allSettled(uploads)).flatMap(upload => upload.status === 'fulfilled' ? [upload.value] : [])
       : await Promise.all(uploads)
-    if (assets.length < 2) throw new Error('Could not archive two playable WorldLab candidates')
+    if (assets.length < 2) return pauseForReview(job)
     const { data, error } = await db.rpc('complete_dreamcatcher_worldlab', {
       p_request: job.id,
       p_lease: job.lease,
-      p_state: job.state,
+      p_state: job.state.reviewPaused ? { ...job.state, reviewPaused: false } : job.state,
       p_result: { sessionId: batch.sessionId, assets },
     })
     if (error) throw new Error('Could not publish WorldLab candidate receipt')

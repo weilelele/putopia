@@ -42,6 +42,17 @@ describe('only notify the original submitter when a round is published', () => {
     }))
     expect(state.rpc).toHaveBeenCalledWith('finish_dreamcatcher_revision_mail', expect.objectContaining({ p_review: 'review', p_lease: 'lease' }))
   })
+  it('sends a single author progress update for an off-queue provider review', async () => {
+    state.rpc.mockResolvedValueOnce({ data: { ...notice, kind: 'search_paused', taskId: null, closesAt: null }, error: null })
+    expect(await sendDreamcatcherNotifications()).toEqual({ sent: 1, failed: 0 })
+    expect(state.resolve.mock.calls[0][1]).toBe('original')
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      to: 'owner@example.invalid', subject: 'An Update on Your Observation', idempotencyKey: 'dreamcatcher-search-paused/round',
+      text: expect.stringContaining('No action is needed. We’ll email you once voting opens.'),
+      html: expect.stringContaining('/worlds/revision?observation=world'),
+    }))
+    expect(state.rpc).toHaveBeenCalledWith('finish_dreamcatcher_notification', expect.objectContaining({ p_round: 'round', p_lease: 'lease' }))
+  })
   it('escapes world names and produces a result link without leaking unpublished media', () => {
     const copy = buildDreamcatcherEmail({ ...notice, siteUrl: 'https://example.com' })
     expect(copy.html).toContain('&lt;Dream&gt;')

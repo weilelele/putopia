@@ -24,10 +24,10 @@ export async function sendDreamcatcherNotifications() {
     try {
       const to = await resolveUserEmail(admin, notice.initiatorId)
       if (!to) throw new Error('Original submitter has no deliverable email')
-      if (!isRevision && notice.kind !== 'owner_reminder' && Date.parse(notice.closesAt) <= Date.now()) throw new Error('Feedback window closed before delivery')
+      if (!isRevision && notice.kind !== 'owner_reminder' && notice.kind !== 'search_paused' && Date.parse(notice.closesAt) <= Date.now()) throw new Error('Feedback window closed before delivery')
       const copy = isRevision ? buildObservationRevisionEmail({ ...notice, siteUrl }) : buildDreamcatcherEmail({ ...notice, siteUrl })
       const key = isRevision ? `dreamcatcher-input-revision/${notice.reviewId}`
-        : `dreamcatcher-${notice.kind === 'owner_reminder' ? 'owner-reminder' : 'ready'}/${notice.roundId}`
+        : `dreamcatcher-${notice.kind === 'search_paused' ? 'search-paused' : notice.kind === 'owner_reminder' ? 'owner-reminder' : 'ready'}/${notice.roundId}`
       const sent = await sendEmail({
         to, ...copy, idempotencyKey: key, timeoutMs: 15_000,
       })

@@ -108,20 +108,27 @@ export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabReques
 
   const ids = new Set(request.targets.map(target => target.candidateId))
   const done = new Map<string, WorldLabVideo & { videoUrl: string; coverUrl: string }>()
+  const seen = new Set<string>()
   for (const video of batch.videos) {
     if (video.status !== 'done' || (needsReview && video.waived)) continue
     const { candidateId, videoId, videoUrl, coverUrl } = video
+    if (needsReview && seen.has(candidateId)) {
+      done.delete(candidateId)
+      continue
+    }
+    seen.add(candidateId)
     if (!ids.has(candidateId) || batch.candidateIdByVideoId[videoId] !== candidateId || done.has(candidateId)
       || !WORLDLAB_VIDEO_ID.test(videoId) || !videoUrl || !coverUrl
       || !isWorldLabMediaUrl(videoUrl, request.worldId, videoId, 'video')
       || !isWorldLabMediaUrl(coverUrl, request.worldId, videoId, 'cover')) {
+      if (needsReview) continue
       return { status: 'blocked', error: 'WorldLab returned invalid candidate media or mapping' } as const
     }
     done.set(candidateId, { ...video, videoUrl, coverUrl })
   }
   const minimum = elimination && !openingRound ? request.targets.length : 2
   const acceptableOpeningBatch = openingRound && done.size >= minimum
-  if (needsReview && !acceptableOpeningBatch) return operatorReview
+  if (needsReview && !acceptableOpeningBatch) return { status: 'pause-for-review' } as const
   if (!retried && !acceptableOpeningBatch && done.size < request.targets.length) {
     const retryIds = [...new Set(batch.videos.filter(video => video.status === 'failed' && video.retryable
       && !video.waived && WORLDLAB_VIDEO_ID.test(video.videoId)).map(video => video.videoId))].sort()

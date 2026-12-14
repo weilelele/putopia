@@ -18,13 +18,14 @@ export default async function DreamcatcherRoundsAdminPage() {
   const [{ data, error }, { data: reviews, error: reviewError }, { data: batchReviews, error: batchReviewError }] = await Promise.all([
     db.from('dreamcatcher_generation_requests')
       .select(`id,status,attempt,last_error,created_at,dreamcatcher_rounds!inner(world_id,round_number,status)${generationColumns}`)
-      .neq('dreamcatcher_rounds.status', 'input_rejected').order('created_at', { ascending: false }).limit(100),
+      .not('dreamcatcher_rounds.status', 'in', '(input_rejected,provider_review)').order('created_at', { ascending: false }).limit(100),
     db.from('dreamcatcher_input_reviews').select('id,request_id,findings,needs_revision,mail_status,dreamcatcher_rounds!inner(world_id,round_number)')
       .eq('dreamcatcher_rounds.status', 'input_rejected').is('resolved_at', null).order('needs_revision').order('created_at'),
     worldlabEnabled ? db.from('dreamcatcher_generation_requests')
-      .select('id,batch_id:worldlab_state->>batchId,targets:worldlab_state->payload->targets,videos:worldlab_state->receipt->videos,assets:result->assets,dreamcatcher_rounds!inner(world_id,round_number)')
-      .eq('status', 'ready').eq('worldlab_state->receipt->>status', 'needs_review')
-      .order('ready_at', { ascending: false }).limit(100) : { data: [], error: null },
+      .select('id,status,batch_id:worldlab_state->>batchId,targets:worldlab_state->payload->targets,videos:worldlab_state->receipt->videos,assets:result->assets,dreamcatcher_rounds!inner(world_id,round_number,status)')
+      .or('worldlab_state->>reviewPaused.eq.true,and(status.eq.ready,worldlab_state->receipt->>status.eq.needs_review)')
+      .neq('status', 'cancelled')
+      .order('ready_at', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(100) : { data: [], error: null },
   ])
   if (error) throw new Error('Parallax Array migration or round records are unavailable')
   if (reviewError && !['42P01', 'PGRST205'].includes(reviewError.code)) throw new Error('WorldLab input reviews are unavailable')
@@ -32,11 +33,11 @@ export default async function DreamcatcherRoundsAdminPage() {
   type Review = { id: string; request_id: string; findings: unknown; needs_revision: boolean; mail_status: string;
     dreamcatcher_rounds: { world_id: string; round_number: number } }
   const openReviews = (reviews ?? []) as Review[]
-  const publishedWithReview = (batchReviews ?? []) as {
-    id: string; batch_id: string; targets: { candidateId: string }[]; assets: { candidateId: string }[];
-    videos: { candidateId: string; videoId: string; status: string; error?: { code?: string } }[];
-    dreamcatcher_rounds: { world_id: string; round_number: number };
-  }[]
+  const providerReviews = ((batchReviews ?? []) as {
+    id: string; status: string; batch_id: string; targets: { candidateId: string }[]; assets: { candidateId: string }[] | null;
+    videos: { candidateId: string; videoId: string; status: string; error?: { code?: string }; errorCode?: string }[];
+    dreamcatcher_rounds: { world_id: string; round_number: number; status: string };
+  }[]).filter(review => review.status === 'ready' || review.dreamcatcher_rounds.status === 'provider_review')
   const rows = (data ?? []) as {
     id: string; status: string; attempt: number; last_error: string | null;
     cosmo_request_id?: number | null; worldlab_recovered_at?: string | null;
@@ -62,18 +63,21 @@ export default async function DreamcatcherRoundsAdminPage() {
         </ArchiveCard>
       })}
     </section>}
-    {publishedWithReview.length > 0 && <section aria-labelledby="batch-reviews-heading">
+    {providerReviews.length > 0 && <section aria-labelledby="batch-reviews-heading">
       <h2 id="batch-reviews-heading">WorldLab batches awaiting provider review</h2>
-      {publishedWithReview.map(review => {
-        const selected = new Set(review.assets.map(asset => asset.candidateId))
+      {providerReviews.map(review => {
+        const selected = new Set(review.assets?.map(asset => asset.candidateId))
         const remaining = review.targets.filter(target => !selected.has(target.candidateId))
+        const paused = review.dreamcatcher_rounds.status === 'provider_review'
         return <ArchiveCard key={review.id} className="archive-inline-panel">
           <WorldObservationLink worldId={review.dreamcatcher_rounds.world_id} className="archive-button archive-button--ghost archive-button--default">{review.dreamcatcher_rounds.world_id} · ROUND {review.dreamcatcher_rounds.round_number}</WorldObservationLink>
-          <p>WorldLab batch {review.batch_id} · {selected.size} candidates archived for voting</p>
+          <p>WorldLab batch {review.batch_id} · {paused ? (review.status === 'failed' ? 'Search paused' : 'Rechecking the original batch') : `${selected.size} candidates archived for voting`}</p>
           {remaining.length ? <ul>{remaining.map(({ candidateId }) => {
             const video = review.videos.find(item => item.candidateId === candidateId)
-            return <li key={candidateId}>{candidateId} · {video?.status === 'done' ? 'Media not archived' : video?.status ?? 'No result'}{video?.videoId ? ` · ${video.videoId}` : ''}{video?.error?.code ? ` · ${video.error.code}` : ''}</li>
+            const code = video?.error?.code ?? video?.errorCode
+            return <li key={candidateId}>{candidateId} · {video?.status === 'done' && !paused ? 'Media not archived' : video?.status ?? 'No result'}{video?.videoId ? ` · ${video.videoId}` : ''}{code ? ` · ${code}` : ''}</li>
           })}</ul> : <p>All candidates are available. The provider flagged the batch for review.</p>}
+          {recoveryEnabled && paused && review.status === 'failed' && <form action={retryDreamcatcherGeneration}><input type="hidden" name="requestId" value={review.id} /><ArchiveButton type="submit">RECHECK GENERATION</ArchiveButton></form>}
         </ArchiveCard>
       })}
     </section>}
