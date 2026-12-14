@@ -611,4 +611,77 @@ assert.equal((await recordRejection(revisedWork, originalFindings)).ok, true)
 const revisedNotice = (await one('select claim_dreamcatcher_revision_mail() as notice')).notice
 assert.notEqual(revisedNotice.reviewId, authorNotice.reviewId, 'A separate rejection may send one new notice')
 console.log('PASS: explicit rejection releases the queue, private author notices are leased once per revision, and an edited report rejoins its original round with a new request')
+
+await db.exec(await readFile('supabase/schema_v146.sql', 'utf8'))
+await db.exec(await readFile('supabase/schema_v152.sql', 'utf8'))
+const providerAuthors = ['00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000016']
+const providerWorlds = []
+for (const [index, user] of providerAuthors.entries()) {
+  await db.query("insert into voyager_profiles(id,display_name,role,registered_at) values($1,'Review observer','applicant',now())", [user])
+  await db.query('insert into auth.users(id,is_anonymous) values($1,false)', [user])
+  const worldId = await hold(user, `10000000-0000-4000-8000-00000000005${index}`)
+  await db.query('update explore_replay_queue set submitted_at=clock_timestamp()-make_interval(secs=>$2) where world_id=$1', [worldId, 10 - index])
+  providerWorlds.push(worldId)
+}
+
+async function claimGenerationForReview(worldId, batchId) {
+  const job = await one('select * from claim_dreamcatcher_worldlab(1)')
+  assert.equal(job.input.worldId, worldId)
+  const payload = { requestId: `putopia-dreamcatcher-${job.id}`, worldId, roundNumber: 1, targets: [{ candidateId: 'one' }, { candidateId: 'two' }] }
+  const state = { payload, batchId, receipt: { batchId, status: 'needs_review' } }
+  await db.query('select prepare_dreamcatcher_worldlab($1,$2,$3)', [job.id, job.lease, payload])
+  await db.query('select save_dreamcatcher_worldlab($1,$2,$3,null,null,null)', [job.id, job.lease, { batchId }])
+  return { ...job, state }
+}
+const pauseReview = (job) => one('select pause_dreamcatcher_worldlab_review($1,$2,$3) ok', [job.id, job.lease, job.state])
+await db.exec('select advance_dreamcatcher_rounds()')
+const [firstProviderWorld, secondProviderWorld] = providerWorlds
+const firstBatch = 'bat_a00000000001'
+const pausedJob = await claimGenerationForReview(firstProviderWorld, firstBatch)
+assert.equal((await pauseReview(pausedJob)).ok, true)
+assert.equal((await pauseReview(pausedJob)).ok, false)
+assert.equal((await readRound(firstProviderWorld)).status, 'provider_review')
+assert.equal((await one('select count(*)::int n from claim_dreamcatcher_worldlab(1)')).n, 0)
+const pauseNotice = (await one('select claim_dreamcatcher_notification() notice')).notice
+assert.equal(pauseNotice.kind, 'search_paused')
+assert.equal(pauseNotice.initiatorId, providerAuthors[0])
+assert.equal(pauseNotice.taskId, null)
+assert.equal((await one('select finish_dreamcatcher_notification($1,$2,$3,null) ok', [pauseNotice.roundId, pauseNotice.leaseToken, 'test-review-mail'])).ok, true)
+
+assert.equal((await one('select retry_dreamcatcher_generation($1) ok', [pausedJob.id])).ok, true)
+const firstRecheck = await one('select * from claim_dreamcatcher_worldlab(1)')
+assert.equal(firstRecheck.state.batchId, firstBatch)
+assert.equal(firstRecheck.state.reviewPaused, true)
+assert.equal((await pauseReview(firstRecheck)).ok, true)
+assert.equal((await one("select count(*)::int n from dreamcatcher_notifications where round_id=$1 and kind='search_paused'", [pauseNotice.roundId])).n, 1)
+
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(secondProviderWorld)).status, 'processing', 'A provider review releases the current search slot')
+const nextSearch = (await readRound(secondProviderWorld)).processing_started_at
+const secondProviderJob = await claimGenerationForReview(secondProviderWorld, 'bat_a00000000002')
+assert.equal((await one('select retry_dreamcatcher_generation($1) ok', [pausedJob.id])).ok, true)
+const recovered = await one('select * from claim_dreamcatcher_worldlab(1)')
+assert.equal(recovered.id, pausedJob.id)
+const recoveredAssets = recovered.state.payload.targets.map(({ candidateId }, order) => ({
+  candidateId, order, assetId: `vid_a0000000000${order}`, media: 'video',
+  url: 'https://example.com/signal.mp4', processedUrl: 'https://example.com/archived.mp4', posterUrl: 'https://example.com/still.webp',
+}))
+const recoveredState = { ...recovered.state, reviewPaused: false }
+assert.equal((await one('select complete_dreamcatcher_worldlab($1,$2,$3,$4) ok', [recovered.id, recovered.lease, recoveredState, {
+  sessionId: `explore-r1-${recovered.state.payload.requestId}`, assets: recoveredAssets,
+}])).ok, true)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'waiting_capacity', 'The recovered ballot waits without cutting into an active search')
+assert.deepEqual((await readRound(secondProviderWorld)).processing_started_at, nextSearch)
+
+assert.equal((await pauseReview(secondProviderJob)).ok, true)
+await db.exec('select advance_dreamcatcher_rounds()')
+const restarted = await readRound(firstProviderWorld)
+assert.equal(restarted.status, 'processing')
+assert.equal(restarted.task_id, null, 'Archived review results wait for the normal presentation window')
+await db.query("update dreamcatcher_rounds set presentation_ready_at=now()-interval '1 second' where id=$1", [restarted.id])
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'voting_open')
+assert.equal((await one("select count(*)::int n from dreamcatcher_notifications where round_id=$1 and kind='signals_ready'", [restarted.id])).n, 1)
+console.log('PASS: a provider review pauses off-queue, emails the original author once, rechecks the existing batch and rejoins search without disturbing an active report')
 await db.close()

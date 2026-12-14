@@ -1,5 +1,5 @@
 /** Pure public presentation policy; database RPCs enforce the same rules. */
-export type RoundStatus = 'waiting_capacity' | 'queued' | 'processing' | 'awaiting_assets' | 'voting_open' | 'awaiting_initiator_feedback' | 'settled' | 'cancelled' | 'input_rejected'
+export type RoundStatus = 'waiting_capacity' | 'queued' | 'processing' | 'awaiting_assets' | 'voting_open' | 'awaiting_initiator_feedback' | 'settled' | 'cancelled' | 'input_rejected' | 'provider_review'
 export const PARALLAX_FINAL_ROUND = 3
 
 /** A viewer with a completed registration. */
@@ -40,6 +40,7 @@ export function roundLabel(status: string, roundNumber: number, generationStatus
     voting_open: 'COMMUNITY VOTING', awaiting_initiator_feedback: 'PAUSED · WAITING FOR AUTHOR',
     settled: 'FEEDBACK RECORDED', cancelled: 'EXPLORATION ENDED',
     input_rejected: 'SEARCH PAUSED',
+    provider_review: 'SEARCH PAUSED · SIGNAL REVIEW',
   }
   return `ROUND ${roundNumber} · ${labels[status] ?? status.toUpperCase()}`
 }

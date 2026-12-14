@@ -404,9 +404,15 @@ export async function getExploreObservationReport(worldId: string, includeWorld 
   }
   const submitter = submitterId ? await readExploreSubmitters([submitterId]).then(profiles => profiles.get(submitterId) ?? null).catch(() => null) : null
   const viewer = includeWorld && data.submitted_by && data.lifecycle_state === 'syncing' ? await getRegisteredParallaxViewer() : null
-  const revision = viewer && viewer.id === data.submitted_by
-    ? (await getOwnedObservationInputReviews(viewer.id, worldId)).get(worldId) : undefined
-  return { title: data.name_en || data.name, text: data.description, submitter, world: includeWorld ? data : undefined, revision }
+  const owned = viewer && viewer.id === data.submitted_by
+  const [reviews, paused] = owned ? await Promise.all([
+    getOwnedObservationInputReviews(viewer.id, worldId),
+    (admin as SupabaseClient).from('dreamcatcher_rounds').select('id').eq('world_id', worldId)
+      .eq('initiator_id', viewer.id).eq('status', 'provider_review').limit(1).maybeSingle(),
+  ]) : [undefined, undefined]
+  if (paused?.error) throw new Error('Observation review status is unavailable')
+  return { title: data.name_en || data.name, text: data.description, submitter, world: includeWorld ? data : undefined,
+    revision: reviews?.get(worldId), searchPaused: !!paused?.data }
 }
 
 export async function reviseDreamcatcherObservation(worldId: string, reviewId: string, draft: string) {

@@ -57,6 +57,7 @@ function localTime(timeZone: string, now: number) {
 
 function jobStatus(job: DreamcatcherJob, investigation: PublicInvestigation | undefined, now: number) {
   if (job.roundStatus === 'input_rejected') return job.revision ? 'Needs revision' : 'Search paused'
+  if (job.roundStatus === 'provider_review') return 'Search paused'
   if (job.roundStatus === 'awaiting_initiator_feedback') return 'Awaiting your vote'
   if (job.status === 'awaiting_vote') {
     const task = investigation?.days.at(-1)?.task

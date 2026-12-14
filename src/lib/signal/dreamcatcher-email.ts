@@ -15,12 +15,20 @@ export function buildObservationRevisionEmail(input: { worldName: string; worldI
 }
 
 /** One publication notification, addressed only to the original observer. */
-export function buildDreamcatcherEmail(input: { worldName: string; worldId: string; arrayName?: string; roundNumber: number; closesAt: string; siteUrl: string; kind?: 'signals_ready' | 'owner_reminder'; taskId?: string }) {
+export function buildDreamcatcherEmail(input: { worldName: string; worldId: string; arrayName?: string; roundNumber: number; closesAt: string | null; siteUrl: string; kind?: 'signals_ready' | 'owner_reminder' | 'search_paused'; taskId?: string }) {
   const name = input.worldName.replace(/[\r\n]/g, ' ').slice(0, 120)
   const array = parallaxArrayName(input.arrayName ?? 'Parallax Array')
   const root = input.siteUrl.replace(/\/$/, '')
+  if (input.kind === 'search_paused') {
+    const subject = 'An Update on Your Observation'
+    const url = `${root}${worldObservationHref(input.worldId, '/worlds/revision')}`
+    const introduction = `We paused the search for “${name}” while we review the signals.`
+    const guidance = 'No action is needed. We’ll email you once voting opens.'
+    return { subject, text: `${subject}\n\n${introduction}\n\n${guidance}\n\nView your observation: ${url}\n\nMultiverse Collective`,
+      html: renderDreamcatcherEmail({ siteUrl: input.siteUrl, headline: subject, paragraphs: [introduction, guidance], url, action: 'VIEW OBSERVATION' }) }
+  }
   const url = input.taskId ? `${root}/worlds?vote=${encodeURIComponent(input.taskId)}` : `${root}${worldObservationHref(input.worldId)}`
-  const closes = new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
+  const closes = input.closesAt ? new Date(input.closesAt).toISOString().replace('T', ' ').replace('.000Z', ' UTC') : undefined
   const reminder = input.kind === 'owner_reminder'
   const headline = reminder ? 'Your world is waiting for your vote' : 'Your Observation Has Returned a Signal'
   const laterRound = input.roundNumber > 1
@@ -28,7 +36,7 @@ export function buildDreamcatcherEmail(input: { worldName: string; worldId: stri
   const introduction = reminder ? `Voting closed with no responses for “${name}”.` : `The ${array} has received a new set of signals linked to “${name}”.`
   const choice = 'Watch the captured clips and choose the one that feels closest to what you experienced.'
   const guidance = reminder ? `Your exploration is paused until you vote. ${choice}` : choice
-  const text = `${headline}\n\n${introduction}\n\n${guidance}\n\n${reminder ? '' : `Community feedback is open until ${closes}.\n\n`}View the signals: ${url}\n\nMultiverse Collective`
+  const text = `${headline}\n\n${introduction}\n\n${guidance}\n\n${!reminder && closes ? `Community feedback is open until ${closes}.\n\n` : ''}View the signals: ${url}\n\nMultiverse Collective`
   const html = renderDreamcatcherEmail({ siteUrl: input.siteUrl, headline, paragraphs: [introduction, guidance],
     closes: reminder ? undefined : closes, round: laterRound ? input.roundNumber : undefined, url, action: 'VIEW THE SIGNALS' })
   return { subject, text, html }

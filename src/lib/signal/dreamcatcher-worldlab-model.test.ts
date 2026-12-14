@@ -69,7 +69,19 @@ describe('WorldLab rounds', () => {
     batch.videos[3] = { ...batch.videos[3], waived: true }
     expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: batch.videos.slice(0, 2) })
     batch.videos[1].status = 'needs_review'
-    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'blocked', error: 'WorldLab operator review required' })
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'pause-for-review' })
+    batch.videos[0].status = 'needs_review'
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'pause-for-review' })
+  })
+
+  it('only counts validated, unambiguous opening candidates in a review batch', () => {
+    const batch = structuredClone(fullyGenerated)
+    batch.status = 'needs_review'
+    batch.videos[2].videoUrl = 'https://example.invalid/video.mp4'
+    batch.videos[3].status = 'needs_review'
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: batch.videos.slice(0, 2) })
+    batch.videos.push(batch.videos[0])
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'pause-for-review' })
   })
 
   it('assigns four distinct candidates and keeps the request deterministic', () => {
