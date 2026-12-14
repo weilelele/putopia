@@ -101,12 +101,15 @@ export function assertWorldLabBatch(batch: WorldLabBatch, request: WorldLabReque
 
 export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabRequest, retried: boolean, elimination = false) {
   if (batch.status === 'queued' || batch.status === 'running') return { status: 'poll' } as const
-  if (batch.status === 'needs_review') return { status: 'blocked', error: 'WorldLab operator review required' } as const
+  const openingRound = elimination && request.roundNumber === 1
+  const needsReview = batch.status === 'needs_review'
+  const operatorReview = { status: 'blocked', error: 'WorldLab operator review required' } as const
+  if (needsReview && !openingRound) return operatorReview
 
   const ids = new Set(request.targets.map(target => target.candidateId))
   const done = new Map<string, WorldLabVideo & { videoUrl: string; coverUrl: string }>()
   for (const video of batch.videos) {
-    if (video.status !== 'done') continue
+    if (video.status !== 'done' || (needsReview && video.waived)) continue
     const { candidateId, videoId, videoUrl, coverUrl } = video
     if (!ids.has(candidateId) || batch.candidateIdByVideoId[videoId] !== candidateId || done.has(candidateId)
       || !WORLDLAB_VIDEO_ID.test(videoId) || !videoUrl || !coverUrl
@@ -116,9 +119,9 @@ export function planWorldLabResult(batch: WorldLabBatch, request: WorldLabReques
     }
     done.set(candidateId, { ...video, videoUrl, coverUrl })
   }
-  const openingRound = elimination && request.roundNumber === 1
   const minimum = elimination && !openingRound ? request.targets.length : 2
   const acceptableOpeningBatch = openingRound && done.size >= minimum
+  if (needsReview && !acceptableOpeningBatch) return operatorReview
   if (!retried && !acceptableOpeningBatch && done.size < request.targets.length) {
     const retryIds = [...new Set(batch.videos.filter(video => video.status === 'failed' && video.retryable
       && !video.waived && WORLDLAB_VIDEO_ID.test(video.videoId)).map(video => video.videoId))].sort()

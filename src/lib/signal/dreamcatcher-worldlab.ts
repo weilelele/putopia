@@ -97,13 +97,21 @@ export async function syncDreamcatcherWorldLab(token: string) {
     }
 
     const batchId = job.state.batchId
-    const batch = await client.getBatch(batchId)
-    try {
-      assertWorldLabBatch(batch, payload, batchId)
-    } catch {
-      throw new WorldLabToolError('INVALID_BATCH_RESPONSE')
+    const planBatch = (batch: WorldLabBatch) => {
+      try {
+        assertWorldLabBatch(batch, payload, batchId)
+      } catch {
+        throw new WorldLabToolError('INVALID_BATCH_RESPONSE')
+      }
+      return planWorldLabResult(batch, payload, !!job.state.retry?.sent, job.input.exploreRules === 2)
     }
-    const plan = planWorldLabResult(batch, payload, !!job.state.retry?.sent, job.input.exploreRules === 2)
+
+    // A recheck can archive an already received opening ballot. Keep the exact
+    // reviewed receipt and leave its unfinished candidates with WorldLab.
+    const savedReview = job.state.receipt?.status === 'needs_review' ? job.state.receipt : undefined
+    const savedPlan = savedReview && planBatch(savedReview)
+    const batch = savedReview && savedPlan?.status === 'ready' ? savedReview : await client.getBatch(batchId)
+    const plan = batch === savedReview && savedPlan ? savedPlan : planBatch(batch)
     if (plan.status !== 'poll') job.state.receipt = batch
     if (plan.status === 'blocked') return await release(job, 'failed', plan.error, null) ? 'needs-attention' : 'superseded'
     if (plan.status === 'regenerate') {
@@ -129,7 +137,11 @@ export async function syncDreamcatcherWorldLab(token: string) {
     if (plan.status !== 'ready') return await release(job, 'running', null, 25_000) ? 'generating' : 'superseded'
 
     const bucket = admin.storage.from('signal-assets')
-    const assets = await Promise.all(plan.videos.map((video, order) => archiveCandidate(bucket, payload.worldId, video, order)))
+    const uploads = plan.videos.map((video, order) => archiveCandidate(bucket, payload.worldId, video, order))
+    const assets = batch.status === 'needs_review'
+      ? (await Promise.allSettled(uploads)).flatMap(upload => upload.status === 'fulfilled' ? [upload.value] : [])
+      : await Promise.all(uploads)
+    if (assets.length < 2) throw new Error('Could not archive two playable WorldLab candidates')
     const { data, error } = await db.rpc('complete_dreamcatcher_worldlab', {
       p_request: job.id,
       p_lease: job.lease,

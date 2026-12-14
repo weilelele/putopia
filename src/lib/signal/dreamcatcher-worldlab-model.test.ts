@@ -59,6 +59,19 @@ describe('WorldLab rounds', () => {
     expect(planWorldLabResult(batch, request, true, true)).toMatchObject({ status: 'blocked' })
   })
 
+  it('uses at least two ready opening candidates from a batch under review without retrying the rest', () => {
+    const batch = partialBatch()
+    batch.status = 'needs_review'
+    batch.videos[2].status = 'needs_review'
+    batch.videos[3] = fullyGenerated.videos[3]
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: [batch.videos[0], batch.videos[1], batch.videos[3]] })
+    expect(planWorldLabResult({ ...batch, roundNumber: 2 }, { ...request, roundNumber: 2 }, false, true)).toMatchObject({ status: 'blocked' })
+    batch.videos[3] = { ...batch.videos[3], waived: true }
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'ready', videos: batch.videos.slice(0, 2) })
+    batch.videos[1].status = 'needs_review'
+    expect(planWorldLabResult(batch, request, false, true)).toEqual({ status: 'blocked', error: 'WorldLab operator review required' })
+  })
+
   it('assigns four distinct candidates and keeps the request deterministic', () => {
     expect(buildWorldLabRequest('request-1', observation)).toEqual(request)
     expect(request.worldDescriptionCount).toBe(4)

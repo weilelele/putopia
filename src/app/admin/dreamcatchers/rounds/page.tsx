@@ -15,18 +15,28 @@ export default async function DreamcatcherRoundsAdminPage() {
   const generationColumns = worldlabEnabled ? ',cosmo_request_id,worldlab_recovered_at' : ''
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createAdminClient() as any
-  const [{ data, error }, { data: reviews, error: reviewError }] = await Promise.all([
+  const [{ data, error }, { data: reviews, error: reviewError }, { data: batchReviews, error: batchReviewError }] = await Promise.all([
     db.from('dreamcatcher_generation_requests')
       .select(`id,status,attempt,last_error,created_at,dreamcatcher_rounds!inner(world_id,round_number,status)${generationColumns}`)
       .neq('dreamcatcher_rounds.status', 'input_rejected').order('created_at', { ascending: false }).limit(100),
     db.from('dreamcatcher_input_reviews').select('id,request_id,findings,needs_revision,mail_status,dreamcatcher_rounds!inner(world_id,round_number)')
       .eq('dreamcatcher_rounds.status', 'input_rejected').is('resolved_at', null).order('needs_revision').order('created_at'),
+    worldlabEnabled ? db.from('dreamcatcher_generation_requests')
+      .select('id,batch_id:worldlab_state->>batchId,targets:worldlab_state->payload->targets,videos:worldlab_state->receipt->videos,assets:result->assets,dreamcatcher_rounds!inner(world_id,round_number)')
+      .eq('status', 'ready').eq('worldlab_state->receipt->>status', 'needs_review')
+      .order('ready_at', { ascending: false }).limit(100) : { data: [], error: null },
   ])
   if (error) throw new Error('Parallax Array migration or round records are unavailable')
   if (reviewError && !['42P01', 'PGRST205'].includes(reviewError.code)) throw new Error('WorldLab input reviews are unavailable')
+  if (batchReviewError) throw new Error('WorldLab batch reviews are unavailable')
   type Review = { id: string; request_id: string; findings: unknown; needs_revision: boolean; mail_status: string;
     dreamcatcher_rounds: { world_id: string; round_number: number } }
   const openReviews = (reviews ?? []) as Review[]
+  const publishedWithReview = (batchReviews ?? []) as {
+    id: string; batch_id: string; targets: { candidateId: string }[]; assets: { candidateId: string }[];
+    videos: { candidateId: string; videoId: string; status: string; error?: { code?: string } }[];
+    dreamcatcher_rounds: { world_id: string; round_number: number };
+  }[]
   const rows = (data ?? []) as {
     id: string; status: string; attempt: number; last_error: string | null;
     cosmo_request_id?: number | null; worldlab_recovered_at?: string | null;
@@ -49,6 +59,21 @@ export default async function DreamcatcherRoundsAdminPage() {
           {findings.length ? <ul>{findings.map((finding, index) => <li key={`${finding.checkId}-${index}`}>
             {finding.field} · {finding.rule}{finding.checkId ? ` · ${finding.checkId}` : ''}<p>{finding.reason}</p>
           </li>)}</ul> : <p>WorldLab returned no review details.</p>}
+        </ArchiveCard>
+      })}
+    </section>}
+    {publishedWithReview.length > 0 && <section aria-labelledby="batch-reviews-heading">
+      <h2 id="batch-reviews-heading">WorldLab batches awaiting provider review</h2>
+      {publishedWithReview.map(review => {
+        const selected = new Set(review.assets.map(asset => asset.candidateId))
+        const remaining = review.targets.filter(target => !selected.has(target.candidateId))
+        return <ArchiveCard key={review.id} className="archive-inline-panel">
+          <WorldObservationLink worldId={review.dreamcatcher_rounds.world_id} className="archive-button archive-button--ghost archive-button--default">{review.dreamcatcher_rounds.world_id} · ROUND {review.dreamcatcher_rounds.round_number}</WorldObservationLink>
+          <p>WorldLab batch {review.batch_id} · {selected.size} candidates archived for voting</p>
+          {remaining.length ? <ul>{remaining.map(({ candidateId }) => {
+            const video = review.videos.find(item => item.candidateId === candidateId)
+            return <li key={candidateId}>{candidateId} · {video?.status === 'done' ? 'Media not archived' : video?.status ?? 'No result'}{video?.videoId ? ` · ${video.videoId}` : ''}{video?.error?.code ? ` · ${video.error.code}` : ''}</li>
+          })}</ul> : <p>All candidates are available. The provider flagged the batch for review.</p>}
         </ArchiveCard>
       })}
     </section>}
