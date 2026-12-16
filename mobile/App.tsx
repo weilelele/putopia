@@ -18,6 +18,7 @@ import {
   WebView,
   type WebViewMessageEvent,
 } from 'react-native-webview'
+import { FactorySpikeScreen } from './FactorySpikeScreen'
 import { LaunchScreen } from './LaunchScreen'
 import { OfflineHome } from './OfflineHome'
 import { cacheOfflineMedia } from './offline-media'
@@ -37,6 +38,9 @@ const SITE_URL = 'https://www.multiverseco.org'
 const START_URL = `${SITE_URL}/console?source=ios_app`
 const APP_ID = 'org.multiversecollective.app'
 const PUSH_PREVIEW = process.env.EXPO_PUBLIC_PUSH_PREVIEW === '1'
+// Internal factory tool. ON only in the build we install on the writer's phone;
+// the consumer App Store build leaves this unset, so the shell below is all that ships.
+const FACTORY_MODE = process.env.EXPO_PUBLIC_FACTORY === '1'
 const PUSH_SYNC_RETRY_DELAYS = [2_000, 5_000, 15_000, 60_000]
 
 Notifications.setNotificationHandler({
@@ -145,6 +149,11 @@ function firstVisibleContentProbeScript(): string {
 }
 
 export default function App() {
+  if (FACTORY_MODE) return <FactorySpikeScreen />
+  return <ConsoleApp />
+}
+
+function ConsoleApp() {
   useFonts({ CourierPrime: require('./assets/fonts/CourierPrime-regular.ttf'), CourierPrimeBold: require('./assets/fonts/CourierPrime-bold.ttf') })
   const [modalOpen, setModalOpen] = useState(false)
   const [launchComplete, setLaunchComplete] = useState(false)

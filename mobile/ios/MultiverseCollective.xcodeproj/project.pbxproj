@@ -257,7 +257,7 @@
 			inputPaths = (
 				"$(SRCROOT)/.xcode.env",
 				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/MultiverseCollective/MultiverseCollective.entitlements",
+				"$(SRCROOT)/MultiverseCollective/MultiverseCollective.debug.entitlements",
 				"$(SRCROOT)/Pods/Target Support Files/Pods-MultiverseCollective/expo-configure-project.sh",
 			);
 			name = "[Expo] Configure project";
