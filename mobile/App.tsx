@@ -18,7 +18,7 @@ import {
   WebView,
   type WebViewMessageEvent,
 } from 'react-native-webview'
-import { FactorySpikeScreen } from './FactorySpikeScreen'
+import { FactoryApp } from './factory/FactoryApp'
 import { LaunchScreen } from './LaunchScreen'
 import { OfflineHome } from './OfflineHome'
 import { cacheOfflineMedia } from './offline-media'
@@ -38,8 +38,11 @@ const SITE_URL = 'https://www.multiverseco.org'
 const START_URL = `${SITE_URL}/console?source=ios_app`
 const APP_ID = 'org.multiversecollective.app'
 const PUSH_PREVIEW = process.env.EXPO_PUBLIC_PUSH_PREVIEW === '1'
-// Internal factory tool. ON only in the build we install on the writer's phone;
-// the consumer App Store build leaves this unset, so the shell below is all that ships.
+// Internal factory tool (antenna tag writer). Enabled ONLY when a build passes
+// EXPO_PUBLIC_FACTORY=1 inline — there is no .env file setting it, so a plain
+// Xcode archive is always the consumer app. The factory build is produced by the
+// CLI command in TESTFLIGHT_HANDOFF.md; nothing persists the flag, so it can't
+// leak into a consumer release.
 const FACTORY_MODE = process.env.EXPO_PUBLIC_FACTORY === '1'
 const PUSH_SYNC_RETRY_DELAYS = [2_000, 5_000, 15_000, 60_000]
 
@@ -149,7 +152,7 @@ function firstVisibleContentProbeScript(): string {
 }
 
 export default function App() {
-  if (FACTORY_MODE) return <FactorySpikeScreen />
+  if (FACTORY_MODE) return <FactoryApp />
   return <ConsoleApp />
 }
 

@@ -48,6 +48,30 @@ Do not commit the selected Apple Team, provisioning profile, certificates,
 archives, exported `.ipa` files or `.xcode.env.local`. They belong to the
 release operator and Apple Developer account, not to source control.
 
+## Consumer build vs. factory tool
+
+The app contains an internal **antenna factory tool**, gated behind the
+`EXPO_PUBLIC_FACTORY=1` build flag. It is enabled only when a build passes that
+variable **inline on the command line** — no `.env` file sets it, so **a plain
+`Product → Archive` (the steps above) is always the consumer app.** There is
+nothing to remember and no scheme to pick; the safe build is the default.
+
+To produce the **factory** build (internal TestFlight only, never a public
+release), archive from the CLI with the flag set:
+
+```bash
+cd mobile
+EXPO_PUBLIC_FACTORY=1 xcodebuild \
+  -workspace ios/MultiverseCollective.xcworkspace \
+  -scheme MultiverseCollective -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath "$HOME/Library/Developer/Xcode/Archives/$(date +%F)/MC-Factory.xcarchive" \
+  -allowProvisioningUpdates archive
+```
+
+Then Distribute from Organizer as usual. Do not submit a factory build for App
+Store review.
+
 ## Team acceptance checks
 
 - Correct Multiverse Collective icon and launch screen.
