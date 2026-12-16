@@ -47,6 +47,8 @@
       <key>NSAllowsLocalNetworking</key>
       <true/>
     </dict>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>NFCReaderUsageDescription</key>
     <string>Reads and writes Multiverse Collective antenna tags.</string>
     <key>NSCameraUsageDescription</key>
