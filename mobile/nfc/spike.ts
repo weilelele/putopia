@@ -65,12 +65,13 @@ function mapStatus(status: number | undefined): ReadResult['status'] {
 /** Read the current tag: UID, first text record, and lock status. One tap. */
 export async function readTag(log: Logger): Promise<ReadResult> {
   try {
-    await NfcManager.requestTechnology(NfcTech.Ndef, {
+    await NfcManager.requestTechnology(NfcTech.MifareIOS, {
       alertMessage: 'Hold the antenna tag to the top of the phone',
     })
     const tag = await NfcManager.getTag()
     const uid = tag?.id ?? null
-    const text = decodeFirstText(tag?.ndefMessage)
+    // A TAG session doesn't auto-read NDEF (an NDEF reader session would) — read explicitly.
+    const text = decodeFirstText(await NfcManager.ndefHandler.getNdefMessage())
     let status: ReadResult['status'] = 'UNKNOWN'
     try {
       const s = await NfcManager.ndefHandler.getNdefStatus()
@@ -99,12 +100,12 @@ export async function writeVerifyLockVerify(
   log: Logger,
 ): Promise<void> {
   try {
-    await NfcManager.requestTechnology(NfcTech.Ndef, {
+    await NfcManager.requestTechnology(NfcTech.MifareIOS, {
       alertMessage: 'Hold the antenna tag to the top of the phone — keep still',
     })
 
     const tag = await NfcManager.getTag()
-    log(`Tag detected. UID: ${tag?.id ?? '(none from NDEF tech)'}`)
+    log(`Tag detected. UID: ${tag?.id ?? '(none from tag session)'}`)
 
     // 1. write
     const bytes = Ndef.encodeMessage([Ndef.textRecord(text)])
