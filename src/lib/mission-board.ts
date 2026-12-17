@@ -117,6 +117,18 @@ const additionalMissions: Record<Series, Scenario> = {
 }
 
 const weeklyMedia: Partial<Record<string, MissionImage>> = {
+  'CNT-086': {
+    src: '/assets/mission-board/cnt-086-console.webp',
+    alt: 'The Console at 107.2 shows faint lights along a dark ridge-like silhouette above water.',
+    width: 1080,
+    height: 810,
+  },
+  'OBS-216': {
+    src: '/assets/mission-board/obs-216-console.webp',
+    alt: 'The Console at 92.4 shows a weak signal with a line of indistinct shapes near a low opening.',
+    width: 1080,
+    height: 810,
+  },
   'CNT-076': {
     src: '/assets/mission-board/cnt-076-console-film-soft.webp',
     alt: 'The Console’s round screen shows a fuzzy amber light over the dark outline of a bridge.',
