@@ -48,6 +48,13 @@ For each of these messages, run `node scripts/check-identity.mjs --architect`
 on the rendered text as specified in IDENTITY.md, including the footer.
 Hold the affected action if the check fails. A check grants no permission.
 
+For each Architect one-to-one draft, reply or revision, apply the foundation's
+three questions before writing. Show the reviewer brief, sourced answers to
+why this person, why now, and what their reply could change, outside the copy.
+Defer unsupported proactive outreach. Answer support requests and honor prior
+commitments directly, without inventing a question. Recheck against the latest
+exchange before any authorized send.
+
 # NPC Intel reactions and Feed authoring
 
 Apply `docs/product/npc-creation-rules.zh.md` to all NPC comments, replies,
