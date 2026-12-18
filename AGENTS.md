@@ -4,6 +4,44 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
+# Project identity
+
+At the start of every project task and each automation run, read the current
+[identity standard](IDENTITY.md) first, then the [project foundation](docs/project-foundation.zh.md).
+Use the files themselves, even on retries or continuations. If either is
+missing or conflicts with a draft, resolve it against the current main branch
+before publishing or sending anything. Include this reading order in new
+project automations, even when they run outside the repository.
+
+The project and organization are **Multiverse Collective**. This identity
+takes precedence over strategy, drafts, prior correspondence and automation
+output. Never infer a rename from a spelling discrepancy. Require explicit
+confirmation of the rename, exact spelling and scope before updating identity.
+
+# Project direction and messaging
+
+Use the foundation's goals, audience and stage to guide priorities and claims across
+Multiverse Collective, Multiverse Console and Multiverse Live. Keep Putopia
+for code and repository references only. Lead with the experience in brand,
+product and story copy. Do not foreground AI. Flag conflicts with older
+materials. Keep proposals distinct from confirmed decisions and verify
+product and delivery claims against the relevant primary sources.
+
+When the user confirms a change of direction, update the foundation and its
+review date in the same task, then align affected drafts. Preserve historical
+records. This does not replace specialized runbooks or publication approvals.
+
+For external communications, use **Multiverse Collective** as the organization
+name. For Weile's Architect correspondence the two-line signature is `Weile`
+then `Architect, Multiverse Collective`. Before sending, compare the final
+rendered subject, sender, body, links and signature with the approved copy.
+Apply only the requested edits. A changed reference document or another
+task never authorizes a new signature. Resolve any conflict before sending.
+Keep sent records intact and never reuse an old signature as a template.
+For each of these messages, run `node scripts/check-identity.mjs --architect`
+on the rendered text as specified in IDENTITY.md, including the footer.
+Hold the affected action if the check fails. A check grants no permission.
+
 # NPC Intel reactions and Feed authoring
 
 Apply `docs/product/npc-creation-rules.zh.md` to all NPC comments, replies,
