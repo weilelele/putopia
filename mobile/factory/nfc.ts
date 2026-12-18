@@ -91,21 +91,49 @@ async function writeText(text: string): Promise<void> {
   await NfcManager.ndefHandler.writeNdefMessage(bytes)
 }
 
+export type RetailResult = {
+  uid: string | null
+  locked: boolean // the lock command succeeded (tag is read-only)
+  verified: boolean // post-lock read-back positively confirmed the bytes
+}
+
 /**
  * Retail: write `expectedText`, verify, then PERMANENTLY lock. One tap.
+ *
  * Read-first routing:
- *  - locked              -> 'locked' (already finalized; nothing done)
+ *  - locked, SAME content -> ADOPT: our own un-recorded write (e.g. a prior
+ *    post-lock glitch) — commit + resolve so re-tapping records it
+ *  - locked, DIFFERENT content -> 'locked' (foreign finalized tag; nothing done)
  *  - holds other content -> 'not-blank' (foreign / mis-sorted; nothing done)
- *  - already holds expectedText, unlocked -> recover: just lock it
- *  - blank               -> write + verify, then lock
- * A serial is "consumed" by the caller only when this resolves — a bad write
- * never reaches the lock, and the tag stays reusable.
+ *  - blank -> write + pre-lock verify, then commit, then lock
+ *
+ * The irreversible lock happens only AFTER `onCommit` persists the write, so the
+ * failure direction is "recorded but maybe not locked" (detectable, fixable),
+ * never "locked but unrecorded" (which would duplicate a serial). Once the bytes
+ * are confirmed on the tag this NEVER throws — a flaky post-lock read returns a
+ * false `verified`, it does not discard the committed record.
+ *
+ * Throws (tag stays reusable, serial NOT consumed) only BEFORE the commit:
+ * foreign-locked, not-blank, or a pre-lock read-back that doesn't match.
  */
-export async function writeRetailTag(expectedText: string): Promise<{ uid: string | null }> {
+export async function writeRetailTag(
+  expectedText: string,
+  onCommit?: (uid: string | null) => Promise<void>,
+): Promise<RetailResult> {
   try {
     await openSession('Hold the antenna tag to the top of the phone — keep still')
     const cur = await readCurrent()
-    if (cur.locked) throw new NfcOpError('locked', 'Tag is already locked')
+
+    if (cur.locked) {
+      // Already locked holding exactly this serial = our own write that didn't
+      // get recorded. Adopt it so a re-tap closes the gap. Only foreign/different
+      // locked content is an error.
+      if (cur.text === expectedText) {
+        await onCommit?.(cur.uid)
+        return { uid: cur.uid, locked: true, verified: true }
+      }
+      throw new NfcOpError('locked', 'Tag is already locked with different data')
+    }
     if (cur.text && cur.text !== expectedText) {
       throw new NfcOpError('not-blank', 'Tag already holds different data')
     }
@@ -115,16 +143,28 @@ export async function writeRetailTag(expectedText: string): Promise<{ uid: strin
         throw new NfcOpError('verify-failed', 'Write did not read back correctly (not locked)')
       }
     }
-    // content now matches expectedText (fresh write or recovered half-write) — lock it
-    await NfcManager.ndefHandler.makeReadOnly()
-    const status = (await NfcManager.ndefHandler.getNdefStatus())?.status
-    if (status !== NdefStatus.ReadOnly) {
-      throw new NfcOpError('verify-failed', 'Lock did not take (tag not read-only)')
+
+    // COMMIT POINT: the correct bytes are confirmed on this physical tag, so the
+    // serial is placed. Record it BEFORE the irreversible lock.
+    await onCommit?.(cur.uid)
+
+    // Lock + best-effort confirmation. Past here we never throw: the record
+    // already exists; a flaky post-lock read must not undo it.
+    try {
+      await NfcManager.ndefHandler.makeReadOnly()
+    } catch {
+      // The lock command itself failed -> tag is written but not locked. Safe,
+      // detectable direction: caller leaves it un-finalized and a re-tap locks it.
+      return { uid: cur.uid, locked: false, verified: false }
     }
-    if ((await readBackText()) !== expectedText) {
-      throw new NfcOpError('verify-failed', 'Post-lock read mismatch')
+    let verified = false
+    try {
+      const status = (await NfcManager.ndefHandler.getNdefStatus())?.status
+      verified = status === NdefStatus.ReadOnly && (await readBackText()) === expectedText
+    } catch {
+      // confirmation read glitched; the lock command already succeeded
     }
-    return { uid: cur.uid }
+    return { uid: cur.uid, locked: true, verified }
   } finally {
     await NfcManager.cancelTechnologyRequest().catch(() => {})
   }
@@ -138,6 +178,7 @@ export async function writeRetailTag(expectedText: string): Promise<{ uid: strin
 export async function writeWifiTag(
   wifiText: string,
   isDoneUid: (uid: string) => boolean,
+  onCommit?: (uid: string | null) => Promise<void>,
 ): Promise<{ uid: string | null }> {
   try {
     await openSession('Hold the WiFi antenna tag to the top of the phone')
@@ -155,6 +196,9 @@ export async function writeWifiTag(
         throw new NfcOpError('verify-failed', 'Write did not read back correctly')
       }
     }
+    // Bytes confirmed on the tag — record before resolving so a later hiccup
+    // can't strand the UID. Wifi is never locked, so a re-tap is idempotent.
+    await onCommit?.(cur.uid)
     return { uid: cur.uid }
   } finally {
     await NfcManager.cancelTechnologyRequest().catch(() => {})

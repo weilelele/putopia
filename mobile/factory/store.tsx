@@ -40,14 +40,22 @@ function rowsFrom(overlay: Overlay): Row[] {
   return SEED.map((s) => ({ ...s, ...(overlay[s.id] ?? {}) }))
 }
 
+// A row is finished when retail = written AND locked; wifi = written. A retail
+// tag that wrote but didn't lock stays "next" so a re-tap finishes the lock.
+function isComplete(r: Row): boolean {
+  return r.type === 'wifi' ? !!r.written : !!r.written && !!r.locked
+}
+
 type FactoryApi = {
   loading: boolean
   rows: Row[]
   nextRow: (family: Family) => Row | null
   familyStats: (family: Family) => { done: number; dead: number; total: number }
   isWifiUidDone: (uid: string) => boolean
-  recordRetail: (id: number, uid: string | null) => Promise<void>
-  recordWifi: (id: number, uid: string | null) => Promise<void>
+  // Pre-lock commit: persist the written bytes + UID before the irreversible lock.
+  recordWritten: (id: number, uid: string | null) => Promise<void>
+  // Post-lock: stamp locked/verified once (and only if) confirmed.
+  finalize: (id: number, patch: { locked?: boolean; verified?: boolean }) => Promise<void>
   markDead: (id: number) => Promise<void>
   writtenRows: () => Row[]
   exportCsv: () => Promise<void>
@@ -104,7 +112,7 @@ export function FactoryProvider({ children }: { children: ReactNode }) {
 
   const nextRow = useCallback(
     (family: Family): Row | null =>
-      rows.find((r) => r.type === family && !r.written && !r.dead) ?? null,
+      rows.find((r) => r.type === family && !isComplete(r) && !r.dead) ?? null,
     [rows],
   )
 
@@ -112,7 +120,7 @@ export function FactoryProvider({ children }: { children: ReactNode }) {
     (family: Family) => {
       const inFamily = rows.filter((r) => r.type === family)
       return {
-        done: inFamily.filter((r) => r.written && !r.dead).length,
+        done: inFamily.filter((r) => isComplete(r) && !r.dead).length,
         dead: inFamily.filter((r) => r.dead).length,
         total: inFamily.length,
       }
@@ -125,18 +133,19 @@ export function FactoryProvider({ children }: { children: ReactNode }) {
     [rows],
   )
 
-  const recordRetail = useCallback(
-    (id: number, uid: string | null) => {
-      const t = now()
-      return update(id, { written: t, locked: t, verified: t, uid: uid ?? undefined })
-    },
+  const recordWritten = useCallback(
+    (id: number, uid: string | null) =>
+      update(id, { written: now(), uid: uid ?? undefined }),
     [update],
   )
 
-  const recordWifi = useCallback(
-    (id: number, uid: string | null) => {
+  const finalize = useCallback(
+    (id: number, patch: { locked?: boolean; verified?: boolean }) => {
       const t = now()
-      return update(id, { written: t, verified: t, uid: uid ?? undefined })
+      return update(id, {
+        ...(patch.locked ? { locked: t } : {}),
+        ...(patch.verified ? { verified: t } : {}),
+      })
     },
     [update],
   )
@@ -163,8 +172,8 @@ export function FactoryProvider({ children }: { children: ReactNode }) {
     nextRow,
     familyStats,
     isWifiUidDone,
-    recordRetail,
-    recordWifi,
+    recordWritten,
+    finalize,
     markDead,
     writtenRows,
     exportCsv,

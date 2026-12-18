@@ -13,8 +13,11 @@ function shortTime(iso?: string): string {
 
 function statusOf(r: Row): { label: string; color: string } {
   if (r.dead) return { label: 'DEAD', color: COLORS.err }
-  if (r.locked) return { label: 'locked', color: COLORS.ok }
-  if (r.written) return { label: 'written', color: COLORS.ok }
+  // wifi is never locked — written is its finished state
+  if (r.type === 'wifi') return { label: r.written ? 'written' : '', color: COLORS.ok }
+  if (r.locked && r.verified) return { label: 'locked ✓', color: COLORS.ok }
+  if (r.locked) return { label: 'locked · recheck', color: COLORS.accent } // locked, unconfirmed
+  if (r.written) return { label: 'NO LOCK · re-tap', color: COLORS.err } // written, lock pending
   return { label: '', color: COLORS.dim }
 }
 

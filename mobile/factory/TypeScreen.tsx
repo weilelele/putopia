@@ -51,13 +51,29 @@ export function TypeScreen({
     setMsg(null)
     try {
       if (family === 'wifi') {
-        const { uid } = await writeWifiTag(row.tagText, f.isWifiUidDone)
-        await f.recordWifi(row.id, uid)
+        const { uid } = await writeWifiTag(row.tagText, f.isWifiUidDone, (u) =>
+          f.recordWritten(row.id, u),
+        )
+        await f.finalize(row.id, { verified: true })
         setMsg({ ok: true, text: `WiFi tag written ✓   UID ${uid ?? '—'}` })
       } else {
-        const { uid } = await writeRetailTag(row.tagText)
-        await f.recordRetail(row.id, uid)
-        setMsg({ ok: true, text: `${row.serial} written & locked ✓   UID ${uid ?? '—'}` })
+        const { uid, locked, verified } = await writeRetailTag(row.tagText, (u) =>
+          f.recordWritten(row.id, u),
+        )
+        await f.finalize(row.id, { locked, verified })
+        if (locked && verified) {
+          setMsg({ ok: true, text: `${row.serial} written & locked ✓   UID ${uid ?? '—'}` })
+        } else if (locked) {
+          setMsg({
+            ok: true,
+            text: `${row.serial} locked ✓ — but verify didn't confirm. Set THIS tag aside to re-check.`,
+          })
+        } else {
+          setMsg({
+            ok: false,
+            text: `${row.serial} written but NOT locked. Re-tap the SAME tag to finish locking it.`,
+          })
+        }
       }
     } catch (e) {
       if (e instanceof NfcOpError) {
