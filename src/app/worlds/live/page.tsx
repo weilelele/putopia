@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { WorldsLiveRoom } from './worlds-live-room'
 import { getDreamcatcherSearchPreviews, listDreamcatcherRooms } from '@/lib/dreamcatchers'
-import { getInvestigationFeed } from '@/lib/actions/signal-tasks'
+import { getExploreVoteDialog } from '@/lib/actions/signal-tasks'
 import { DREAMCATCHER_LIVE_VIDEO_SOURCE } from '@/lib/dreamcatcher-live-source'
 import { getActiveParallaxWorld, getRegisteredParallaxViewer } from '@/lib/parallax-access'
 import { getRequestUser } from '@/lib/request-auth'
@@ -27,13 +27,12 @@ export default async function WorldsLivePage({ searchParams }: {
 
   const params = await searchParams
   const voteTaskId = typeof params.vote === 'string' ? params.vote : undefined
-  // Old deep links can refer to archived rounds or legacy tasks.
-  const linkedFeed = voteTaskId ? getInvestigationFeed(true).catch(() => null) : null
+  const linkedBallot = voteTaskId ? getExploreVoteDialog(voteTaskId).catch(() => null) : null
   const investigations = Promise.all([viewerPromise, roomsPromise]).then(([viewer, rooms]) =>
     rooms.length ? getRoundInvestigations(viewer, undefined, false,
       new Set(rooms.flatMap(room => (room.myObservations ?? []).map(job => job.worldId)))) : []).catch(() => null)
   const [rooms, viewer, activeWorld, identity, linked] =
-    await Promise.all([roomsPromise, viewerPromise, activeWorldPromise, identityPromise, linkedFeed])
+    await Promise.all([roomsPromise, viewerPromise, activeWorldPromise, identityPromise, linkedBallot])
   const reportSlug = viewer && activeWorld === null
     ? rooms.find(room => typeof params.report === 'string' && room.status !== 'offline')?.slug
     : undefined
@@ -43,7 +42,7 @@ export default async function WorldsLivePage({ searchParams }: {
       key={`${viewer?.id ?? 'guest'}:${rooms.map(room => room.id).join(',')}:${reportSlug ?? ''}:${voteTaskId ?? ''}:${focusExploreVotes}`}
       reportSlug={reportSlug}
       investigations={investigations}
-      linkedInvestigations={linked?.investigations}
+      linkedBallot={linked ?? undefined}
       searchPreviews={searchPreviews}
       liveVideoRoomSlugs={DREAMCATCHER_LIVE_VIDEO_SOURCE.roomSlugs}
       loggedIn={!!identity.data.user}

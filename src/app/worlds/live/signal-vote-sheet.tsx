@@ -19,10 +19,11 @@ type Day = PublicInvestigation['days'][number]
 const still = (asset?: Day['task']['assets'][number]) => asset && stillImage(asset.media, asset.processed_url, asset.display_url)
 
 export function SignalVoteSheet({
-  investigation, day, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown, receipt, onRefreshResults, onCheckVote, returnPath = '/worlds',
+  investigation, day, roundLinks, canUseArray, pendingChoice, onChoose, onRound, onConfirm, onClose, onOpenObservation, busy, error, unknown, receipt, onRefreshResults, onCheckVote, returnPath = '/worlds',
 }: {
   investigation: PublicInvestigation
   day: Day | undefined
+  roundLinks?: readonly { number: number; taskId: string }[]
   canUseArray: boolean
   pendingChoice: string
   onChoose: (assetId: string) => void
@@ -58,8 +59,8 @@ export function SignalVoteSheet({
   const timeLeft = now && !task.initiatorOnly && !task.closed ? formatTimeLeft(task.closeAt, now) : null
   const editable = canUseArray && task.canRespond && !result.received && !task.closed
   const publicOpen = !task.closed && !task.initiatorOnly
-  const rounds = [...new Map(investigation.days.map(item => [item.task.roundNumber ?? item.dayIndex + 1, item.task.id])).entries()]
-    .sort(([a], [b]) => a - b)
+  const links = roundLinks ?? investigation.days.map(item => ({ number: item.task.roundNumber ?? item.dayIndex + 1, taskId: item.task.id }))
+  const rounds = [...new Map(links.map(item => [item.number, item.taskId])).entries()].sort(([a], [b]) => a - b)
   const footer = result.received || error || unknown || editable || (!canUseArray && publicOpen) ? <div className={styles.actions}>
     {result.received && <p className={styles.receipt} role="status">Vote received</p>}
     {result.received && result.distribution === null && <div className={styles.resultStatus}>
