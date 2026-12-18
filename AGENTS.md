@@ -20,6 +20,12 @@ confirmation of the rename, exact spelling and scope before updating identity.
 
 # Project direction and messaging
 
+For user-facing copy, apply the foundation's communication guidance to
+the actual question or audience. Read the relevant conversation and prior
+commitments. Lead with the answer or a verified change that matters to the
+reader. Separate what works today from intended experiences. Resolve support
+issues before promotion. Use examples for tone only, never as approved copy.
+
 Use the foundation's goals, audience and stage to guide priorities and claims across
 Multiverse Collective, Multiverse Console and Multiverse Live. Keep Putopia
 for code and repository references only. Lead with the experience in brand,
