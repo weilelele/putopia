@@ -1,3 +1,11 @@
+# Multiverse Collective
+
+每次项目任务与自动化运行，先读[项目身份规范](IDENTITY.md)核对名称和署名，再读[项目基石](docs/project-foundation.zh.md)确认目标、阶段和产品边界。方向调整时更新基石，正式更名另行确认。
+
+在仓库根目录运行 `node scripts/check-identity.mjs`，检查项目入口是否与身份规范一致。
+
+## Development
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
