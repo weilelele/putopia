@@ -22,7 +22,7 @@ export default async function DreamcatcherRoundsAdminPage() {
     db.from('dreamcatcher_input_reviews').select('id,request_id,findings,needs_revision,mail_status,dreamcatcher_rounds!inner(world_id,round_number)')
       .eq('dreamcatcher_rounds.status', 'input_rejected').is('resolved_at', null).order('needs_revision').order('created_at'),
     worldlabEnabled ? db.from('dreamcatcher_generation_requests')
-      .select('id,status,batch_id:worldlab_state->>batchId,targets:worldlab_state->payload->targets,videos:worldlab_state->receipt->videos,assets:result->assets,dreamcatcher_rounds!inner(world_id,round_number,status)')
+      .select('id,status,reason:worldlab_state->>reviewReason,batch_id:worldlab_state->>batchId,targets:worldlab_state->payload->targets,videos:worldlab_state->receipt->videos,assets:result->assets,dreamcatcher_rounds!inner(world_id,round_number,status)')
       .or('worldlab_state->>reviewPaused.eq.true,and(status.eq.ready,worldlab_state->receipt->>status.eq.needs_review)')
       .neq('status', 'cancelled')
       .order('ready_at', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(100) : { data: [], error: null },
@@ -34,8 +34,8 @@ export default async function DreamcatcherRoundsAdminPage() {
     dreamcatcher_rounds: { world_id: string; round_number: number } }
   const openReviews = (reviews ?? []) as Review[]
   const providerReviews = ((batchReviews ?? []) as {
-    id: string; status: string; batch_id: string; targets: { candidateId: string }[]; assets: { candidateId: string }[] | null;
-    videos: { candidateId: string; videoId: string; status: string; error?: { code?: string }; errorCode?: string }[];
+    id: string; status: string; reason: string | null; batch_id: string | null; targets: { candidateId: string }[] | null; assets: { candidateId: string }[] | null;
+    videos: { candidateId: string; videoId: string; status: string; error?: { code?: string }; errorCode?: string }[] | null;
     dreamcatcher_rounds: { world_id: string; round_number: number; status: string };
   }[]).filter(review => review.status === 'ready' || review.dreamcatcher_rounds.status === 'provider_review')
   const rows = (data ?? []) as {
@@ -67,16 +67,17 @@ export default async function DreamcatcherRoundsAdminPage() {
       <h2 id="batch-reviews-heading">WorldLab batches awaiting provider review</h2>
       {providerReviews.map(review => {
         const selected = new Set(review.assets?.map(asset => asset.candidateId))
-        const remaining = review.targets.filter(target => !selected.has(target.candidateId))
+        const remaining = (review.targets ?? []).filter(target => !selected.has(target.candidateId))
         const paused = review.dreamcatcher_rounds.status === 'provider_review'
         return <ArchiveCard key={review.id} className="archive-inline-panel">
           <WorldObservationLink worldId={review.dreamcatcher_rounds.world_id} className="archive-button archive-button--ghost archive-button--default">{review.dreamcatcher_rounds.world_id} · ROUND {review.dreamcatcher_rounds.round_number}</WorldObservationLink>
-          <p>WorldLab batch {review.batch_id} · {paused ? (review.status === 'failed' ? 'Search paused' : 'Rechecking the original batch') : `${selected.size} candidates archived for voting`}</p>
+          {paused && review.reason && <p role="alert">{review.reason === 'search_timeout' ? 'Search timed out' : 'Generation failed'} · Request {review.id}</p>}
+          <p>{review.batch_id ? `WorldLab batch ${review.batch_id}` : 'No batch ID received'} · {paused ? (review.status === 'failed' ? 'Search paused' : 'Rechecking the original batch') : `${selected.size} candidates archived for voting`}</p>
           {remaining.length ? <ul>{remaining.map(({ candidateId }) => {
-            const video = review.videos.find(item => item.candidateId === candidateId)
+            const video = review.videos?.find(item => item.candidateId === candidateId)
             const code = video?.error?.code ?? video?.errorCode
             return <li key={candidateId}>{candidateId} · {video?.status === 'done' && !paused ? 'Media not archived' : video?.status ?? 'No result'}{video?.videoId ? ` · ${video.videoId}` : ''}{code ? ` · ${code}` : ''}</li>
-          })}</ul> : <p>All candidates are available. The provider flagged the batch for review.</p>}
+          })}</ul> : paused ? <p>No candidate results available.</p> : <p>All candidates are available. The provider flagged the batch for review.</p>}
           {recoveryEnabled && paused && review.status === 'failed' && <form action={retryDreamcatcherGeneration}><input type="hidden" name="requestId" value={review.id} /><ArchiveButton type="submit">RECHECK GENERATION</ArchiveButton></form>}
         </ArchiveCard>
       })}

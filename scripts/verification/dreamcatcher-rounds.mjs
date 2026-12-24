@@ -614,6 +614,7 @@ console.log('PASS: explicit rejection releases the queue, private author notices
 
 await db.exec(await readFile('supabase/schema_v146.sql', 'utf8'))
 await db.exec(await readFile('supabase/schema_v152.sql', 'utf8'))
+await db.exec(await readFile('supabase/schema_v153.sql', 'utf8'))
 const providerAuthors = ['00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000016']
 const providerWorlds = []
 for (const [index, user] of providerAuthors.entries()) {
@@ -638,6 +639,64 @@ await db.exec('select advance_dreamcatcher_rounds()')
 const [firstProviderWorld, secondProviderWorld] = providerWorlds
 const firstBatch = 'bat_a00000000001'
 const pausedJob = await claimGenerationForReview(firstProviderWorld, firstBatch)
+// Replay each failure from the same leased search in this isolated database.
+const reviewState = () => one(`select status,worldlab_state,worldlab_lease,last_error
+  from dreamcatcher_generation_requests where id=$1`, [pausedJob.id])
+await db.exec('begin')
+const failedBatch = { ...pausedJob.state, receipt: { batchId: firstBatch, status: 'failed', videos: [] } }
+await db.query("select save_dreamcatcher_worldlab($1,$2,$3,'failed','No playable candidates','infinity')",
+  [pausedJob.id, pausedJob.lease, failedBatch])
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'provider_review')
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+const blocked = await reviewState()
+assert.equal(blocked.worldlab_state.reviewReason, 'terminal_failure')
+assert.equal(blocked.worldlab_state.reviewPaused, true)
+assert.deepEqual(blocked.worldlab_state.receipt, failedBatch.receipt)
+assert.equal(blocked.last_error, 'No playable candidates')
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.deepEqual(await reviewState(), blocked)
+await db.exec('rollback')
+
+const overdue = minutes => db.query(`update dreamcatcher_rounds set presentation_ready_at=now()-make_interval(mins=>$2)
+  where id=$1`, [pausedJob.input.roundId, minutes])
+await db.exec('begin')
+await db.query(`update dreamcatcher_generation_requests set status='pending', worldlab_state='{}',
+  worldlab_lease=null where id=$1`, [pausedJob.id])
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_state.reviewReason, 'search_timeout')
+await db.query('select retry_dreamcatcher_generation($1)', [pausedJob.id])
+const retryClaim = await one('select * from claim_dreamcatcher_worldlab(10) where id=$1', [pausedJob.id])
+assert.equal((await one('select prepare_dreamcatcher_worldlab($1,$2,$3) ok',
+  [pausedJob.id, retryClaim.lease, pausedJob.state.payload])).ok, true)
+assert.equal((await reviewState()).worldlab_state.reviewPaused, true)
+await db.exec('rollback')
+
+await db.exec('begin')
+await db.query("select save_dreamcatcher_worldlab($1,$2,$3,'failed','Temporary outage',now()+interval '1 minute')",
+  [pausedJob.id, pausedJob.lease, {}])
+await overdue(29)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'awaiting_assets')
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_state.reviewReason, 'search_timeout')
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+await db.exec('rollback')
+
+await db.exec('begin')
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_lease, pausedJob.lease)
+await overdue(36)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_lease, null)
+assert.equal((await pauseReview(pausedJob)).ok, false)
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+await db.exec('rollback')
+console.log('PASS: terminal failure, transient retry, bounded lease and timeout preserve review state and release the next search')
+
 assert.equal((await pauseReview(pausedJob)).ok, true)
 assert.equal((await pauseReview(pausedJob)).ok, false)
 assert.equal((await readRound(firstProviderWorld)).status, 'provider_review')
