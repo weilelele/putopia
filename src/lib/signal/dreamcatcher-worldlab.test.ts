@@ -197,6 +197,21 @@ describe('Parallax WorldLab worker', () => {
     }))
   })
 
+  it('replays only the operator-approved outage subset after a lost response', async () => {
+    const videoIds = ['vid_000000000000', 'vid_000000000001']
+    state = { payload, batchId, reviewPaused: true, retry: { sent: true }, outageRetry: { id: 'probe', videoIds, sent: false } }
+    const videos = videoIds.map(videoId => ({ videoId, status: 'failed', retryable: true, waived: false,
+      error: { code: 'VIDEO_TASK_FAILED', stage: 'video_poll', message: 'upstream_unavailable' } }))
+    mock.getBatch.mockResolvedValue({ batchId, sessionId, requestId: payload.requestId, worldId: input.worldId,
+      status: 'failed', roundNumber: 1, descriptions: [], videos, candidateIdByVideoId: {} })
+    mock.retryFailed.mockRejectedValueOnce(new Error('lost')).mockResolvedValueOnce({ accepted: videoIds })
+    expect((await syncDreamcatcherWorldLab('test'))[0].status).toBe('retry-sync')
+    expect((await syncDreamcatcherWorldLab('test'))[0].status).toBe('retried')
+    expect(mock.retryFailed.mock.calls).toEqual([[batchId, 'probe', videoIds], [batchId, 'probe', videoIds]])
+    expect(state.outageRetry).toMatchObject({ sent: true })
+    expect(mock.submit).not.toHaveBeenCalled()
+  })
+
   it('pauses an empty opening review and never creates a fresh batch when an operator rechecks it', async () => {
     const exploreInput = { ...input, exploreRules: 2 }
     const original = buildWorldLabRequest('observatory', exploreInput)

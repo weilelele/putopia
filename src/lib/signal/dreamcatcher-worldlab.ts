@@ -16,6 +16,7 @@ type State = {
   receipt?: WorldLabBatch
   regeneratedFrom?: string
   reviewPaused?: boolean
+  outageRetry?: { id: string; videoIds: string[]; sent: boolean }
 }
 type Work = { id: string; lease: string; input: RoundInput; state: State }
 type WorldLabClient = Awaited<ReturnType<typeof connectWorldLab>>
@@ -122,6 +123,19 @@ export async function syncDreamcatcherWorldLab(token: string) {
     const batch = savedReview && savedPlan?.status === 'ready' ? savedReview : await client.getBatch(batchId)
     const plan = batch === savedReview && savedPlan ? savedPlan : planBatch(batch)
     if (plan.status !== 'poll') job.state.receipt = batch
+    // A normal recheck is read-only. Only an explicit recovery request can
+    // spend another retry, using the saved id and exact same subset on replay.
+    const recovery = job.state.outageRetry
+    if (job.state.reviewPaused && recovery && !recovery.sent && batch.status === 'failed') {
+      const eligible = new Set(batch.videos.filter(v => v.status === 'failed' && v.retryable && !v.waived
+        && v.error?.code === 'VIDEO_TASK_FAILED' && v.error.stage === 'video_poll'
+        && v.error.message?.includes('upstream_unavailable')).map(v => v.videoId))
+      if (recovery.videoIds.length < 2 || !recovery.videoIds.every(id => eligible.has(id))) return pauseForReview(job)
+      await client.retryFailed(batchId, recovery.id, recovery.videoIds)
+      recovery.sent = true
+      return await release(job, 'running', null, 25_000) ? 'retried' : 'superseded'
+    }
+    if (recovery && (plan.status === 'poll' || plan.status === 'ready')) recovery.sent = true
     if (plan.status === 'pause-for-review' || (job.state.reviewPaused && plan.status !== 'ready' && plan.status !== 'poll')) {
       return pauseForReview(job)
     }
