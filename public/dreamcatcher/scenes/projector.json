@@ -1,0 +1,12 @@
+{
+  "source": "scene-projector-B.png",
+  "width": 1024,
+  "height": 1536,
+  "screen": {
+    "x": 0.3877,
+    "y": 0.1556,
+    "w": 0.5332,
+    "h": 0.2207
+  },
+  "coverage": 0.975
+}
