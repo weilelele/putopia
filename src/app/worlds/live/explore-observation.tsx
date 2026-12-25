@@ -126,11 +126,12 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
   const revisionEditor = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (editing) revisionEditor.current?.focus() }, [editing])
   const [fetched, setFetched] = useState<PublicInvestigation | null | 'error'>()
-  const loadSignals = signalsAvailable === undefined && !investigation
+  const wantsSignals = signalsAvailable === undefined && !investigation
   const [signalsAttempt, setSignalsAttempt] = useState(0)
   const worldId = target.worldId
   const world = report?.world
   const established = world?.lifecycle_state === 'stable'
+  const loadSignals = wantsSignals && !!world && !established
   useEffect(() => {
     if (!loadSignals) return
     let active = true
@@ -140,7 +141,7 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
     return () => { active = false }
   }, [loadSignals, worldId, signalsAttempt])
   const signals = investigation ?? (fetched === 'error' ? null : fetched)
-  const signalsLoading = loadSignals && fetched === undefined
+  const signalsLoading = wantsSignals && (loaded.report === undefined || (loadSignals && fetched === undefined))
   const viewedWorldId = world?.id
   const viewedWorldName = world?.name_en || world?.name
   useEffect(() => {
@@ -187,7 +188,7 @@ export function ExploreObservationSheet({ target, investigation, signalsAvailabl
     <section aria-label="Original report">
       {submittedRevision && !report ? <p className={styles.observationText}>{submittedRevision.text}</p> : <ReportText {...loaded} />}
     </section>
-    {world && <LegacyObservationTools world={world} investigation={signals} refresh={refresh} onCompositionChange={updateComposition} />}
+    {world && !signalsLoading && <LegacyObservationTools world={world} investigation={signals} refresh={refresh} onCompositionChange={updateComposition} />}
     {(!signals || signals.roundBased) && <section className={styles.observationSection} aria-label="Signals">
       <div className={styles.signalHeading}>
         <h3>Signals</h3>
