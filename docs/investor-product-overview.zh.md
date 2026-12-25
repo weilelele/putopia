@@ -2,7 +2,7 @@
 
 > 文档用途：作为新版 Investor Deck 的内容母稿，用现实产品语言完整解释项目，再据此拆成逐页内容。
 >
-> 2026-12-11 定位调整：产品从“一款科幻硬件游戏”改为 **“一套科幻娱乐系统（Sci-fi Entertainment System）”**。Pitch 答案、口号和数据见 `docs/pitch/entertainment-system-positioning.zh.md`，本文与它保持一致。
+> 2026-12-11 定位调整：产品从“一款科幻硬件游戏”改为 **“一套科幻娱乐系统（Sci-fi Entertainment System）”**。Pitch 答案、口号和数据见 `docs/pitch/entertainment-system-positioning.md`，本文与它保持一致。
 >
 > 表达原则：先解释产品，再进入世界观；明确区分当前能力、产品方向与未来规划，避免把设定语言误读为已经实现的技术能力。
 >
