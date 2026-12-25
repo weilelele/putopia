@@ -75,6 +75,7 @@ export type WorldLabVideo = {
   videoUrl: string | null
   coverUrl: string | null
   retryable: boolean
+  error?: { code?: string; stage?: string; message?: string }
   waived: boolean
 }
 export type WorldLabBatch = {
