@@ -66,6 +66,18 @@ export async function retryDreamcatcherGeneration(form: FormData) {
   revalidatePath('/admin/dreamcatchers/rounds')
 }
 
+export async function retryWorldLabOutage(form: FormData) {
+  await requireDreamcatcherArchitect()
+  if (process.env.VERCEL_ENV !== 'production' || process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab'
+    || !process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()) throw new Error('WorldLab recovery is unavailable')
+  const requestId = String(form.get('requestId') ?? '')
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new Error('Invalid generation request')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (createAdminClient() as any).rpc('retry_worldlab_outage', { p_request: requestId })
+  if (error || !data) throw new Error('Recovery is already running or the batch is no longer eligible.')
+  revalidatePath('/admin/dreamcatchers/rounds')
+}
+
 export async function recoverDreamcatcherWithWorldLab(form: FormData) {
   await requireDreamcatcherArchitect()
   if (process.env.PARALLAX_GENERATION_PROVIDER !== 'worldlab' || !process.env.DREAMCATCHER_WORLDLAB_TOKEN?.trim()

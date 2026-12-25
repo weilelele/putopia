@@ -614,6 +614,8 @@ console.log('PASS: explicit rejection releases the queue, private author notices
 
 await db.exec(await readFile('supabase/schema_v146.sql', 'utf8'))
 await db.exec(await readFile('supabase/schema_v152.sql', 'utf8'))
+await db.exec(await readFile('supabase/schema_v153.sql', 'utf8'))
+await db.exec(await readFile('supabase/schema_v154.sql', 'utf8'))
 const providerAuthors = ['00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000016']
 const providerWorlds = []
 for (const [index, user] of providerAuthors.entries()) {
@@ -638,6 +640,97 @@ await db.exec('select advance_dreamcatcher_rounds()')
 const [firstProviderWorld, secondProviderWorld] = providerWorlds
 const firstBatch = 'bat_a00000000001'
 const pausedJob = await claimGenerationForReview(firstProviderWorld, firstBatch)
+// Two consecutive zero-output video outages trip the device, not ordinary moderation failures.
+await db.exec('begin')
+const unavailableBatch = async job => {
+  const videos = [0, 1, 2, 3].map(i => ({ videoId: `vid_00000000000${i}`, status: 'failed', waived: false,
+    retryable: i !== 3, error: i === 3 ? { code: 'IMAGE_REJECTED' } :
+      { code: 'VIDEO_TASK_FAILED', stage: 'video_poll', message: 'upstream_unavailable' } }))
+  const state = { ...job.state, retry: { sent: true }, receipt: { batchId: job.state.batchId, status: 'failed', videos } }
+  await db.query("select save_dreamcatcher_worldlab($1,$2,$3,'failed','No playable candidates','infinity')",
+    [job.id, job.lease, state])
+  await db.exec('select advance_dreamcatcher_rounds()')
+}
+const bayStatus = async () => (await one("select status from dreamcatchers where slug='bay-area-01'")).status
+await unavailableBatch(pausedJob)
+assert.equal(await bayStatus(), 'processing')
+const outageJob = await claimGenerationForReview(secondProviderWorld, 'bat_a00000000002')
+await unavailableBatch(outageJob)
+assert.equal(await bayStatus(), 'paused')
+const retryOutage = async id => (await one('select retry_worldlab_outage($1) ok', [id])).ok
+assert.equal(await retryOutage(pausedJob.id), true)
+assert.equal(await retryOutage(pausedJob.id), false)
+assert.equal(await retryOutage(outageJob.id), false)
+const probe = await one('select * from claim_dreamcatcher_worldlab(1)')
+assert.equal(probe.id, pausedJob.id)
+assert.deepEqual(probe.state.outageRetry.videoIds, ['vid_000000000000','vid_000000000001','vid_000000000002'])
+assert.equal(await bayStatus(), 'paused')
+probe.state.outageRetry.sent = true
+probe.state.reviewPaused = false
+await db.query("update dreamcatcher_generation_requests set status='ready', ready_at=now(), worldlab_state=$2 where id=$1", [probe.id, probe.state])
+assert.equal(await bayStatus(), 'idle')
+assert.equal((await readRound(firstProviderWorld)).status, 'waiting_capacity')
+await db.exec('rollback')
+console.log('PASS: consecutive video outages pause admission, a single approved retry excludes rejected images and archived recovery reopens the lane')
+
+// Replay each failure from the same leased search in this isolated database.
+const reviewState = () => one(`select status,worldlab_state,worldlab_lease,last_error
+  from dreamcatcher_generation_requests where id=$1`, [pausedJob.id])
+await db.exec('begin')
+const failedBatch = { ...pausedJob.state, receipt: { batchId: firstBatch, status: 'failed', videos: [] } }
+await db.query("select save_dreamcatcher_worldlab($1,$2,$3,'failed','No playable candidates','infinity')",
+  [pausedJob.id, pausedJob.lease, failedBatch])
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'provider_review')
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+const blocked = await reviewState()
+assert.equal(blocked.worldlab_state.reviewReason, 'terminal_failure')
+assert.equal(blocked.worldlab_state.reviewPaused, true)
+assert.deepEqual(blocked.worldlab_state.receipt, failedBatch.receipt)
+assert.equal(blocked.last_error, 'No playable candidates')
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.deepEqual(await reviewState(), blocked)
+await db.exec('rollback')
+
+const overdue = minutes => db.query(`update dreamcatcher_rounds set presentation_ready_at=now()-make_interval(mins=>$2)
+  where id=$1`, [pausedJob.input.roundId, minutes])
+await db.exec('begin')
+await db.query(`update dreamcatcher_generation_requests set status='pending', worldlab_state='{}',
+  worldlab_lease=null where id=$1`, [pausedJob.id])
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_state.reviewReason, 'search_timeout')
+await db.query('select retry_dreamcatcher_generation($1)', [pausedJob.id])
+const retryClaim = await one('select * from claim_dreamcatcher_worldlab(10) where id=$1', [pausedJob.id])
+assert.equal((await one('select prepare_dreamcatcher_worldlab($1,$2,$3) ok',
+  [pausedJob.id, retryClaim.lease, pausedJob.state.payload])).ok, true)
+assert.equal((await reviewState()).worldlab_state.reviewPaused, true)
+await db.exec('rollback')
+
+await db.exec('begin')
+await db.query("select save_dreamcatcher_worldlab($1,$2,$3,'failed','Temporary outage',now()+interval '1 minute')",
+  [pausedJob.id, pausedJob.lease, {}])
+await overdue(29)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await readRound(firstProviderWorld)).status, 'awaiting_assets')
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_state.reviewReason, 'search_timeout')
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+await db.exec('rollback')
+
+await db.exec('begin')
+await overdue(31)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_lease, pausedJob.lease)
+await overdue(36)
+await db.exec('select advance_dreamcatcher_rounds()')
+assert.equal((await reviewState()).worldlab_lease, null)
+assert.equal((await pauseReview(pausedJob)).ok, false)
+assert.equal((await readRound(secondProviderWorld)).status, 'processing')
+await db.exec('rollback')
+console.log('PASS: terminal failure, transient retry, bounded lease and timeout preserve review state and release the next search')
+
 assert.equal((await pauseReview(pausedJob)).ok, true)
 assert.equal((await pauseReview(pausedJob)).ok, false)
 assert.equal((await readRound(firstProviderWorld)).status, 'provider_review')
