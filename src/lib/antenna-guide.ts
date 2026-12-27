@@ -8,10 +8,10 @@ type AntennaGuide = {
   discovery: string | null
   source: string
   signal: string
-  plate: string
+  // A confirmed frame from this file's world. The shared card art is unrelated.
+  worldScreenshot: { src: string; alt: string } | null
 }
 
-// Archive artwork identifies a file. Only members' messages belong in its observation log.
 const commonGuide: AntennaGuide = {
   id: 'common',
   title: ANTENNA.name,
@@ -19,7 +19,7 @@ const commonGuide: AntennaGuide = {
   discovery: null,
   source: 'Parallel worlds',
   signal: 'Somewhere between two frequencies, the static begins to take shape.',
-  plate: 'interference',
+  worldScreenshot: null,
 }
 
 // The public variant is an editorial key, never a serial number or proof of ownership.
@@ -31,7 +31,7 @@ const variants: Record<AntennaVariant, AntennaGuide | null> = {
     discovery: null,
     source: 'Traces of heat',
     signal: 'Can we observe a world without seeing it? Something has left a warm trail.',
-    plate: 'frequency',
+    worldScreenshot: null,
   },
   '02': {
     id: '02',
@@ -40,7 +40,7 @@ const variants: Record<AntennaVariant, AntennaGuide | null> = {
     discovery: null,
     source: 'Oceans and coastlines',
     signal: 'Water. Endless water. From different worlds, different planets, perhaps even different universes.',
-    plate: 'bands',
+    worldScreenshot: null,
   },
   '03': null,
   '04': null,

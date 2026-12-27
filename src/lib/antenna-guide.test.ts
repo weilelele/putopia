@@ -11,6 +11,12 @@ describe('Antenna archive', () => {
     }
   })
 
+  it('leaves the world image unset until screenshots are supplied, including the card fallback', () => {
+    for (const id of [undefined, '01', '02', '03', '04', 'unknown']) {
+      expect(antennaGuide(id).worldScreenshot).toBeNull()
+    }
+  })
+
   it('keeps separate logs and login return paths without disclosing discovery sites', () => {
     expect(antennaGuide('01').source).toContain('heat')
     expect(antennaGuide('02').signal).toContain('water')

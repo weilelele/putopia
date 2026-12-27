@@ -36,8 +36,12 @@ export default async function AntennaPage({
             <div className={styles.file}>File / {file}</div>
             <h1 id="file-title">{guide.title}</h1>
           </div>
-          <div className={styles.plate}>
-            <Image src={`/assets/antenna-archive/${guide.plate}.png`} alt="" fill sizes="112px" loading="eager" />
+          <div className={styles.world}>
+            {guide.worldScreenshot ? (
+              <Image src={guide.worldScreenshot.src} alt={guide.worldScreenshot.alt} fill sizes="112px" loading="eager" />
+            ) : (
+              <span role="img" aria-label="World image not yet available">?</span>
+            )}
           </div>
         </div>
         <table className={styles.fields} aria-labelledby="file-title">

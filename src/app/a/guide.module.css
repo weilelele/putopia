@@ -72,18 +72,23 @@
   text-wrap: balance;
 }
 
-.plate {
+.world {
   position: relative;
   flex: none;
+  display: grid;
+  place-items: center;
   width: min(29%, 112px);
   aspect-ratio: 1;
   border-radius: 50%;
   overflow: hidden;
+  background: var(--color-void);
+  border: 1px solid var(--bd-faint);
+  color: var(--color-nucleus-2);
+  font-size: var(--fs-h1);
+  line-height: 1;
 }
-.plate img {
+.world img {
   object-fit: cover;
-  object-position: 50% 26%;
-  transform: scale(1.09);
 }
 
 .fields {
@@ -136,7 +141,8 @@
 }
 @container (max-width: 16em) {
   .record h1 { font-size: var(--fs-h3); }
-  .plate { display: none; }
+  .record { flex-wrap: wrap; }
+  .world { width: 2.5rem; font-size: var(--fs-title); }
   .fields tr { display: grid; }
   .fields th { width: auto; padding-bottom: var(--s-1); }
   .fields td { border: 0; padding: 0 0 var(--s-3); }
