@@ -3,7 +3,7 @@ import { antennaCardRoute } from './antenna-link'
 
 it('opens the card in the app without capturing NFC, sign-in links or other hosts', () => {
   const url = 'https://www.multiverseco.org/welcome?from=antenna-card'
-  expect(antennaCardRoute(url)).toBe('/a?from=card&source=ios_app')
+  expect(antennaCardRoute(url)).toBe('/welcome?from=antenna-card&source=ios_app')
   expect(antennaCardRoute('https://www.multiverseco.org/a?from=card')).toBe('/a?from=card&source=ios_app')
   for (const other of [
     'https://www.multiverseco.org/welcome', 'https://www.multiverseco.org/welcome?source=pwa',

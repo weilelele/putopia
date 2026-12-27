@@ -1,13 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { allowsUnregisteredViewer, requiresRegistration, routeWithSearch } from '@/lib/access-policy'
+import { cardLanding, cardRedirect } from '@/lib/antenna-card'
+import type { Database } from '@/types/database'
 
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === '/.well-known/apple-app-site-association') return NextResponse.next()
-  // The printed URL is stable. Only this card enters the archive from /welcome.
-  if (request.nextUrl.pathname === '/welcome' && request.nextUrl.searchParams.get('from') === 'antenna-card') {
-    return NextResponse.redirect(new URL('/a?from=card', request.url), 307)
-  }
   // Skip auth middleware if Supabase is not configured yet
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return NextResponse.next({ request })
@@ -15,7 +13,7 @@ export async function proxy(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request })
 
-  const supabase = createServerClient(
+  const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
@@ -38,6 +36,23 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   const { pathname } = request.nextUrl
+
+  // Keep the printed link working even before migration or during an outage.
+  // Normal welcome traffic, NFC files and pre-existing App links bypass this lookup.
+  if ((request.method === 'GET' || request.method === 'HEAD') &&
+      pathname === '/welcome' && cardLanding(pathname, request.nextUrl.searchParams) === 'welcome') {
+    const { data } = await supabase.from('antenna_card')
+      .select('destination').abortSignal(AbortSignal.timeout(1200)).single()
+    const destination = cardRedirect(data?.destination, request.nextUrl.searchParams)
+    if (destination) {
+      const response = NextResponse.redirect(new URL(destination, request.url), 307)
+      for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie)
+      response.headers.set('Cache-Control', 'private, no-store')
+      return response
+    }
+    supabaseResponse.headers.set('Cache-Control', 'private, no-store')
+    return supabaseResponse
+  }
 
   // At most ONE voyager_profiles roundtrip per request, shared by every gate
   // below (registration, /admin, /studio).

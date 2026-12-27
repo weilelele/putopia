@@ -347,6 +347,12 @@ export type StoryUpdate = Partial<Pick<
 export type Database = {
   public: {
     Tables: {
+      antenna_card: {
+        Row: { singleton: boolean; destination: string }
+        Insert: never
+        Update: { destination: string }
+        Relationships: []
+      }
       mission_acceptances: {
         Row: { user_id: string; mission_id: string; accepted_at: string }
         Insert: { user_id: string; mission_id: string; accepted_at?: string }
