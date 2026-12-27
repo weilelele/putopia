@@ -4,6 +4,10 @@ import { allowsUnregisteredViewer, requiresRegistration, routeWithSearch } from 
 
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === '/.well-known/apple-app-site-association') return NextResponse.next()
+  // The printed URL is stable. Only this card enters the archive from /welcome.
+  if (request.nextUrl.pathname === '/welcome' && request.nextUrl.searchParams.get('from') === 'antenna-card') {
+    return NextResponse.redirect(new URL('/a?from=card', request.url), 307)
+  }
   // Skip auth middleware if Supabase is not configured yet
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return NextResponse.next({ request })

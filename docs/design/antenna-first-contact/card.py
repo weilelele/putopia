@@ -13,7 +13,8 @@ from reportlab.pdfgen.canvas import Canvas
 
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT / "output/pdf"
-CARD_URL = "https://www.multiverseco.org/a?from=card"
+# This address is printed. Move the destination on the website, never in the artwork.
+CARD_URL = "https://www.multiverseco.org/welcome?from=antenna-card"
 FRONTS = ("interference", "frequency", "bands")
 INK, PAPER, ORANGE = map(HexColor, ("#080C20", "#F5F5F5", "#E35205"))
 W, H, BLEED = 74, 105, 3
@@ -69,7 +70,8 @@ def code(page, data, top, side):
                           (col - start) * unit, unit)
                 start = None
     page.drawPath(path, stroke=0, fill=1)
-    print(f"QR {cells} x {cells}, module {unit / mm:.3f} mm, preview only")
+    target = "official site" if data == CARD_URL else "temporary preview"
+    print(f"QR {cells} x {cells}, module {unit / mm:.3f} mm, {target}")
 
 
 def front(page, plate):
@@ -88,29 +90,33 @@ def front(page, plate):
 
 def back(page, preview):
     face(page, INK)
-    asset(page, "vi-icon.png", 10, 17)
-    label(page, "The static isn’t empty.", 33, 12, color=PAPER)
-    side = 31
+    asset(page, "vi-icon.png", 7, 24)
+
+    def paragraph(top, *lines, color=PAPER):
+        for i, line in enumerate(lines):
+            label(page, line, top + 4.7 * i, 10, color=color)
+
+    paragraph(27.5, "Your key to more", "parallel worlds.", color=ORANGE)
+    paragraph(40, "Hold your phone near", "the Antenna. Uncover the",
+              "secrets within the signal.")
+
+    side, top = 31, 56
     page.setFillColor(PAPER)
-    page.rect((W - side) / 2 * mm, (H - 41 - side) * mm,
+    page.rect((W - side) / 2 * mm, (H - top - side) * mm,
               side * mm, side * mm, stroke=0, fill=1)
-    code(page, preview, top=41, side=side)
-    label(page, "Scan to open the archive", 81, 10, bold=True, color=ORANGE)
-    label(page, "in the app or on the web.", 85.5, 10, color=PAPER)
-    label(page, "Or hold your phone near", 93, 9, color=PAPER)
-    label(page, "the Antenna.", 97, 9, color=PAPER)
+    code(page, preview, top=top, side=side)
+    paragraph(94, "Scan to enter the Collective.")
     page.restoreState()
     page.showPage()
 
 
 def build(preview):
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for weight in ("Regular", "Bold"):
-        file = ROOT / f"src/assets/fonts/CourierPrime-{weight.lower()}.ttf"
-        pdfmetrics.registerFont(TTFont("Courier" + weight, str(file)))
+    file = ROOT / "src/assets/fonts/CourierPrime-regular.ttf"
+    pdfmetrics.registerFont(TTFont("CourierRegular", str(file)))
     media = ((W + 2 * BLEED) * mm, (H + 2 * BLEED) * mm)
     trim = tuple(n * mm for n in (BLEED, BLEED, W + BLEED, H + BLEED))
-    name = "card-link" if preview == CARD_URL else "web-preview"
+    name = "collective-stable" if preview == CARD_URL else "collective-temporary"
     page = Canvas(str(OUTPUT / f"antenna-a7-{name}.pdf"), pagesize=media, trimBox=trim, cropBox=trim,
                   bleedBox=(0, 0, *media), invariant=1, lang="en", pageCompression=1,
                   initialFontName="CourierRegular", pdfVersion=(1, 4))
@@ -127,7 +133,7 @@ if __name__ == "__main__":
     url = sys.stdin.readline().strip() if "--preview" in sys.argv else CARD_URL
     parsed = urlsplit(url)
     query = parse_qs(parsed.query)
-    if (parsed.scheme != "https" or parsed.path != "/a" or not parsed.hostname
-            or query.get("from") != ["card"] or "v" in query):
+    if url != CARD_URL and (parsed.scheme != "https" or parsed.path != "/a" or not parsed.hostname
+                            or query.get("from") != ["card"] or "v" in query):
         raise SystemExit("Supply a verified common /a?from=card HTTPS link.")
     build(url)

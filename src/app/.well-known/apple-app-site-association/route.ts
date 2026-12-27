@@ -6,7 +6,10 @@ export function GET() {
     applinks: {
       details: [{
         appIDs: ['UT6KL9Y9X6.org.multiversecollective.app'],
-        components: [{ '/': '/a', '?': { from: 'card' } }],
+        components: [
+          { '/': '/welcome', '?': { from: 'antenna-card' } },
+          { '/': '/a', '?': { from: 'card' } },
+        ],
       }],
     },
   })
