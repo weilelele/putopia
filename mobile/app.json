@@ -16,6 +16,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "org.multiversecollective.app",
+      "associatedDomains": ["applinks:www.multiverseco.org"],
       "buildNumber": "1",
       "entitlements": {
         "aps-environment": "production"

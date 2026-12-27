@@ -1,6 +1,7 @@
 'use server'
 
 import { isRetiredChatSubject } from '@/lib/retired-chat'
+import { isAntennaThread, validObservationImages } from '@/lib/antenna-guide'
 import { revalidatePath } from 'next/cache'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { after } from 'next/server'
@@ -9,8 +10,9 @@ import type { Comment, CommentSubjectType, ImpersonatableProfile } from '@/types
 import { withoutHiddenComments } from '@/lib/moderation'
 import { getAllNpcIdentities, requireNpcArchitect } from '@/lib/npc-repository'
 
-// Path to revalidate when a thread changes (only device threads have a route today)
+// Path to revalidate when a thread changes.
 function subjectPath(type: CommentSubjectType, id: string): string | null {
+  if (type === 'antenna') return '/a'
   if (type === 'dreamcatcher') return '/worlds/live'
   if (type === 'device') return '/devices'
   if (type === 'device_batch') return `/devices/batches/${id}/discussion`
@@ -26,14 +28,16 @@ export async function getComments(
   subjectId: string,
 ): Promise<Comment[]> {
   if (isRetiredChatSubject(subjectType)) return []
+  if (subjectType === 'antenna' && !isAntennaThread(subjectId)) return []
   const admin = createAdminClient()
-  const { data } = await (admin.from('comments' as never) as ReturnType<typeof admin.from>)
+  const { data, error } = await (admin.from('comments' as never) as ReturnType<typeof admin.from>)
     .select('id, created_at, subject_type, subject_id, author_id, author_name, author_avatar_url, body, is_visible, parent_id, image_paths')
     .eq('subject_type', subjectType)
     .eq('subject_id', subjectId)
     .eq('is_visible', true)
     .order('created_at', { ascending: true })
     .limit(400)
+  if (error && subjectType === 'antenna') throw new Error('Observation log unavailable.')
 
   const comments = await withoutHiddenComments((data ?? []) as Comment[])
   if (comments.length === 0) return comments
@@ -70,7 +74,7 @@ export async function getComments(
 export async function listImpersonatableProfiles(
   subjectType: CommentSubjectType,
 ): Promise<ImpersonatableProfile[]> {
-  if (subjectType === 'dreamcatcher') return []
+  if (subjectType === 'dreamcatcher' || subjectType === 'antenna') return []
   try {
     await requireNpcArchitect()
     const identities = await getAllNpcIdentities()
@@ -117,6 +121,7 @@ export async function postComment(
   opts?: { parentId?: string | null; asProfileId?: string | null; subjectTitle?: string; imagePaths?: string[] },
 ): Promise<{ error: string | null; data: Comment | null }> {
   if (isRetiredChatSubject(subjectType)) return { error: 'This chat has closed. Existing records are preserved.', data: null }
+  if (subjectType === 'antenna' && !isAntennaThread(subjectId)) return { error: 'Unknown Antenna file.', data: null }
   const text = body.trim()
   if (!text) return { error: 'Empty comment', data: null }
 
@@ -134,6 +139,14 @@ export async function postComment(
   // Resolve the effective author. By default it's the caller. An architect may
   // post as an NPC — in that case author_* point at the managed identity and
   // posted_by_id records the real architect for audit.
+  if (subjectType === 'antenna') {
+    if (!caller || caller.account_kind === 'npc' || opts?.asProfileId) {
+      return { error: 'Share your own observation from your member account.', data: null }
+    }
+    if (!validObservationImages(opts?.imagePaths ?? [], process.env.NEXT_PUBLIC_SUPABASE_URL, user.id)) {
+      return { error: 'Please attach your own uploaded photos.', data: null }
+    }
+  }
   let authorId = user.id
   let authorName = caller?.display_name ?? 'Voyager'
   let authorAvatar = (caller?.role === 'voyager' || caller?.role === 'architect') ? (caller?.avatar_url ?? null) : null

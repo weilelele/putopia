@@ -17,6 +17,7 @@ import { useId } from 'react'
 import type { Comment, CommentSubjectType, ImpersonatableProfile } from '@/types/database'
 
 const SUBJECT_BASE: Record<CommentSubjectType, string> = {
+  antenna: '/a',
   device: '/devices',
   device_batch: '/devices/batches',
   intel:  '/intel',
@@ -97,6 +98,7 @@ export function CommentThread({
   const { user } = useAuth()
   const isGuest = user.role === 'guest'
   const isArchitect = user.role === 'architect'
+  const isLog = subjectType === 'antenna'
 
   const [comments, setComments] = useState<Comment[]>([])
   const [identities, setIdentities] = useState<ImpersonatableProfile[]>([])
@@ -122,8 +124,8 @@ export function CommentThread({
   }, [subjectType, subjectId, reload])
 
   useEffect(() => {
-    if (isArchitect) listImpersonatableProfiles(subjectType).then(setIdentities)
-  }, [isArchitect, subjectType])
+    if (isArchitect && !isLog) listImpersonatableProfiles(subjectType).then(setIdentities)
+  }, [isArchitect, subjectType, isLog])
 
   // Group replies under their parent for tree rendering. `comments` arrives
   // oldest→newest. We show top-level transmissions newest-first (reverse roots),
@@ -239,8 +241,11 @@ export function CommentThread({
   }
 
   return (
-    <section className={compact ? `${styles.thread} ${styles.compactThread}` : styles.thread} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.heading}>Discussion{loadState === 'ready' && (!compact || comments.length > 0) && <span> ({comments.length})</span>}</h2>
+    <section className={compact ? `${styles.thread} ${styles.compactThread}` : styles.thread} aria-labelledby={headingId} data-log={isLog || undefined}>
+      <h2 id={headingId} className={styles.heading}>
+        {isLog ? 'Observation log' : 'Discussion'}
+        {loadState === 'ready' && (!compact || comments.length > 0) && <span> ({comments.length})</span>}
+      </h2>
       {loadState === 'loading' && <p className={styles.feedback} role="status">Loading comments…</p>}
       {loadState === 'error' && <div className={styles.feedback} role="alert">
         <p>Comments could not be loaded.</p>
@@ -248,15 +253,19 @@ export function CommentThread({
       </div>}
       {deleteError && <p className={styles.feedback} role="alert">{deleteError}</p>}
       {roots.length > 0 && <div>{roots.map(c => renderComment(c, 0))}</div>}
-      {loadState === 'ready' && comments.length === 0 && <p className={styles.feedback}>{compact ? 'No comments yet.' : 'No comments yet. Start the discussion.'}</p>}
+      {loadState === 'ready' && comments.length === 0 && <p className={styles.feedback}>
+        {isLog ? 'No observations yet.' : compact ? 'No comments yet.' : 'No comments yet. Start the discussion.'}
+      </p>}
       <div className={styles.composer}>
         {isGuest ? <>
-          {!compact && <p className={styles.feedback}>Log in to join the discussion.</p>}
-          <ArchiveLinkButton variant={compact ? 'ghost' : 'secondary'} href={`/login?redirect=${encodeURIComponent(loginRedirect ?? (subjectType === 'dreamcatcher' ? '/worlds/live' : `${SUBJECT_BASE[subjectType]}/${subjectId}`))}`}>Log in to comment</ArchiveLinkButton>
+          {!compact && !isLog && <p className={styles.feedback}>Log in to join the discussion.</p>}
+          <ArchiveLinkButton variant={compact || isLog ? 'ghost' : 'secondary'} href={`/login?redirect=${encodeURIComponent(loginRedirect ?? (subjectType === 'dreamcatcher' ? '/worlds/live' : `${SUBJECT_BASE[subjectType]}/${subjectId}`))}`}>
+            {isLog ? 'Log in to share a finding' : 'Log in to comment'}
+          </ArchiveLinkButton>
         </> : <Composer
           identities={identities}
           allowImages={allowImages}
-          placeholder="Add to the discussion…"
+          placeholder={isLog ? 'What did you detect with this Antenna?' : 'Add to the discussion…'}
           onSubmit={(body, asProfileId, imagePaths) => submit(body, null, asProfileId, imagePaths)}
           onCompositionChange={onCompositionChange}
         />}

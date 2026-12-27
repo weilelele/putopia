@@ -1,12 +1,14 @@
 import Image from 'next/image'
+import Link from 'next/link'
 import type { Metadata } from 'next'
+import { CommentThread } from '@/components/comment-thread'
 import { ANTENNA } from '@/lib/antenna-copy'
-import { antennaGuide } from '@/lib/antenna-guide'
+import { antennaGuide, antennaPath } from '@/lib/antenna-guide'
 import { AntennaIntro } from './antenna-intro'
 import styles from './guide.module.css'
 
 export const metadata: Metadata = {
-  title: ANTENNA.firstMention,
+  title: 'Antenna Archive | Multiverse Collective',
   description: ANTENNA.requirement,
   robots: { index: false, follow: false },
 }
@@ -14,32 +16,44 @@ export const metadata: Metadata = {
 export default async function AntennaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ v?: string | string[] }>
+  searchParams: Promise<{ v?: string | string[]; source?: string; launch?: string }>
 }) {
-  const guide = antennaGuide((await searchParams).v)
+  const { v, source, launch } = await searchParams
+  const inApp = source === 'ios_app'
+  const guide = antennaGuide(v)
+  const file = guide.id === 'common' ? 'ANT' : 'ANT–' + guide.id
+
   return (
     <main className={styles.page} data-route-scroll>
-      <AntennaIntro key={guide.title} />
+      {!(inApp && launch === 'cold') && <AntennaIntro key={guide.id} />}
       <article className={styles.guide}>
-        <Image className={styles.brand} src="/assets/vi-wordmark.png" alt="Multiverse Collective" width={108} height={30} />
-        <h1>{guide.title}<span>for Multiverse Console</span></h1>
-        <dl className={styles.location}>
-          <dt>Discovery site</dt>
-          <dd>{guide.discovery ?? 'Not yet disclosed'}</dd>
-        </dl>
-        <p className={styles.signal}>{guide.signal}</p>
-        <p>This Antenna only works when fitted to the top of a Multiverse Console.</p>
-        <section className={styles.records} aria-labelledby="observations">
-          <h2 id="observations">Voyager observations</h2>
-          {guide.observations.length === 0
-            ? <p>No observations yet. Photos from Voyagers will appear here.</p>
-            : guide.observations.map(entry => (
-              <figure key={entry.photo}>
-                <Image src={entry.photo} width={960} height={640} alt={entry.alt} />
-                <figcaption>{entry.voyager}</figcaption>
-              </figure>
-            ))}
-        </section>
+        <header className={styles.masthead}>
+          <Image className={styles.brand} src="/assets/vi-wordmark.png" alt="Multiverse Collective" width={108} height={30} />
+          <span>Internal archive</span>
+        </header>
+        <div className={styles.record}>
+          <div>
+            <div className={styles.file}>File / {file}</div>
+            <h1 id="file-title">{guide.title}</h1>
+          </div>
+          <div className={styles.plate}>
+            <Image src={`/assets/antenna-archive/${guide.plate}.png`} alt="" fill sizes="112px" loading="eager" />
+          </div>
+        </div>
+        <table className={styles.fields} aria-labelledby="file-title">
+          <tbody>
+            <tr><th scope="row">Category</th><td>{guide.category}</td></tr>
+            <tr><th scope="row">Discovery site</th><td>{guide.discovery ?? 'Not yet disclosed'}</td></tr>
+            <tr><th scope="row">Possible source</th><td>{guide.source}</td></tr>
+            <tr><th scope="row">Field note</th><td className={styles.signal}>{guide.signal}</td></tr>
+            <tr><th scope="row">Requires</th><td>Multiverse Console<br />Mount on top to receive signals.</td></tr>
+          </tbody>
+        </table>
+        <div className={styles.records}>
+          <CommentThread key={guide.id} subjectType="antenna" subjectId={guide.id}
+            subjectTitle={guide.title} loginRedirect={inApp ? '/a?source=ios_app' : antennaPath(guide.id)} allowImages />
+        </div>
+        {inApp && <Link className={styles.back} href="/console">Back to Dashboard</Link>}
       </article>
     </main>
   )

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { allowsUnregisteredViewer, requiresRegistration, routeWithSearch } from '@/lib/access-policy'
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === '/.well-known/apple-app-site-association') return NextResponse.next()
   // Skip auth middleware if Supabase is not configured yet
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return NextResponse.next({ request })

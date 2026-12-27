@@ -16,6 +16,9 @@ button.author:focus-visible { outline: 2px solid var(--color-nucleus); outline-o
 .replies { padding-left: 12px; border-left: 1px solid var(--bd-faint); }
 .replyComposer { padding: 16px 0 16px 12px; }
 .composer { padding-top: 24px; }
+.thread[data-log] .composer { padding-top: var(--s-1); }
+.thread[data-log] .feedback { margin: var(--s-2) 0; font-size: var(--fs-compact); }
+.thread[data-log] .composer > a { padding-inline: 0; color: var(--color-nucleus-2); text-decoration: underline; text-underline-offset: var(--s-1); }
 .compactThread .heading { font-size: var(--fs-body); }
 .compactThread .composer { padding-top: var(--s-2); }
 .compactThread .textarea { min-height: 80px; }

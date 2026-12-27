@@ -19,6 +19,7 @@ import {
   type WebViewMessageEvent,
 } from 'react-native-webview'
 import { LaunchScreen } from './LaunchScreen'
+import { antennaCardRoute } from './antenna-link'
 import { OfflineHome } from './OfflineHome'
 import { cacheOfflineMedia } from './offline-media'
 import {
@@ -166,6 +167,7 @@ export default function App() {
   const [registeredToken, setRegisteredToken] = useState<string | null>(null)
   const [syncGeneration, setSyncGeneration] = useState(0)
   const [showInitialLoading, setShowInitialLoading] = useState(true)
+  const [startUrl, setStartUrl] = useState<string | null>(null)
 
   const openRoute = useCallback((routeValue: unknown) => {
     const route = safeRoute(routeValue)
@@ -290,14 +292,46 @@ export default function App() {
       if (permissions.granted) await loadNativeToken().catch(() => null)
     })
 
+    let cancelled = false
+    let pendingReply: ReturnType<typeof setTimeout> | undefined
+    const cancelRestore = () => {
+      cancelled = true
+      clearTimeout(pendingReply)
+    }
+    const links = Linking.addEventListener('url', ({ url }) => {
+      const route = antennaCardRoute(url)
+      if (!route) return
+      cancelRestore()
+      if (webView.current) openRoute(route)
+      else setStartUrl(SITE_URL + route)
+    })
     const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      cancelRestore()
+      if (!webView.current) {
+        const path = safeRoute(response.notification.request.content.data.route)
+        setStartUrl(path ? SITE_URL + path : START_URL)
+        return
+      }
       openRoute(response.notification.request.content.data.route)
     })
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) setTimeout(() => openRoute(response.notification.request.content.data.route), 500)
+    // A newly scanned card takes precedence over a previous push notification.
+    void Linking.getInitialURL().catch(() => null).then((url) => {
+      if (cancelled) return
+      const route = antennaCardRoute(url)
+      setStartUrl(route ? SITE_URL + route + '&launch=cold' : START_URL)
+      if (route) return
+      void Notifications.getLastNotificationResponseAsync().then((response) => {
+        if (!cancelled && response) {
+          pendingReply = setTimeout(() => openRoute(response.notification.request.content.data.route), 500)
+        }
+      })
     })
 
-    return () => responseSubscription.remove()
+    return () => {
+      cancelRestore()
+      links.remove()
+      responseSubscription.remove()
+    }
   }, [loadNativeToken, openRoute])
 
   useEffect(() => {
@@ -443,9 +477,9 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" backgroundColor="#080C20" />
-      <WebView
+      {startUrl && <WebView
         ref={webView}
-        source={{ uri: START_URL }}
+        source={{ uri: startUrl }}
         style={styles.web}
         originWhitelist={['*']}
         javaScriptEnabled
@@ -485,7 +519,7 @@ export default function App() {
             setReconnecting(false)
           }
         }}
-      />
+      />}
 
       {showInitialLoading && !showOffline && (
         <View pointerEvents="none" style={styles.center}>
