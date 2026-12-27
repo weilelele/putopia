@@ -17,7 +17,7 @@ export function shouldInviteCalibration(snapshot: CalibrationSnapshot): boolean 
 
 /** Avoid interrupting account setup, an existing quiz, authoring or fixture pages. */
 export function allowsCalibrationReminder(pathname: string): boolean {
-  return !['/login', '/register', '/auth', '/new', '/quiz', '/admin', '/studio', '/dev', '/offline'].some(path => pathname === path || pathname.startsWith(`${path}/`))
+  return !['/a', '/login', '/register', '/auth', '/new', '/quiz', '/admin', '/studio', '/dev', '/offline'].some(path => pathname === path || pathname.startsWith(`${path}/`))
 }
 
 /** Validate the private RPC boundary; malformed/unavailable records never invite. */
