@@ -11,30 +11,30 @@ type Observation = {
 
 type AntennaGuide = {
   title: string
-  discovery: string
+  discovery: string | null
   signal: string
   observations: readonly Observation[]
 }
 
 const commonGuide: AntennaGuide = {
   title: ANTENNA.name,
-  discovery: 'Where this Antenna was found is still unknown.',
+  discovery: null,
   signal: 'Each type of Antenna picks up different signals from parallel worlds. We’re still learning what comes through on this one.',
   observations: [],
 }
 
 // The public variant is an editorial key, never a serial number or proof of ownership.
-// Discovery stories are for preview until approved. Keep the physical label mapping separate.
+// Leave discovery sites undisclosed until the Collective releases them.
 const variants: Record<AntennaVariant, AntennaGuide | null> = {
   '01': {
     title: 'Thermal Antenna',
-    discovery: 'We found it in an observation room where the heat had been off for years. One chair was still warm.',
-    signal: 'This Antenna may let us observe worlds through the heat things leave behind, even in total darkness.',
+    discovery: null,
+    signal: 'Could we observe a world without seeing it? This Antenna may let us follow the traces of heat left behind.',
     observations: [],
   },
   '02': {
     title: 'Ocean Antenna',
-    discovery: 'We found it at the top of a lighthouse, hundreds of miles inland.',
+    discovery: null,
     signal: 'Water. Endless water. It seems to come from different worlds, different planets, perhaps even different universes.',
     observations: [],
   },

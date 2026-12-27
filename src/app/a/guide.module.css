@@ -61,7 +61,22 @@
   text-wrap: pretty;
 }
 
-.guide .discovery {
+.location {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin-bottom: var(--s-5);
+  font-size: var(--fs-compact);
+  line-height: 1.5;
+}
+
+.location dt {
+  color: var(--color-star-dim);
+}
+
+.location dd { margin: 0; }
+
+.guide .signal {
   color: var(--color-nucleus-2);
   font-size: var(--fs-title);
   line-height: 1.35;

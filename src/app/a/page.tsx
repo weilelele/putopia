@@ -23,13 +23,16 @@ export default async function AntennaPage({
       <article className={styles.guide}>
         <Image className={styles.brand} src="/assets/vi-wordmark.png" alt="Multiverse Collective" width={108} height={30} />
         <h1>{guide.title}<span>for Multiverse Console</span></h1>
-        <p className={styles.discovery}>{guide.discovery}</p>
-        <p>{guide.signal}</p>
+        <dl className={styles.location}>
+          <dt>Discovery site</dt>
+          <dd>{guide.discovery ?? 'Not yet disclosed'}</dd>
+        </dl>
+        <p className={styles.signal}>{guide.signal}</p>
         <p>This Antenna only works when fitted to the top of a Multiverse Console.</p>
         <section className={styles.records} aria-labelledby="observations">
           <h2 id="observations">Voyager observations</h2>
           {guide.observations.length === 0
-            ? <p>No Voyager has recorded an observation with this Antenna yet.</p>
+            ? <p>No observations yet. Photos from Voyagers will appear here.</p>
             : guide.observations.map(entry => (
               <figure key={entry.photo}>
                 <Image src={entry.photo} width={960} height={640} alt={entry.alt} />

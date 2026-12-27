@@ -10,15 +10,14 @@ describe('Antenna guide', () => {
     }
   })
 
-  it('keeps discovery notes, signals and observation lists separate', () => {
+  it('keeps signals and photos separate without disclosing discovery sites', () => {
     const thermal = antennaGuide('01')
     const ocean = antennaGuide('02')
-    expect(thermal.discovery).toContain('warm')
     expect(thermal.signal).toContain('heat')
-    expect(ocean.discovery).toContain('lighthouse')
     expect(ocean.signal).toContain('water')
     expect(thermal.observations).not.toBe(ocean.observations)
     for (const variant of [undefined, '01', '02', '03', '04']) {
+      expect(antennaGuide(variant).discovery).toBeNull()
       expect(antennaGuide(variant).observations).toEqual([])
     }
   })
