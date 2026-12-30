@@ -233,7 +233,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
   </div>
 </section>
 
-<footer id="contact"><div class="wrap"><span>Weile (Will) Yang · SF Bay Area and Shanghai</span><span>misteror.ywl@gmail.com · <a href="https://www.linkedin.com/in/weile-will-yang-99431533/">LinkedIn</a></span></div></footer>
+<footer id="contact"><div class="wrap"><span>Weile (Will) Yang · SF Bay Area and Shanghai</span><span>misteror.ywl@gmail.com · <a href="https://www.linkedin.com/in/weile-will-yang-99431533/" target="_blank" rel="noopener">LinkedIn</a></span></div></footer>
 
 <script>
 {
@@ -380,7 +380,7 @@ const proj=pr=>`<article class="proj row">
   <div class="gals">${pr.stat?`<div class="gal"><div class="stat"><b>${pr.stat[0]}</b><span>${pr.stat[1]}</span></div></div>`:(pr.swap?[[pr.g2[0],...pr.g.slice(1)],[pr.g[0],...pr.g2.slice(1)]]:[pr.g,pr.g2]).filter(Boolean).map(L=>gal(L,pr)).join('')}</div>
   <div class="info"><span class="kicker">${esc(pr.cn)}</span><h3>${esc(pr.t)}</h3>${pr.r?`<p class="role">${esc(pr.r)}</p>`:''}${pr.p.map(x=>`<p>${x}</p>`).join('')}
   ${pr.tracks?`<ul class="tracks">${pr.tracks.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>`:''}
-  ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}">${l}</a>`).join('')}</div>`:''}</div>
+  ${pr.links.length?`<div class="links">${pr.links.map(([l,u],k)=>`<a class="go${k?' ghost':''}" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}</div>`:''}</div>
 </article>`;
 function paint(n){
   const c=CH[n];
