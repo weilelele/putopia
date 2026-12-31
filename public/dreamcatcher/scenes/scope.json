@@ -1,0 +1,12 @@
+{
+  "source": "scene-scope-B.png",
+  "width": 1024,
+  "height": 1536,
+  "screen": {
+    "x": 0.3594,
+    "y": 0.1458,
+    "w": 0.2812,
+    "h": 0.1927
+  },
+  "coverage": 0.787
+}
