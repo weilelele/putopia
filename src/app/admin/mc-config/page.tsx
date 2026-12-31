@@ -7,6 +7,7 @@ import { getMcFunctions, createMcFunction, updateMcFunction, deleteMcFunction } 
 import type { McFunction, McFunctionStatus } from '@/types/database'
 import { Plus, Trash2, GripVertical } from 'lucide-react'
 import { ArchiveField } from '@/components/archive-field'
+import { AntennaCardSettings } from './antenna-card-settings'
 
 const STATUS_OPTIONS: { value: McFunctionStatus; label: string; color: string }[] = [
   { value: 'active',         label: '生效',   color: '#20D890' },
@@ -70,9 +71,11 @@ export default function McConfigPage() {
         <div className="page-head">
           <div>
             <h1>MC UNIT <span className="accent">CONFIG</span></h1>
-            <p className="sub">Configure confirmed functions displayed on the public dashboard</p>
+            <p className="sub">Manage the Antenna card and dashboard functions</p>
           </div>
         </div>
+
+        <AntennaCardSettings />
 
         {/* Function list */}
         <div className="hud-frame" style={{ marginBottom: '1.5rem' }}>

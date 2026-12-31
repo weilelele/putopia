@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { sendTrackedEmail } from '@/lib/tracked-email'
 import { sendPushToUser } from '@/lib/push/apns'
 import { isRetiredChatSubject } from '@/lib/retired-chat'
+import { antennaPath } from '@/lib/antenna-guide'
 import { worldObservationHref } from '@/lib/worlds-navigation'
 import type { CommentSubjectType } from '@/types/database'
 
@@ -27,6 +28,7 @@ type ReplyRow = {
 
 function commentPath(type: CommentSubjectType, id: string): string | null {
   switch (type) {
+    case 'antenna': return antennaPath(id)
     case 'intel': return `/intel/${encodeURIComponent(id)}`
     case 'world': return worldObservationHref(id)
     case 'device': return `/devices/${encodeURIComponent(id)}`

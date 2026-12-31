@@ -24,7 +24,7 @@ describe('site-wide reminder boundary', () => {
   it.each(['/', '/console', '/intel/signal', '/devices', '/worlds', '/voyagers', '/profile', '/join/success', '/voyager-initiation'])('checks reminders when entering %s', path => {
     expect(allowsCalibrationReminder(path)).toBe(true)
   })
-  it.each(['/login', '/register', '/auth/callback', '/new', '/quiz', '/dev/voyager-initiation', '/admin/orders', '/studio', '/offline'])('does not interrupt %s', path => {
+  it.each(['/a', '/login', '/register', '/auth/callback', '/new', '/quiz', '/dev/voyager-initiation', '/admin/orders', '/studio', '/offline'])('does not interrupt %s', path => {
     expect(allowsCalibrationReminder(path)).toBe(false)
   })
   it('accepts only a valid, paid invitation from the server', () => {

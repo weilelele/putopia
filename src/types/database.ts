@@ -44,7 +44,7 @@ export type VoyagerProfileUpdate = Partial<Pick<
 
 // ---------- comments ----------
 // Persistent comment threads. Generic: one table backs device / intel / world threads.
-export type CommentSubjectType = 'device' | 'device_batch' | 'intel' | 'world' | 'dreamcatcher'
+export type CommentSubjectType = 'device' | 'device_batch' | 'intel' | 'world' | 'dreamcatcher' | 'antenna'
 
 export type Comment = {
   id: string
@@ -347,6 +347,12 @@ export type StoryUpdate = Partial<Pick<
 export type Database = {
   public: {
     Tables: {
+      antenna_card: {
+        Row: { singleton: boolean; destination: string }
+        Insert: never
+        Update: { destination: string }
+        Relationships: []
+      }
       mission_acceptances: {
         Row: { user_id: string; mission_id: string; accepted_at: string }
         Insert: { user_id: string; mission_id: string; accepted_at?: string }
