@@ -180,6 +180,36 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 #lb button{position:absolute;min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:99px;background:rgba(0,0,0,.4);color:var(--ink);font:20px var(--mono);cursor:pointer}
 #lb .x{top:12px;right:12px}#lb .pv{left:12px;top:50%}#lb .nx{right:12px;top:50%}
 #lb[data-one] .pv,#lb[data-one] .nx{display:none}
+button.thl{all:unset;cursor:pointer;font-style:italic;color:var(--ink);text-decoration:underline dashed var(--line2);text-underline-offset:4px;transition:color .2s}
+button.thl:hover,button.thl:focus-visible{color:var(--acc);text-decoration-color:var(--acc)}
+button.thl:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:2px}
+#th{padding:0;border:1px solid var(--line2);border-radius:14px;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#th::backdrop{background:rgba(4,6,9,.82)}
+#th[open]{animation:thIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes thIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
+#th .in{padding:26px 26px 24px;overflow:auto}
+#th .kicker{display:block;padding-right:44px;font:13px var(--mono);color:var(--faint)}
+#th h3{font-size:22px;margin:8px 0 16px;padding-right:36px}
+#th p{margin:0 0 12px;color:var(--dim);font-size:15.5px;line-height:1.6}
+#th p b{color:var(--ink);font-weight:600}
+#th .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:1px solid var(--line2);border-radius:99px;background:transparent;color:var(--ink);font:20px var(--mono);cursor:pointer}
+#th .x:hover{border-color:var(--acc);color:var(--acc)}
+.lbd{position:relative;margin:0 0 18px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:10px;background:radial-gradient(120% 140% at 0 0,#14202a,#080d11 70%);font:12px var(--mono);color:var(--faint);overflow:hidden}
+.lbd::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.lbd .hd{display:flex;justify-content:space-between;margin-bottom:10px;letter-spacing:.06em}
+.lbd .hd i{font-style:normal;color:var(--acc);animation:blink 1.4s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.lbd .r{display:grid;grid-template-columns:22px 1fr;align-items:center;gap:8px;height:16px;margin:5px 0}
+.lbd .r span{text-align:right}
+.lbd .b{height:6px;border-radius:9px;background:rgba(242,241,236,.22);transform-origin:left;animation:grow 6s ease-in-out infinite}
+.lbd .r:nth-child(2) .b{width:92%}.lbd .r:nth-child(3) .b{width:78%;animation-delay:-1s}.lbd .r:nth-child(4) .b{width:64%;animation-delay:-2s}.lbd .r:nth-child(5) .b{width:50%;animation-delay:-3s}
+@keyframes grow{0%,100%{transform:scaleX(.96)}50%{transform:scaleX(1)}}
+.lbd .r.me span{color:var(--acc)}
+.lbd .r.me .b{position:relative;width:96%;background:var(--acc);box-shadow:0 0 10px rgba(227,82,5,.55);transform:scaleX(.42);animation:climb 6s cubic-bezier(.5,0,.2,1) infinite}
+@keyframes climb{0%,30%{transform:scaleX(.42)}45%,85%{transform:scaleX(1)}100%{transform:scaleX(.42)}}
+.lbd .coin{position:absolute;right:18px;bottom:14px;width:12px;height:12px;border-radius:50%;border:2px solid var(--acc);opacity:0;animation:coin 6s ease-out infinite}
+@keyframes coin{0%,24%{opacity:0;transform:translateY(6px) scale(.6)}30%{opacity:1;transform:none}42%{opacity:0;transform:translateY(-22px) scale(.8)}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#th[open],.lbd *{animation:none!important}.lbd .r.me .b{transform:none}}
 @media(prefers-reduced-motion:reduce){.prog,.glow,.hole img,.chn{transition:none}.sig p{animation:none}}
 #channels>h2{display:none}#channels>h2+.themes{margin-top:0}
 </style>
@@ -211,6 +241,14 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
 </header>
 
 <main class="wrap sec prog" id="channels"></main>
+<dialog id="th" aria-labelledby="thT"><div class="in">
+<span class="kicker">Undergraduate thesis · Guanghua School of Management · 2014</span>
+<h3 id="thT">Social Comparison, Locus of Control and In-Game Purchase</h3>
+<div class="lbd" aria-hidden="true"><div class="hd"><span>LEADERBOARD</span><i>●</i></div><div class="r"><span>1</span><div class="b"></div></div><div class="r"><span>2</span><div class="b"></div></div><div class="r"><span>3</span><div class="b"></div></div><div class="r me"><span>YOU</span><div class="b"></div></div><div class="coin"></div></div>
+<p>Why do players pay for things in games? This thesis looked at two forces: social comparison, meaning how we measure ourselves against other players, and locus of control, meaning whether we believe outcomes depend on our own effort or on outside forces.</p>
+<p>To test this, I ran a real experiment with 117 participants, using a virtual game as the medium. Participants played the game and were shown different rankings, and we observed whether they chose to make in-game purchases.</p>
+<p><b>In short:</b> seeing others rank higher drove players to buy items that boosted their score; under that pressure, people with an internal locus of control bought less than those with an external one, though overall they invested more in skill-based play and bought more score-boosting items.</p>
+</div><button class="x" type="button" aria-label="Close">×</button></dialog>
 <dialog id="lb" aria-label="Photo"><figure><img id="lbi" alt=""><figcaption id="lbc"></figcaption></figure><button class="x" type="button" aria-label="Close">×</button><button class="pv" type="button" aria-label="Previous photo">‹</button><button class="nx" type="button" aria-label="Next photo">›</button></dialog>
 
 <section class="wrap sec" id="about" aria-labelledby="fm">
@@ -227,7 +265,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-betw
       </ul>
       <p class="sub">Education</p>
       <ul class="cv">
-        <li><span class="y">2010–2014</span><div><b>Peking University</b><p>BBA in Marketing at Guanghua School of Management, the most selective school in China.</p><p>Double degree: Bachelor of Law in Sociology.</p><p>Undergraduate thesis: <i>Social comparison, locus of control, and game purchase</i>.</p></div></li>
+        <li><span class="y">2010–2014</span><div><b>Peking University</b><p>BBA in Marketing at Guanghua School of Management, the most selective school in China.</p><p>Double degree: Bachelor of Law in Sociology.</p><p>Undergraduate thesis: <button type="button" class="thl" aria-haspopup="dialog">Social Comparison, Locus of Control and In-Game Purchase</button></p></div></li>
       </ul>
     </div>
   </div>
@@ -445,6 +483,12 @@ const start=CH.findIndex(c=>c.key===location.hash.slice(1));
 p=start>0?start:0;render();
 addEventListener('hashchange',()=>{const i=CH.findIndex(c=>c.key===location.hash.slice(1));if(i>0&&i!==cur)tune(i)});
 }
+</script>
+<script>
+(()=>{const d=document.getElementById('th'),b=document.querySelector('button.thl');if(!d||!b||!d.showModal)return;
+b.addEventListener('click',()=>d.showModal());
+d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.x'))d.close()});
+d.addEventListener('close',()=>b.focus())})();
 </script>
 </body>
 </html>
