@@ -1684,10 +1684,13 @@ export async function getExploreVoteDialog(taskId: string) {
     getRegisteredParallaxViewer(),
   ])
   if (error) throw new Error('The Explore ballot is temporarily unavailable')
-  if (!round) return null
-  const investigations = await getRoundInvestigations(viewer, round.world_id, true)
-  const investigation = investigations.find(item => item.days.some(day => day.task.id === taskId))
-  return investigation ? { investigation, canUseArray: !!viewer } : null
+  const investigation = round
+    ? (await getRoundInvestigations(viewer, round.world_id, true, undefined, taskId))[0]
+    : await getLegacyVoteInvestigation(admin, taskId)
+  const day = investigation?.days.find(item => item.task.id === taskId)
+  if (!investigation || !day) return null
+  const rounds = investigation.days.map(item => ({ number: item.task.roundNumber ?? item.dayIndex + 1, taskId: item.task.id }))
+  return { investigation: { ...investigation, days: [day] }, rounds, canUseArray: !!viewer }
 }
 
 /** Member-facing: the single investigation (Signal Tuning) for one world, if any. */
@@ -1709,19 +1712,26 @@ export async function getWorldInvestigation(worldId: string): Promise<WorldInves
     .limit(1)
     .maybeSingle()
 
-  if (!thread) return { investigation: null, role, loggedIn: !!me }
+  const investigation = thread ? await buildLegacyWorldInvestigation(admin, thread as ThreadRow, me) : null
+  return { investigation, role, loggedIn: !!me }
+}
 
+async function getLegacyVoteInvestigation(admin: DB, taskId: string) {
+  const { data: task, error: taskError } = await admin.from('signal_tasks')
+    .select('thread_id').eq('id', taskId).eq('is_published', true).maybeSingle()
+  if (taskError) throw new Error('The legacy ballot is temporarily unavailable')
+  if (!task?.thread_id) return null
+  const { data: thread, error } = await admin.from('signal_threads')
+    .select('id,title,type,world_id').eq('id', task.thread_id).eq('orchestration', 'legacy_daily').maybeSingle()
+  if (error) throw new Error('The legacy ballot is temporarily unavailable')
+  return thread ? buildLegacyWorldInvestigation(admin, thread as ThreadRow, await currentUser()) : null
+}
+
+async function buildLegacyWorldInvestigation(admin: DB, thread: ThreadRow, me: Awaited<ReturnType<typeof currentUser>>) {
   const { days, searching } = await buildPublishedDays(admin, thread.id, me, false)
-  if (days.length === 0) return { investigation: null, role, loggedIn: !!me }
-
-  const meta = await worldMetaMap(admin, [(thread as ThreadRow).world_id])
-  const wm = (thread as ThreadRow).world_id ? meta.get((thread as ThreadRow).world_id!) : undefined
-
-  return {
-    investigation: buildInvestigation(thread as ThreadRow, wm, days, me, searching),
-    role,
-    loggedIn: !!me,
-  }
+  if (!days.length) return null
+  const meta = await worldMetaMap(admin, [thread.world_id])
+  return buildInvestigation(thread, thread.world_id ? meta.get(thread.world_id) : undefined, days, me, searching)
 }
 
 // ─── Archive World reel (Established worlds) ──────────────────────────────────

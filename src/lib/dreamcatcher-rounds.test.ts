@@ -35,6 +35,10 @@ function mockClient(responses: typeof records.signal_responses = [], staged: typ
         rows = [oldest, { ...oldest, id:'replayed', initiator_id:'changed-owner', opened_at:opened, explore_cycle:2 }]
       }
       rows = (overrides[table] ?? rows) as typeof rows
+      const taskIds = url.searchParams.get('task_id')?.match(/^in\.\((.*)\)$/)?.[1]?.split(',')
+      if (taskIds && (table === 'signal_task_assets' || table === 'signal_responses')) {
+        rows = rows.filter(row => 'task_id' in row && taskIds.includes(String(row.task_id))) as typeof rows
+      }
       const offset=Number(url.searchParams.get('offset')??0)
       const limit=Number(url.searchParams.get('limit')??500)
       return new Response(JSON.stringify(rows.slice(offset,offset+limit)),{status:200,headers:{'content-type':'application/json'}})
@@ -61,6 +65,35 @@ describe('public round feed boundaries',()=>{
     const overview = await getRoundInvestigations({ id: 'reader', role: 'applicant' }, undefined, false, new Set())
     expect(overview[0].days.map(day => day.task.id)).toEqual(['task'])
   })
+  it('loads assets and vote rows for the requested ballot while retaining round links', async () => {
+    const historical = { ...records.dreamcatcher_rounds[0], id: 'past', task_id: 'past-task', round_number: 1, status: 'settled' }
+    const current = { ...records.dreamcatcher_rounds[0], closes_at: new Date(Date.now() + 60_000).toISOString() }
+    mockClient([recordedResponse, { ...recordedResponse, task_id: 'past-task' }], [], [], false, {
+      dreamcatcher_rounds: [historical, current],
+      signal_tasks: [{ ...records.signal_tasks[0], id: 'past-task' }, records.signal_tasks[0]],
+      signal_task_assets: [{ ...records.signal_task_assets[0], id: 'old-asset', task_id: 'past-task' }, records.signal_task_assets[0]],
+    })
+    const [ballot] = await getRoundInvestigations({ id: 'voter', role: 'voyager' }, 'world', true, undefined, 'task')
+    expect(ballot.days.map(day => day.task.id)).toEqual(['past-task', 'task'])
+    expect(ballot.days.map(day => day.task.assets.map(asset => asset.id))).toEqual([[], ['asset']])
+    expect(ballot.days.map(day => day.task.participantCount)).toEqual([0, 1])
+    expect(ballot.days[1].task.distribution).toEqual({ asset: 1 })
+    const [previous] = await getRoundInvestigations(null, 'world', true, undefined, 'past-task')
+    expect(previous.days.map(day => day.task.assets.map(asset => asset.id))).toEqual([['old-asset'], []])
+  })
+
+  it('keeps the latest author-only round private even when opening a historical ballot', async () => {
+    mockClient([], [], [], false, {
+      dreamcatcher_rounds: [
+        { ...records.dreamcatcher_rounds[0], id: 'past', task_id: 'past-task', round_number: 1, status: 'settled' },
+        records.dreamcatcher_rounds[0],
+      ],
+      signal_tasks: [{ ...records.signal_tasks[0], id: 'past-task' }, records.signal_tasks[0]],
+    })
+    expect(await getRoundInvestigations(null, 'world', true, undefined, 'past-task')).toEqual([])
+    expect(await getRoundInvestigations({ id: 'owner', role: 'voyager' }, 'world', true, undefined, 'past-task')).toHaveLength(1)
+  })
+
   it('does not load archived assets or votes when no round can be visible', async () => {
     const calls = mockClient()
     expect(await getRoundInvestigations({ id: 'reader', role: 'applicant' })).toEqual([])
